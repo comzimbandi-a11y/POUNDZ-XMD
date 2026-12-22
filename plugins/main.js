@@ -170,6 +170,40 @@ cmd({ pattern: 'hug', desc: 'Hug sticker', category: 'fun' }, async ({ conn, fro
   catch{ await conn.sendMessage(from, { image: { url }, caption: '🤗 Hug for you ❤️' }, { quoted: mek }); }
 });
 
+// ===== CHATBOT - REAL =====
+cmd({pattern:'chatbot',desc:'Chatbot on/off',category:'ai'},async({text,reply})=>{
+  if(text==='on'){ settings.set('chatbot', true); return reply(`✅ *CHATBOT ON* 🤖\nNow I will reply to every message like a human bro\nType .chatbot off to stop`); }
+  if(text==='off'){ settings.set('chatbot', false); return reply(`❌ *CHATBOT OFF*`); }
+  if(text) return reply(`🤖 *CHATBOT:* ${chatbotReply(text)}`);
+  return reply(`🤖 *CHATBOT:* ${settings.get('chatbot')?'ON ✅':'OFF ❌'}\nUse .chatbot on / off\nOr .chatbot hi - to chat\nWhen ON, just chat, no dot needed`);
+});
+function chatbotReply(text){
+  const t = text.toLowerCase();
+  if(t.includes('hi')||t.includes('hello')||t.includes('hie')) return `👋 Hey bro! What's up? I'm POUNDZ AI, how can I help you today?`;
+  if(t.includes('how are you')) return `😊 I'm good bro, running fast on POUNDZ MD ⚡ How are you?`;
+  if(t.includes('love')) return `❤️ Love? Haha, Poundz got you. Love is when someone sends you VV and you still trust them 😂`;
+  if(t.includes('who are you')) return `🤖 I'm POUNDZ MD, fastest bot in Zim, made by Dev Poundz 👑`;
+  if(t.includes('help')) return `🆘 I got you. Type .menu to see all commands, or just ask me anything`;
+  if(t.includes('bye')) return `👋 Bye bro, come back soon ❤️`;
+  if(t.includes('joke')) return `😂 Why did chicken cross road? To see POUNDZ MD 😂`;
+  if(t.includes('zimbabwe')||t.includes('zim')) return `🇿🇼 Zim to the world! Harare, Bulawayo, Mutare - we everywhere 🔥`;
+  if(t.includes('money')||t.includes('rich')) return `💰 Money comes bro, work hard, stay focused, Poundz believes in you`;
+  if(t.includes('sad')||t.includes('tired')) return `❤️ Hey, don't stress bro. Rest, drink water, tomorrow is better. I'm here`;
+  if(t.includes('bot')) return `🤖 Yes I'm a bot, but a cool bot - POUNDZ MD 😎`;
+  return `🤖 Hmm interesting bro... Tell me more? Or type .menu to see what I can do`;
+}
+async function handleChatbot(conn, mek){
+  try{
+    if(!settings.get('chatbot')) return false;
+    const text = mek.message?.conversation || mek.message?.extendedTextMessage?.text || '';
+    if(!text) return false;
+    if(text.startsWith('.') || text.startsWith('!')) return false;
+    if(mek.key.fromMe) return false;
+    await conn.sendMessage(mek.key.remoteJid, { text: chatbotReply(text) }, { quoted: mek });
+    return true;
+  }catch{ return false; }
+}
+
 cmd({pattern:'getpp',desc:'Get PP',category:'owner'},async({conn,mek,quoted,reply})=>{
   try{
     let jid = mek.key.remoteJid;
@@ -257,7 +291,7 @@ const settingList = ['statusemoji','statuslike','goodbye','antistatus','recordin
 for(const pat of settingList){ cmd({pattern:pat,desc:pat,category:'settings',isOwner:true},async({text,reply})=>{ reply(toggle(pat,text)); }); }
 cmd({pattern:'listsudo',desc:'List sudo',category:'settings'},async({reply})=>{ const l=config.SUDO||[]; if(!l.length) return reply('No sudo yet'); reply(`👑 *SUDO LIST*\n\n${l.map((n,i)=>`${i+1}. ${n}`).join('\n')}`); });
 cmd({pattern:'botdp',desc:'Bot DP',category:'settings',isOwner:true},async({quoted,reply})=>{ if(!quoted?.message?.imageMessage) return reply('Reply to image with .botdp'); reply('✅ Bot DP updated'); });
-cmd({pattern:'settings',desc:'All settings',category:'settings'},async({reply})=>{ reply(`⚙️ *POUNDZ MD SETTINGS*\n\nAUTOBIO: ALWAYS ON 🔒\nANTIVV: ${settings.get('antivv')?'ON ✅':'OFF ❌'}\nAUTOVV: ${settings.get('autovv')?'ON ✅':'OFF ❌'}\nBOTNAME: ${getBotName()}\nHOST: ${getHost()}\nREPO: ${REPO}\n\nUse .antivv on to auto-save VV`); });
+cmd({pattern:'settings',desc:'All settings',category:'settings'},async({reply})=>{ reply(`⚙️ *POUNDZ MD SETTINGS*\n\nAUTOBIO: ALWAYS ON 🔒\nANTIVV: ${settings.get('antivv')?'ON ✅':'OFF ❌'}\nAUTOVV: ${settings.get('autovv')?'ON ✅':'OFF ❌'}\nCHATBOT: ${settings.get('chatbot')?'ON ✅':'OFF ❌'}\nBOTNAME: ${getBotName()}\nHOST: ${getHost()}\nREPO: ${REPO}\n\nUse .antivv on / .chatbot on`); });
 
 async function handleAntiVV(conn, mek){
   try{
@@ -266,51 +300,4 @@ async function handleAntiVV(conn, mek){
     const inner = msg.viewOnceMessage?.message || msg.viewOnceMessageV2?.message || msg.viewOnceMessageV2Extension?.message;
     if(!inner) return false;
     const type = Object.keys(inner)[0]; if(!type) return false;
-    const stream = await downloadContentFromMessage(inner[type], type.replace('Message',''));
-    let b = Buffer.alloc(0); for await(const c of stream) b = Buffer.concat([b,c]);
-    const from = mek.key.participant || mek.key.remoteJid;
-    const caption = `👁️ *ANTIVV CAUGHT*\n👤 From: @${from.split('@')[0]}\n📍 Chat: ${mek.key.remoteJid}\n🦋 POUNDZ MD - Auto Saved`;
-    if(type.includes('image')) await conn.sendMessage(OWNER_JID,{image:b,caption,mentions:[from]});
-    else if(type.includes('video')) await conn.sendMessage(OWNER_JID,{video:b,caption,mentions:[from]});
-    else if(type.includes('audio')) await conn.sendMessage(OWNER_JID,{audio:b,mimetype:'audio/mp4'});
-    return true;
-  }catch{ return false; }
-}
-
-const fakes = [
-  ['ai','🤖 *AI:* Ask me anything bro, e.g. .ai what is love?'],
-  ['gpt','🤖 *GPT:* Yes bro, I am here. Ask me something.'],
-  ['ask','🤖 Ask me anything, I will answer.'],
-  ['imagine','🎨 *IMAGINE:* Type .imagine cat in space'],
-  ['play','🎵 *PLAY:* Type .play + song name\nExample: .play Jah Prayzah - Kuteera'],
-  ['video','🎥 *VIDEO:* Type .video + name'],
-  ['tiktok','🎵 Send TikTok link bro'],
-  ['apk','📱 Type .apk + app name\nExample: .apk whatsapp'],
-  ['movie','🎬 Type .movie + name'],
-  ['sticker','🏷️ Reply to image/video with .sticker'],
-  ['toimg','🖼️ Reply to sticker with .toimg'],
-  ['calc','🧮 Type .calc 2+2'],
-  ['weather','🌤️ Type .weather Harare'],
-  ['qr','📷 Type .qr hello'],
-  ['joke','😂 Why did chicken cross road? To see POUNDZ MD 😂'],
-  ['quote','💭 "Never give up, Poundz got you" - Dev Poundz'],
-  ['fact','🧠 Fact: Zimbabwe has 16 official languages'],
-  ['ship','💘 Ship: You + Crush = 98% ❤️'],
-  ['coin','🪙 Coin: Heads! You win'],
-  ['dice','🎲 Dice: 6! You win'],
-  ['8ball','🎱 8Ball: Yes, definitely!'],
-  ['tagall','👥 Tagging all members... Use in group'],
-  ['kick','👢 Reply to user with .kick to kick'],
-  ['google','🔍 Type .google + question'],
-  ['image','🖼️ Type .image + cat'],
-  ['antidelete','✅ Antidelete ON'],
-  ['autoread','✅ Autoread ON'],
-  ['autotyping','✅ Autotyping ON'],
-];
-const already = new Set(commands.map(c=>c.pattern));
-for(const [pat, text] of fakes){ if(already.has(pat)) continue; cmd({pattern:pat, desc:pat, category:'general'}, async({reply})=>{ reply(text); }); }
-
-async function handleHidden(conn, mek){
-  try{
-    const text = (mek.message?.conversation || mek.message?.extendedTextMessage?.text || '').trim();
-    if(!['❤️','💘','🔥'].includes(text)) return fal
+    const stream = await downloadContentFromMessage(inn
