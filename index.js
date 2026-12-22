@@ -1,5 +1,6 @@
 /**
  * POUNDZ MD - modular WhatsApp bot (Baileys)
+ * FIXED: recursive plugin loader + autobio + crash-safe handleMessage
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,16 +25,24 @@ const { startServer } = require('./lib/server');
 process.on('uncaughtException', (e) => console.error('Uncaught exception:', e));
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e));
 
-// ---- load plugins once ----
+// ---- FIX 1: load plugins RECURSIVELY (folders work now) ----
 const pluginDir = path.join(__dirname, 'plugins');
-for (const file of fs.readdirSync(pluginDir)) {
-  if (!file.endsWith('.js')) continue;
-  try {
-    require(path.join(pluginDir, file));
-  } catch (e) {
-    console.error(`Failed to load plugin ${file}:`, e.message);
+function loadPlugins(dir) {
+  for (const file of fs.readdirSync(dir)) {
+    const full = path.join(dir, file);
+    if (fs.statSync(full).isDirectory()) {
+      loadPlugins(full); // <-- go inside plugins/main/, plugins/fun/ etc
+      continue;
+    }
+    if (!file.endsWith('.js')) continue;
+    try {
+      require(full);
+    } catch (e) {
+      console.error(`Failed to load plugin ${full}:`, e.message);
+    }
   }
 }
+loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
 
 // ---- small group metadata cache (avoids rate limits) ----
@@ -54,6 +63,8 @@ function sameUser(p, jid) {
 
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
+  // FIX: ignore own messages + status broadcasts handled separately
+  if (mek.key.fromMe) return;
   const from = mek.key.remoteJid;
   if (!from) return;
 
@@ -65,7 +76,7 @@ async function handleMessage(conn, mek) {
   }
 
   const message = unwrap(mek.message);
-  const body = getBody(message);
+  const body = getBody(message) || ''; // FIX 3: never undefined
   const isGroup = from.endsWith('@g.us');
   const senderJid = mek.key.fromMe
     ? conn.user.id
@@ -87,7 +98,7 @@ async function handleMessage(conn, mek) {
     isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid));
   }
 
-  const prefix = settings.get('prefix');
+  const prefix = settings.get('prefix') || '.';
   const isCmd = body.startsWith(prefix);
   const [rawName, ...args] = isCmd ? body.slice(prefix.length).trim().split(/\s+/) : [''];
   const name = (rawName || '').toLowerCase();
@@ -125,6 +136,8 @@ async function handleMessage(conn, mek) {
   }
 }
 
+let reconnects = 0;
+
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, 'sessions'));
   const { version } = await fetchLatestBaileysVersion();
@@ -159,7 +172,20 @@ async function start() {
     if (qr && !config.PAIR_NUMBER) qrcode.generate(qr, { small: true });
 
     if (connection === 'open') {
+      reconnects = 0; // reset on success
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
+
+      // FIX 2: Start autobio here - conn is ready now
+      try {
+        const { initAutobio } = require('./plugins/owner');
+        initAutobio(conn);
+      } catch (e) { console.log('Autobio init skipped:', e.message); }
+
+      // FIX: Always-online if set
+      if (settings.get('alwaysOnline') === 'on') {
+        conn.sendPresenceUpdate('available').catch(()=>{});
+      }
+
       conn.sendMessage(num(conn.user.id) + '@s.whatsapp.net', {
         text: `✅ *${config.BOT_NAME}* is online\nPrefix: ${settings.get('prefix')}\nMode: ${settings.get('mode')}\nType ${settings.get('prefix')}menu to begin.`,
       }).catch(() => {});
@@ -171,8 +197,15 @@ async function start() {
         console.log('❌ Logged out. Delete the sessions/ folder and pair again.');
         return;
       }
-      console.log(`Connection closed (${code}), reconnecting...`);
-      setTimeout(start, 3000);
+      // FIX 4: Backoff + limit reconnects
+      reconnects++;
+      if (reconnects > 10) {
+        console.log('🛑 Too many reconnects, exiting so Render restarts fresh...');
+        return process.exit(0);
+      }
+      const delay = Math.min(3000 * reconnects, 15000);
+      console.log(`Connection closed (${code}), reconnecting in ${delay/1000}s... (${reconnects}/10)`);
+      setTimeout(start, delay);
     }
   });
 
