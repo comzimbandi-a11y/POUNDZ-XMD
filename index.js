@@ -31,7 +31,7 @@ function loadPlugins(dir) {
   for (const file of fs.readdirSync(dir)) {
     const full = path.join(dir, file);
     if (fs.statSync(full).isDirectory()) {
-      loadPlugins(full); // <-- go inside plugins/main/, plugins/fun/ etc
+      loadPlugins(full);
       continue;
     }
     if (!file.endsWith('.js')) continue;
@@ -55,7 +55,6 @@ async function getGroupMeta(conn, jid) {
   return data;
 }
 
-/** True if `jid` (any form: pn, lid, with device suffix) matches participant p. */
 function sameUser(p, jid) {
   const n = num(jid);
   return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n);
@@ -63,8 +62,8 @@ function sameUser(p, jid) {
 
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
-  // FIX: ignore own messages + status broadcasts handled separately
-  if (mek.key.fromMe) return;
+  // ❌ DELETED: if (mek.key.fromMe) return;
+  // Now bot will reply even when YOU send from bot number itself
   const from = mek.key.remoteJid;
   if (!from) return;
 
@@ -76,7 +75,7 @@ async function handleMessage(conn, mek) {
   }
 
   const message = unwrap(mek.message);
-  const body = getBody(message) || ''; // FIX 3: never undefined
+  const body = getBody(message) || '';
   const isGroup = from.endsWith('@g.us');
   const senderJid = mek.key.fromMe
     ? conn.user.id
@@ -112,7 +111,6 @@ async function handleMessage(conn, mek) {
     getGroupMeta: () => getGroupMeta(conn, from),
   };
 
-  // passive hooks (antilink, antidelete, ...) run on every message
   for (const hook of registry.messageHooks) {
     try { await hook(ctx); } catch (e) { console.error('Hook error:', e.message); }
   }
@@ -154,7 +152,6 @@ async function start() {
     markOnlineOnConnect: false,
   });
 
-  // Pair with a code if a number is set, otherwise show a QR
   if (!state.creds.registered && config.PAIR_NUMBER) {
     setTimeout(async () => {
       try {
@@ -172,20 +169,15 @@ async function start() {
     if (qr && !config.PAIR_NUMBER) qrcode.generate(qr, { small: true });
 
     if (connection === 'open') {
-      reconnects = 0; // reset on success
+      reconnects = 0;
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
-
-      // FIX 2: Start autobio here - conn is ready now
       try {
         const { initAutobio } = require('./plugins/owner');
         initAutobio(conn);
       } catch (e) { console.log('Autobio init skipped:', e.message); }
-
-      // FIX: Always-online if set
       if (settings.get('alwaysOnline') === 'on') {
         conn.sendPresenceUpdate('available').catch(()=>{});
       }
-
       conn.sendMessage(num(conn.user.id) + '@s.whatsapp.net', {
         text: `✅ *${config.BOT_NAME}* is online\nPrefix: ${settings.get('prefix')}\nMode: ${settings.get('mode')}\nType ${settings.get('prefix')}menu to begin.`,
       }).catch(() => {});
@@ -197,7 +189,6 @@ async function start() {
         console.log('❌ Logged out. Delete the sessions/ folder and pair again.');
         return;
       }
-      // FIX 4: Backoff + limit reconnects
       reconnects++;
       if (reconnects > 10) {
         console.log('🛑 Too many reconnects, exiting so Render restarts fresh...');
@@ -236,7 +227,6 @@ async function start() {
 startServer(config.BOT_NAME);
 
 (async () => {
-  // Restore login from SESSION_ID (only if one is set and no saved session exists)
   if (process.env.SESSION_ID) {
     await loadSession(process.env.SESSION_ID, path.join(__dirname, 'sessions'));
   }
