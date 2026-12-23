@@ -92,17 +92,29 @@ cmd({ pattern: 'owner', desc: 'Show owner', category: 'general' },
     await reply(`*POUNDZ-MD* ✨\n👑 My Sensei: ${getOwnerName()}\n📱 +${OWNER_NUMBER}`);
   }));
 
-// 5. MENU - tags user + image
+// 5. MENU - ALL CATEGORIES SHOW - FIXED
 cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', category: 'general' },
   safe(async ({ conn, from, mek, reply, sender }) => {
     const prefix = getPrefix();
     const userJid = sender || mek?.key?.participant || mek?.key?.remoteJid;
     const userTag = userJid ? userJid.split('@')[0] : 'Senpai';
     const groups = {}; for (const c of commands) (groups[c.category || 'other'] ||= []).push(c);
-    const order = ['general','download','fun','group','owner','settings'];
-    const cats = Object.keys(groups).sort((a, b) => { const ia = order.indexOf(a.toLowerCase()); const ib = order.indexOf(b.toLowerCase()); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
-    let out = `╭━━━〔 *${getBotName()}* 〕━━━┈⊷\n┃ ✦ *Ohayo:* @${userTag} ✨\n┃ ✦ *Owner:* ${getOwnerName()} 👑\n┃ ✦ *Prefix:* ${prefix}\n┃ ✦ *Host:* ${HOST}\n┃ ✦ *Version:* ${ver()}\n┃ ✦ *Mode:* ${getMode()}\n┃ ✦ *Commands:* ${commands.length}\n┃ ✦ *Uptime:* ${runtime(process.uptime())}\n┃ ✦ *Time:* ${getHarareTime()}\n┃ ✦ *Date:* ${getHarareDate()}\n┃ ✦ *Vibe:* Sugoi! Fastest in Zim, dattebayo 😤✨\n╰━━━━━━━━━━━━━━━━━━━┈⊷\n`;
-    for (const cat of cats) { const titles = { general: 'GENERAL MENU', download: 'DOWNLOAD MENU', fun: 'FUN MENU', group: 'GROUP MENU', owner: 'OWNER MENU', settings: 'SETTINGS MENU' }; const title = titles[cat.toLowerCase()] || `${cat.toUpperCase()} MENU`; out += `\n╭━━━〔 *${title}* 〕━━━┈⊷\n`; out += groups[cat].map((c) => `┃ ⌜ ${prefix}${c.pattern}`).join('\n'); out += '\n╰━━━━━━━━━━━━━━━━━━━┈⊷\n'; }
+    const order = ['general','download','fun','group','owner','settings','search','ai','anime','games','admin','tools','media','sticker','convert','utility','misc'];
+    const cats = Object.keys(groups).sort((a, b) => {
+      const ia = order.indexOf(a.toLowerCase()); const ib = order.indexOf(b.toLowerCase());
+      if (ia === -1 && ib === -1) return a.localeCompare(b);
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
+    let out = `╭━━━〔 *${getBotName()}* 〕━━━┈⊷\n┃ ✦ *Ohayo:* @${userTag} ✨\n┃ ✦ *Owner:* ${getOwnerName()} 👑\n┃ ✦ *Prefix:* ${prefix}\n┃ ✦ *Host:* ${HOST}\n┃ ✦ *Version:* ${ver()}\n┃ ✦ *Mode:* ${getMode()}\n┃ ✦ *Categories:* ${cats.length}\n┃ ✦ *Commands:* ${commands.length}\n┃ ✦ *Uptime:* ${runtime(process.uptime())}\n┃ ✦ *Time:* ${getHarareTime()}\n┃ ✦ *Date:* ${getHarareDate()}\n┃ ✦ *Vibe:* Sugoi! Fastest in Zim, dattebayo 😤✨\n╰━━━━━━━━━━━━━━━━━━━┈⊷\n`;
+    for (const cat of cats) {
+      const titles = { general: 'GENERAL MENU', download: 'DOWNLOAD MENU', fun: 'FUN MENU', group: 'GROUP MENU', owner: 'OWNER MENU', settings: 'SETTINGS MENU', search: 'SEARCH MENU', ai: 'AI MENU', anime: 'ANIME MENU', games: 'GAMES MENU', admin: 'ADMIN MENU', tools: 'TOOLS MENU', media: 'MEDIA MENU', sticker: 'STICKER MENU', convert: 'CONVERT MENU', utility: 'UTILITY MENU', misc: 'MISC MENU', other: 'OTHER MENU' };
+      const title = titles[cat.toLowerCase()] || `${cat.toUpperCase()} MENU`;
+      out += `\n╭━━━〔 *${title}* 〕━━━┈⊷\n`;
+      out += groups[cat].map((c) => `┃ ⌜ ${prefix}${c.pattern}`).join('\n');
+      out += '\n╰━━━━━━━━━━━━━━━━━━━┈⊷\n';
+    }
     out += `\n╭━━━〔 *SUPPORT* 〕━━━┈⊷\n┃ ✦ *Bot:* ${getBotName()}\n┃ ✦ *Owner:* ${getOwnerName()}\n┃ ✦ *User:* @${userTag} ✨\n┃ ✦ *Status:* Online, sugoi! ✅\n╰━━━━━━━━━━━━━━━━━━━┈⊷`;
     const img = getMenuImage();
     if (img) { try { await conn.sendMessage(from, { image: img, caption: out, mentions: [userJid] }, { quoted: mek }); } catch { await reply(out); } }
@@ -165,9 +177,9 @@ cmd({ pattern: 'goodmorning', desc: 'Good morning', category: 'general' },
 cmd({ pattern: 'goodnight', desc: 'Good night', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🌙 Oyasumi, senpai! Sleep well, sweet dreams!`)));
 
-// 20. HELP2 - last general, plus VV = 21 total in file, but 20 in mainList
+// 20. HELP2
 cmd({ pattern: 'help2', desc: 'Help', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🆘 Help: Type ${getPrefix()}menu to see all commands, senpai`)));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting };
-console.log('[POUNDZ] plugins/main.js loaded - 20 general + VV - ANIME MODE');
+console.log('[POUNDZ] plugins/main.js loaded - 20 general + VV - ALL CATEGORIES MENU - ANIME MODE');
