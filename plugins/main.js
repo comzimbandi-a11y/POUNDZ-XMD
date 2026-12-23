@@ -34,11 +34,10 @@ async function safeSend(conn, jid, content, quoted) {
   }
 }
 
+// MENU IMAGE ONLY - NO connected.jpg
 function getMenuImage() {
   const menuPath = path.join(__dirname, '..', 'assets', 'menu.jpg');
   if (fs.existsSync(menuPath)) return fs.readFileSync(menuPath);
-  const connPath = path.join(__dirname, '..', 'assets', 'connected.jpg');
-  if (fs.existsSync(connPath)) return fs.readFileSync(connPath);
   return null;
 }
 
@@ -51,7 +50,6 @@ async function onReconnecting(conn) { return; }
 async function initAutobio(conn) {
   try {
     if (!isOn(settings.get('autobio'))) return;
-    // FIXED: removed stray "you" word that was here - it broke the whole file
     await conn.updateProfileStatus(`🦋 ${getBotName()} | ⚡ Fastest in Zim | 👑 Dev Poundz`).catch(() => {});
   } catch {}
 }
