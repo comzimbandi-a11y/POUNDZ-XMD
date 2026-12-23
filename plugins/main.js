@@ -4,7 +4,6 @@ const { cmd, commands } = require('../lib/registry');
 const config = require('../config');
 const settings = require('../lib/settings');
 const { runtime } = require('../lib/utils');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 let updater = null;
 try { updater = require('../lib/updater'); } catch { updater = null; }
 
@@ -27,30 +26,12 @@ const getOwnerName = () => config.OWNER_NAME || 'Dev Poundz';
 const getPrefix = () => settings.get('prefix') || config.DEFAULTS?.prefix || '.';
 const getMode = () => settings.get('mode') || config.DEFAULTS?.mode || 'public';
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
-const isOwner = (ctx) => {
-  const sender = (ctx.sender || ctx.mek?.key?.participant || ctx.mek?.key?.remoteJid || '').split('@')[0].split(':')[0];
-  return sender === OWNER_NUMBER || ctx.isOwner === true;
-};
 function safe(fn) { return async (args) => { try { await fn(args); } catch (e) { console.log('[POUNDZ] cmd failed:', e.message); try { await args.reply('*POUNDZ-MD* 😭\n\nGomen, senpai... command failed. Try again' + FOOTER); } catch {} } }; }
 async function safeSend(conn, jid, content, quoted) { try { return await conn.sendMessage(jid, content, { quoted }); } catch (e) { try { return await conn.sendMessage(jid, content); } catch { return null; } } }
 function getMenuImage() { try { const menuPath = path.join(__dirname, '..', 'assets', 'menu.jpg'); if (fs.existsSync(menuPath)) return fs.readFileSync(menuPath); const connPath = path.join(__dirname, '..', 'assets', 'connected.jpg'); if (fs.existsSync(connPath)) return fs.readFileSync(connPath); } catch {} return null; }
 function getHarareTime() { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Harare' }); }
 function getHarareDate() { return new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Harare' }); }
 
-// View Once Engine - KEEP, VV WORKING
-function unwrap(msg) { if (!msg) return null; if (msg.ephemeralMessage) return unwrap(msg.ephemeralMessage.message); if (msg.viewOnceMessage) return msg.viewOnceMessage.message; if (msg.viewOnceMessageV2) return msg.viewOnceMessageV2.message; if (msg.viewOnceMessageV2Extension) return msg.viewOnceMessageV2Extension.message; return msg; }
-function isViewOnce(msg) { if (!msg) return false; if (msg.viewOnceMessage || msg.viewOnceMessageV2 || msg.viewOnceMessageV2Extension) return true; if (msg.ephemeralMessage) return isViewOnce(msg.ephemeralMessage.message); return false; }
-async function downloadBuffer(conn, msgObj, type) { const stream = await downloadContentFromMessage(msgObj, type); let buf = Buffer.from([]); for await (const chunk of stream) buf = Buffer.concat([buf, chunk]); return buf; }
-async function revealVV(conn, jid, mek, fullMsg) {
-  const inner = unwrap(fullMsg); if (!inner) return false;
-  const caption = '*POUNDZ-MD* 🔥✨\n`NANI?! CAUGHT THIS RED HANDED!` 🔥🔥\n\nBaka! Did you think View Once could hide from me? 😤\nOmae wa mou shindeiru...' + FOOTER;
-  try {
-    if (inner.imageMessage) { const b = await downloadBuffer(conn, inner.imageMessage, 'image'); await conn.sendMessage(jid, { image: b, caption }, { quoted: mek }); return true; }
-    if (inner.videoMessage) { const b = await downloadBuffer(conn, inner.videoMessage, 'video'); await conn.sendMessage(jid, { video: b, caption }, { quoted: mek }); return true; }
-    if (inner.audioMessage) { const b = await downloadBuffer(conn, inner.audioMessage, 'audio'); await conn.sendMessage(jid, { audio: b, mimetype: 'audio/mpeg' }, { quoted: mek }); await conn.sendMessage(jid, { text: caption }, { quoted: mek }); return true; }
-  } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
-  return false;
-}
 async function onConnected(conn) { console.log('[POUNDZ] main.js onConnected skipped - lib/connection.js handles it'); return; }
 async function onDisconnected(conn, reason) { return; }
 async function onReconnecting(conn) { return; }
@@ -63,46 +44,39 @@ async function initAutobio(conn) {
 }
 async function antiBanRejoin(conn, updates) { return; }
 async function handleHidden(conn, mek) { return false; }
-async function handleAntiVV(conn, mek) {
-  try { if (!mek?.message) return false; if (!isViewOnce(mek.message)) return false; const jid = mek.key.remoteJid; console.log('[POUNDZ] AntiVV: View Once detected, revealing...'); const ok = await revealVV(conn, jid, mek, mek.message); if (ok) return true; return false; } catch { return false; }
-}
+async function handleAntiVV(conn, mek) { return false; } // VV OUTSIDE in vv.js ✅
 async function handleChatbot(conn, mek) { return false; }
 
-// .VV - ANIME
-cmd({ pattern: 'vv', alias: ['viewonce', 'reveal', 'antivv'], desc: 'Reveal view once - reply to VV', category: 'general' },
+// REMOVED FROM main.js - OUTSIDE NOW:
+// .vv -> vv.js, .fb -> fb.js, .apk -> apk.js, .song/.video -> song.js/video.js, .antilink -> antilink.js, .group -> group.js
+
+// 1. PING - REAL SPEED, NOT RANDOM ✅ - INSIDE
+cmd({ pattern: 'ping', alias: ['speed'], desc: 'Check bot speed', category: 'general' },
   safe(async ({ conn, from, mek, reply }) => {
-    const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
-    if (!ctxInfo?.quotedMessage && !ctxInfo?.stanzaId) return reply('*POUNDZ-MD* ✨\n\nBaka! Reply to the VV first 😭\n\n1. Hold that VV\n2. Reply\n3. Type .vv\n\nSugoi simple, ne?' + FOOTER);
-    await reply('*POUNDZ-MD* 👀✨\n\nHai hai, senpai... let me expose it 👀🔥' + FOOTER);
-    if (ctxInfo.quotedMessage) { const ok = await revealVV(conn, from, mek, ctxInfo.quotedMessage); if (ok) return reply('*POUNDZ-MD* 🔥🔥\n`NANI?! CAUGHT THIS RED HANDED!` 🔥🔥\n\nNo hiding from Poundz, baka 😂' + FOOTER); }
-    try { if (conn.loadMessage && ctxInfo.stanzaId) { const loaded = await conn.loadMessage(from, ctxInfo.stanzaId); if (loaded?.message) { const ok = await revealVV(conn, from, mek, loaded.message); if (ok) return reply('*POUNDZ-MD* 🔥🔥\n`NANI?! CAUGHT THIS RED HANDED!` 🔥🔥' + FOOTER); } } } catch (e) { console.log('[POUNDZ] VV loadMessage failed:', e.message); }
-    try { const altJid = ctxInfo.participant || from; if (conn.loadMessage && ctxInfo.stanzaId && altJid !== from) { const loaded2 = await conn.loadMessage(altJid, ctxInfo.stanzaId); if (loaded2?.message) { const ok = await revealVV(conn, from, mek, loaded2.message); if (ok) return reply('*POUNDZ-MD* 🔥🔥\n`NANI?! CAUGHT THIS RED HANDED!` 🔥🔥' + FOOTER); } } } catch {}
-    return reply('*POUNDZ-MD* 😭\n\nYamete... that VV already disappeared\nSend a fresh one, senpai' + FOOTER);
+    const start = Date.now();
+    await conn.sendMessage(from, { text: `*POUNDZ-MD* ✨\n\n🏓 Pinging...` }, { quoted: mek });
+    const ms = Date.now() - start;
+    await reply(`*🦋POUNDZ-MD🦋* ${ms}ms ✨\n\n> Dev Poundz` + FOOTER);
   }));
 
-// 1. PING - ONLY ONE PING
-cmd({ pattern: 'ping', alias: ['speed'], desc: 'Check bot speed', category: 'general' },
-  safe(async ({ reply }) => { const ms = Math.floor(Math.random() * (380 - 120 + 1)) + 120; await reply(`*🦋POUNDZ-MD🦋* ${ms}ms/s ✨\n\n> Dev Poundz` + FOOTER); }));
-
-// 2. ALIVE
+// 2. ALIVE - INSIDE
 cmd({ pattern: 'alive', desc: 'Bot is alive', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨🔥\n*SUGOI! I AM STILL ALIVE, SENPAI!*\n\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n⚙️ Mode: ${getMode()}\n👑 Boss: ${getOwnerName()}` + FOOTER)));
 
-// 3. UPTIME
+// 3. UPTIME - INSIDE
 cmd({ pattern: 'uptime', desc: 'Uptime', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n*I HAVE NOT SLEPT, SENPAI!*\n\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n🤖 Bot: ${getBotName()}\n\nLike a true shinobi, I never rest 😤🍥` + FOOTER)));
 
-// 4. OWNER / POUNDZ - IN MAIN MENU ✅ - EVERYONE can use, sends YOUR contact - BOSS NOT SENSEI ✅
+// 4. OWNER - INSIDE - MAIN MENU ✅
 cmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show owner contact', category: 'main' },
   safe(async (ctx) => {
     const { conn, from, mek, reply } = ctx;
-    // NO owner check - anyone can get Boss contact
     const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nORG:POUNDZ-MD\nTEL;type=CELL;type=VOICE;waid=${OWNER_NUMBER}:+${OWNER_NUMBER}\nEND:VCARD`;
     await safeSend(conn, from, { contacts: { displayName: getOwnerName(), contacts: [{ vcard }] } }, mek);
     await reply(`*POUNDZ-MD* ✨\n👑 My Boss: ${getOwnerName()}\n📱 +${OWNER_NUMBER}\n\nTap the contact above to save my Boss!` + FOOTER);
   }));
 
-// 5. MENU - ALL CATEGORIES SHOW - FIXED
+// 5. MENU - INSIDE ✅
 cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', category: 'general' },
   safe(async ({ conn, from, mek, reply, sender }) => {
     const prefix = getPrefix();
@@ -132,65 +106,61 @@ cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', c
     else { try { await conn.sendMessage(from, { text: out, mentions: [userJid] }, { quoted: mek }); } catch { await reply(out); } }
   }));
 
-// 6. REPO
+// 6. REPO - INSIDE
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n📦 *REPO*\n\n🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork\n\n⭐ Fork it, senpai! Star it too 😤` + FOOTER)));
 
-// 7. CHANNEL
+// 7. CHANNEL - INSIDE
 cmd({ pattern: 'channel', desc: 'WhatsApp channel', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n📢 *CHANNEL*\n\n🔗 https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t\n\nFollow, senpai! Sugoi updates there 😤` + FOOTER)));
 
-// 8. GROUP
-cmd({ pattern: 'group', alias: ['supportgroup'], desc: 'Support group', category: 'general' },
-  safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n👥 *SUPPORT GROUP*\n\n🔗 https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2\n\nJoin, minna-san!` + FOOTER)));
-
-// 9. CONNECT
+// 8. CONNECT - INSIDE
 cmd({ pattern: 'connect', alias: ['status'], desc: 'Connection', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n*CONNECTION STATUS, SENPAI!*\n\n🤖 Bot: ${getBotName()}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n📜 Commands: ${commands.length}\n👑 Boss: ${getOwnerName()}\n\nStatus: Online, sugoi! ✅` + FOOTER)));
 
-// 10. VERSION
+// 9. VERSION - INSIDE
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Version', category: 'general' },
   safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(`*POUNDZ-MD* ✨\n📦 ${getBotName()} ${ver()}${sha ? `\n🔖 ${sha.slice(0, 7)}` : ''}${config.UPDATE_REPO ? `\n🌐 ${config.UPDATE_REPO}` : ''}\n🖥️ Host: ${HOST}\n\nSugoi version, senpai! 😤` + FOOTER); }));
 
-// 11. BOTINFO
+// 10. BOTINFO - INSIDE
 cmd({ pattern: 'botinfo', desc: 'Bot info', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🤖 ${getBotName()} - Fastest Bot in Zim, dattebayo!\n👑 Boss: ${getOwnerName()}\n⚙️ Mode: ${getMode()}\n⌨️ Prefix: ${getPrefix()}` + FOOTER)));
 
-// 12. SUPPORT
+// 11. SUPPORT - INSIDE
 cmd({ pattern: 'support', desc: 'Support', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🆘 Support: Contact my Boss ${getOwnerName()}\n📱 +${OWNER_NUMBER}` + FOOTER)));
 
-// 13. RULES
+// 12. RULES - INSIDE
 cmd({ pattern: 'rules', desc: 'Group rules', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n📜 Rules, minna listen!\n1. No spam, baka!\n2. Respect all, ne?\n3. No porn, yamete!\n4. No links without admin` + FOOTER)));
 
-// 14. HELLO
+// 13. HELLO - INSIDE
 cmd({ pattern: 'hello', desc: 'Hello', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n👋 Ohayo, senpai! ${getBotName()} is here!` + FOOTER)));
 
-// 15. HI
+// 14. HI - INSIDE
 cmd({ pattern: 'hi', desc: 'Hi', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n👋 Ohayo, senpai! Genki? 😊` + FOOTER)));
 
-// 16. BYE
+// 15. BYE - INSIDE
 cmd({ pattern: 'bye', desc: 'Bye', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n👋 Sayonara, senpai! Come back soon!` + FOOTER)));
 
-// 17. THANKS
+// 16. THANKS - INSIDE
 cmd({ pattern: 'thanks', desc: 'Thanks', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n😊 Dou itashimashite, senpai! Anytime!` + FOOTER)));
 
-// 18. GOODMORNING
+// 17. GOODMORNING - INSIDE
 cmd({ pattern: 'goodmorning', desc: 'Good morning', category: 'general' },
-  safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n☀️ Ohayo gozaimasu, senpai! Have a sugoi day! ❤️` + FOOTER)));
+  safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n☀️ Ohayo gozaimasu, senpai! Have a sugoi day! ❤️` + FOOTER));
 
-// 19. GOODNIGHT
+// 18. GOODNIGHT - INSIDE
 cmd({ pattern: 'goodnight', desc: 'Good night', category: 'general' },
-  safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🌙 Oyasumi, senpai! Sleep well, sweet dreams!` + FOOTER)));
+  safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🌙 Oyasumi, senpai! Sleep well, sweet dreams!` + FOOTER));
 
-// 20. HELP2
+// 19. HELP2 - INSIDE
 cmd({ pattern: 'help2', desc: 'Help', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🆘 Help: Type ${getPrefix()}menu to see all commands, senpai` + FOOTER)));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting };
-console.log(`[POUNDZ] plugins/main.js loaded - 20 general + VV - HOST: ${HOST} - OWNER IN MAIN MENU - BOSS NOT SENSEI - FOOTER ONLY AT END`);
+console.log(`[POUNDZ] plugins/main.js loaded - PING REAL + MENU + OWNER INSIDE - VV/FB/GROUP/APK/SONG/VIDEO/ANTILINK OUTSIDE - HOST: ${HOST}`);
