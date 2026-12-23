@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POUNDZ-MD - Pairing</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+body{min-height:100vh;background:url('https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=1920&q=80') center/cover no-repeat;display:flex;align-items:center;justify-content:center;padding:20px;position:relative}
+body::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.75))}
+.card{position:relative;z-index:1;width:100%;max-width:480px;background:rgba(255,255,255,.12);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.25);border-radius:24px;padding:28px;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
+.logo{font-size:52px}
+h1{font-size:28px;margin:8px 0 4px}
+h1 span{color:#ff2d95}
+p.sub{opacity:.85;font-size:14px;margin-bottom:20px}
+input{width:100%;padding:15px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font-size:16px;outline:none;margin-bottom:14px}
+input::placeholder{color:#ddd}
+button{width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(90deg,#ff2d95,#7c3aed);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
+.code-box{display:none;margin-top:20px;background:rgba(0,0,0,.45);border-radius:16px;padding:18px}
+.code{font-size:36px;letter-spacing:8px;font-weight:800;color:#00ff9d;margin:10px 0}
+.session-box{display:none;margin-top:20px;background:rgba(0,255,157,.12);border:1px solid #00ff9d;border-radius:16px;padding:16px;text-align:left}
+.session-box textarea{width:100%;height:110px;background:#000;color:#00ff9d;border:none;border-radius:10px;padding:10px;font-size:11px;word-break:break-all;resize:none}
+.copy{margin-top:10px;background:#00ff9d;color:#000}
+.steps{margin-top:18px;text-align:left;font-size:13px;opacity:.9;line-height:1.7}
+.steps b{color:#ffcc00}
+.footer{margin-top:16px;font-size:12px;opacity:.7}
+</style>
+</head>
+<body>
+<div class="card">
+<div class="logo">🦋</div>
+<h1>POUNDZ<span>-MD</span></h1>
+<p class="sub">Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz</p>
+<input id="number" placeholder="Enter bot number e.g. 263776196948" inputmode="numeric">
+<button id="pairBtn" onclick="pair()">🔗 GET PAIRING CODE</button>
+<div class="code-box" id="codeBox">
+<div>Your Pairing Code:</div>
+<div class="code" id="codeText">--------</div>
+<div style="font-size:13px;opacity:.9">WhatsApp > Linked Devices > Link with phone number<br>Enter this code, senpai!</div>
+<div style="margin-top:10px;font-size:13px;color:#ffcc00" id="waiting">⏳ Waiting for you to pair... do not close this page</div>
+</div>
+<div class="session-box" id="sessionBox">
+<div style="font-weight:700">✅ SUGOI! SESSION READY!</div>
+<div style="font-size:12px;margin:8px 0">Copy this and put in .env as SESSION_ID</div>
+<textarea id="sessionText" readonly></textarea>
+<button class="copy" onclick="copySession()">📋 COPY SESSION ID</button>
+<div style="font-size:12px;margin-top:10px">Bot will read it as <b>POUNDZ~...</b></div>
+</div>
+<div class="steps">
+<b>How to pair:</b><br>
+1. Put bot number above<br>
+2. Tap GET PAIRING CODE<br>
+3. Open WhatsApp on bot phone<br>
+4. Linked Devices > Link with phone number<br>
+5. Enter code above<br>
+6. Copy POUNDZ~ session below
+</div>
+<div class="footer">🦋 POUNDZ-MD Pairing Website | Dev Poundz</div>
+</div>
+<script>
+async function pair(){
+  const num=document.getElementById('number').value.replace(/\D/g,'');
+  if(!num||num.length<10){alert('Baka! Put full number e.g. 263776196948');return;}
+  const btn=document.getElementById('pairBtn'); btn.disabled=true; btn.textContent='⏳ Generating...';
+  const res=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});
+  const data=await res.json();
+  if(!data.success){alert(data.message);btn.disabled=false;btn.textContent='🔗 GET PAIRING CODE';return;}
+  document.getElementById('codeBox').style.display='block';
+  document.getElementById('codeText').textContent=data.code;
+  btn.textContent='✅ Code Ready - Waiting...';
+  const poll=setInterval(async()=>{
+    const r=await fetch('/session/'+num); const d=await r.json();
+    if(d.ready){
+      clearInterval(poll);
+      document.getElementById('waiting').textContent='✅ Paired!';
+      document.getElementById('sessionBox').style.display='block';
+      document.getElementById('sessionText').value=d.sessionId;
+      btn.textContent='✅ DONE - Copy Session Below';
+    }
+  },3000);
+}
+function copySession(){
+  const t=document.getElementById('sessionText'); t.select(); document.execCommand('copy');
+  alert('Copied! Paste in .env as SESSION_ID=POUNDZ~...');
+}
+</script>
+</body>
+</html>
