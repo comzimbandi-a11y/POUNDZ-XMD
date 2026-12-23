@@ -21,8 +21,17 @@ const registry = require('./lib/registry');
 const { num, unwrap, getBody, getQuoted } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
+const { onConnected } = require('./lib/connection');
 
 const HOST = 'Panel';
+
+function runtime(s) {
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return `${h}h ${m}m ${sec}s`;
+}
 
 process.on('uncaughtException', (e) => console.error('Uncaught exception:', e.message));
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e.message));
@@ -173,26 +182,10 @@ async function start() {
       reconnects = 0;
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
 
-      // FIX: WAIT 5s before sending anything
-      // Sending instantly = SessionError: No sessions = Closing session
       setTimeout(async () => {
-        // 1. Connection message to owner - from main.js
+        // 1. Connection message + PHOTO - from lib/connection.js
         try {
-          if (mainHandler && typeof mainHandler.onConnected === 'function') {
-            await mainHandler.onConnected(conn);
-          } else {
-            // Fallback if main.js has no onConnected - send simple one, with retry
-            const ownerJid = '263776196948@s.whatsapp.net';
-            for (let i = 1; i <= 3; i++) {
-              try {
-                await conn.sendMessage(ownerJid, { text: `✅ *${config.BOT_NAME}* is online\nPrefix: ${settings.get('prefix')}\nMode: ${settings.get('mode')}\nHost: ${HOST}\nType ${settings.get('prefix')}menu to begin.` });
-                break;
-              } catch (e) {
-                console.log(`[POUNDZ] Connection msg try ${i} failed:`, e.message);
-                await new Promise(r => setTimeout(r, 3000));
-              }
-            }
-          }
+          await onConnected(conn, settings, runtime);
         } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
 
         // 2. Autobio - from main.js, NOT plugins/owner
@@ -210,7 +203,6 @@ async function start() {
         conn.sendPresenceUpdate('available').catch(()=>{});
       }
 
-      // Autobio every 60s
       setInterval(() => {
         if (mainHandler && typeof mainHandler.initAutobio === 'function') {
           mainHandler.initAutobio(conn).catch(() => {});
@@ -220,7 +212,6 @@ async function start() {
 
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
-      // 515 = restart needed, don't treat as logout
       if (code === DisconnectReason.loggedOut) {
         console.log('❌ Logged out. Delete the sessions/ folder and pair again.');
         return;
@@ -245,7 +236,6 @@ async function start() {
 
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
-    // Anti-ban rejoin from main.js
     try {
       if (mainHandler && typeof mainHandler.antiBanRejoin === 'function') {
         await mainHandler.antiBanRejoin(conn, [update]);
