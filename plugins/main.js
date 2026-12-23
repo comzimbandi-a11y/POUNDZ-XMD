@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { cmd, commands } = require('../lib/registry');
 const config = require('../config');
 const settings = require('../lib/settings');
@@ -32,9 +34,16 @@ async function safeSend(conn, jid, content, quoted) {
   }
 }
 
+// ===== MENU IMAGE HELPER =====
+function getMenuImage() {
+  const menuPath = path.join(__dirname, '..', 'assets', 'menu.jpg');
+  if (fs.existsSync(menuPath)) return fs.readFileSync(menuPath);
+  const connPath = path.join(__dirname, '..', 'assets', 'connected.jpg');
+  if (fs.existsSync(connPath)) return fs.readFileSync(connPath);
+  return null;
+}
+
 // ===== CONNECTION MESSAGES =====
-// FIXED: DO NOT send here. lib/connection.js sends photo + boxed message.
-// If we send here too, owner gets 2 messages and photo version gets blocked.
 async function onConnected(conn) {
   console.log('[POUNDZ] main.js onConnected skipped - lib/connection.js handles it');
   return;
@@ -85,9 +94,9 @@ cmd({ pattern: 'owner', desc: 'Show the bot owner', category: 'general' },
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' },
   safe(async ({ reply }) => reply(`✅ *CONNECTION STATUS*\n\n🤖 Bot: ${getBotName()}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n📜 Commands: ${commands.length}\n👑 Owner: ${getOwnerName()}\n\nStatus: Online ✅`)));
 
-// ===== MENU - GENERAL MENU =====
+// ===== MENU - WITH IMAGE =====
 cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', category: 'general' },
-  safe(async ({ reply }) => {
+  safe(async ({ conn, from, mek, reply }) => {
     const prefix = getPrefix();
     const groups = {};
     for (const c of commands) (groups[c.category || 'other'] ||= []).push(c);
@@ -105,7 +114,12 @@ cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', c
       out += '\n╰━━━━━━━━━━━━━━━━━━━┈⊷\n';
     }
     out += `\n╭━━━〔 *SUPPORT* 〕━━━┈⊷\n┃ ✦ *Bot:* ${getBotName()}\n┃ ✦ *Owner:* ${getOwnerName()}\n┃ ✦ *Status:* Online ✅\n╰━━━━━━━━━━━━━━━━━━━┈⊷`;
-    await reply(out);
+    const img = getMenuImage();
+    if (img) {
+      await conn.sendMessage(from, { image: img, caption: out }, { quoted: mek });
+    } else {
+      await reply(out);
+    }
   }));
 
 // ===== VERSION =====
@@ -115,7 +129,7 @@ cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category
     reply(`📦 *${getBotName()}* ${ver()}${sha ? `\n🔖 ${sha.slice(0, 7)}` : ''}${config.UPDATE_REPO ? `\n🌐 ${config.UPDATE_REPO}` : ''}`);
   }));
 
-// ===== 50 MORE GENERAL COMMANDS - FIXED: now dynamic, not frozen at startup =====
+// ===== 50 MORE GENERAL COMMANDS =====
 const mainList = [
 ['botinfo', () => `🤖 *${getBotName()}* - Fastest Bot in Zim\n👑 Owner: ${getOwnerName()}\n⚙️ Mode: ${getMode()}\n⌨️ Prefix: ${getPrefix()}`],
 ['poundz', () => '👑 *POUNDZ-MD* by Dev Poundz - The Best!'],
