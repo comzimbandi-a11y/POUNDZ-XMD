@@ -1,11 +1,12 @@
 const axios = require('axios');
 const { cmd } = require('../lib/registry');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 
 const BRAND = '🦋POUNDZ-MD';
 const clean = (s) => String(s || 'file').replace(/[\\/:*?"<>|]/g, '').slice(0, 60) || 'file';
 const fmtSize = (b) => !b ? 'N/A' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(0) + ' KB';
 const fmtDur = (s) => { if (!s) return 'N/A'; s = Number(s); if (isNaN(s)) return String(s); const m = Math.floor(s / 60), sec = Math.floor(s % 60); return `${m}:${String(sec).padStart(2, '0')}`; };
+const getText = (ctx) => (ctx.text || (ctx.args ? ctx.args.join(' ').trim() : '') || '').trim();
+const getJid = (ctx) => ctx.from || ctx.mek?.key?.remoteJid;
 
 async function buf(u) {
   try { const { data } = await axios.get(u, { responseType: 'arraybuffer', timeout: 120000, headers: { 'User-Agent': 'Mozilla/5.0' } }); return Buffer.from(data); } catch { return null; }
@@ -52,23 +53,41 @@ async function sendDetails(conn, jid, mek, title, extra) {
   try { await conn.sendMessage(jid, { text: `*${BRAND}*\n${title}\n${extra}` }, { quoted: mek }); } catch {}
 }
 
-// 1 PLAY - with details
-cmd({ pattern: 'play', alias: ['song', 'mp3'], desc: 'Play audio + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 1 PLAY - WITH DOC - Display + Document + Audio - IN ORDER
+cmd({ pattern: 'play', alias: ['song', 'mp3'], desc: 'Play audio + details + doc', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .play Faded');
   try {
     await reply('🎵 Searching...');
     const v = await getYt(text); if (!v?.url) return reply('❌ Not found - try another name');
-    const { dl, meta } = await getYtMp3(v.url);
+    const { dl } = await getYtMp3(v.url);
     if (!dl) return reply(`❌ Download link failed\n🎬 *${v.title}*\n🔗 ${v.url}\nTry again in 1 min`);
     const f = await buf(dl); if (!f) return reply('❌ Empty file');
     const details = `🎵 *${clean(v.title)}*\n👤 Channel: ${v.channel}\n⏱ Duration: ${fmtDur(v.duration)}\n👁 Views: ${v.views || 'N/A'}\n💾 Size: ${fmtSize(f.length)}\n🔗 ${v.url}`;
-    if (f.length > 90 * 1024 * 1024) { await sendDetails(conn, mek.key.remoteJid, mek, '🎵 AUDIO TOO BIG - LINK:', details + `\n\n📥 Download: ${dl}`); return; }
-    await conn.sendMessage(mek.key.remoteJid, { document: f, mimetype: 'audio/mpeg', fileName: `${clean(v.title)}.mp3`, caption: details }, { quoted: mek });
-  } catch { reply('❌ Failed - try again'); }
+    if (f.length > 90 * 1024 * 1024) { await sendDetails(conn, jid, mek, '🎵 AUDIO TOO BIG - LINK:', details + `\n\n📥 Download: ${dl}`); return; }
+    // 1. DISPLAY
+    if (v.thumbnail) {
+      const thumb = await buf(v.thumbnail);
+      if (thumb) await conn.sendMessage(jid, { image: thumb, caption: details }, { quoted: mek });
+      else await conn.sendMessage(jid, { text: details }, { quoted: mek });
+    } else {
+      await conn.sendMessage(jid, { text: details }, { quoted: mek });
+    }
+    // 2. DOCUMENT - PLAY MUST HAVE DOC
+    await conn.sendMessage(jid, { document: f, mimetype: 'audio/mpeg', fileName: `${clean(v.title)}.mp3`, caption: details }, { quoted: mek });
+    // 3. AUDIO - plays directly
+    await conn.sendMessage(jid, { audio: f, mimetype: 'audio/mpeg', fileName: `${clean(v.title)}.mp3` }, { quoted: mek });
+    await reply('✅ Done: ' + clean(v.title));
+  } catch (e) { console.log('[POUNDZ] play error:', e.message); reply('❌ Failed - try again'); }
 });
 
-// 2 VIDEO - with details
-cmd({ pattern: 'video', alias: ['mp4', 'ytv'], desc: 'Video + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 2 VIDEO - NO DOCUMENT - Display + Video ONLY
+cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'movie'], desc: 'Video + details - NO doc', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .video Faded');
   try {
     await reply('🎬 Searching...');
@@ -77,13 +96,26 @@ cmd({ pattern: 'video', alias: ['mp4', 'ytv'], desc: 'Video + details', category
     if (!dl) return reply(`❌ Video link failed\n🎬 *${v.title}*\n🔗 ${v.url}`);
     const f = await buf(dl); if (!f) return reply('❌ Empty file');
     const details = `🎬 *${clean(v.title)}*\n👤 Channel: ${v.channel}\n⏱ Duration: ${fmtDur(v.duration)}\n👁 Views: ${v.views || 'N/A'}\n💾 Size: ${fmtSize(f.length)}\n🔗 ${v.url}`;
-    if (f.length > 90 * 1024 * 1024) { await sendDetails(conn, mek.key.remoteJid, mek, '🎬 VIDEO TOO BIG - LINK:', details + `\n\n📥 Download: ${dl}`); return; }
-    await conn.sendMessage(mek.key.remoteJid, { document: f, mimetype: 'video/mp4', fileName: `${clean(v.title)}.mp4`, caption: details }, { quoted: mek });
-  } catch { reply('❌ Failed'); }
+    if (f.length > 90 * 1024 * 1024) { await sendDetails(conn, jid, mek, '🎬 VIDEO TOO BIG - LINK:', details + `\n\n📥 Download: ${dl}`); return; }
+    // 1. DISPLAY
+    if (v.thumbnail) {
+      const thumb = await buf(v.thumbnail);
+      if (thumb) await conn.sendMessage(jid, { image: thumb, caption: details }, { quoted: mek });
+      else await conn.sendMessage(jid, { text: details }, { quoted: mek });
+    } else {
+      await conn.sendMessage(jid, { text: details }, { quoted: mek });
+    }
+    // 2. VIDEO ONLY - NO DOCUMENT
+    await conn.sendMessage(jid, { video: f, caption: details, fileName: `${clean(v.title)}.mp4` }, { quoted: mek });
+    await reply('✅ Done: ' + clean(v.title));
+  } catch (e) { reply('❌ Failed'); }
 });
 
-// 3 FACEBOOK audio + details
-cmd({ pattern: 'facebook', desc: 'FB audio + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 3 FACEBOOK audio + details - DOC
+cmd({ pattern: 'facebook', desc: 'FB audio + details', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .facebook <link>');
   try {
     await reply('📘 Downloading FB...');
@@ -93,12 +125,15 @@ cmd({ pattern: 'facebook', desc: 'FB audio + details', category: 'download' }, a
     if (!url) { d = await getJson(`https://apis.davidcyriltech.my.id/download/facebook?url=${encodeURIComponent(text)}`, 25000); url = d?.result?.download_url || d?.result?.url || null; }
     if (!url) return reply('❌ FB failed - make sure link is public');
     const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { document: f, mimetype: 'audio/mpeg', fileName: `FB-Audio.mp3`, caption: `*${BRAND}*\n📘 *${title}*\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
+    await conn.sendMessage(jid, { document: f, mimetype: 'audio/mpeg', fileName: `FB-Audio.mp3`, caption: `*${BRAND}*\n📘 *${title}*\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
-// 4 FB video + details
-cmd({ pattern: 'fb', desc: 'FB video + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 4 FB video + details - VIDEO ONLY
+cmd({ pattern: 'fb', desc: 'FB video + details', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .fb <link>');
   try {
     await reply('📘 Downloading FB video...');
@@ -108,12 +143,15 @@ cmd({ pattern: 'fb', desc: 'FB video + details', category: 'download' }, async (
     if (!url) { d = await getJson(`https://apis.davidcyriltech.my.id/download/facebook?url=${encodeURIComponent(text)}`, 25000); url = d?.result?.download_url || d?.result?.url || null; }
     if (!url) return reply('❌ FB failed - link must be public');
     const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { video: f, caption: `*${BRAND}*\n📘 FB Video\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
+    await conn.sendMessage(jid, { video: f, caption: `*${BRAND}*\n📘 FB Video\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
-// 5 TIKTOK audio + details
-cmd({ pattern: 'tiktok', desc: 'TikTok audio + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 5 TIKTOK audio + details - DOC
+cmd({ pattern: 'tiktok', desc: 'TikTok audio + details', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .tiktok <link>');
   try {
     await reply('🎵 Downloading TikTok audio...');
@@ -122,12 +160,15 @@ cmd({ pattern: 'tiktok', desc: 'TikTok audio + details', category: 'download' },
     if (!dl) return reply('❌ TikTok failed - link must be public');
     const f = await buf(dl); if (!f) return reply('❌ Empty');
     const details = `*${BRAND}*\n🎵 *${clean(data.title || 'TikTok Audio')}*\n👤 Author: @${data.author?.unique_id || data.author?.nickname || 'Unknown'}\n❤️ Likes: ${data.digg_count || 'N/A'} | 💬 ${data.comment_count || 'N/A'}\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}`;
-    await conn.sendMessage(mek.key.remoteJid, { document: f, mimetype: 'audio/mpeg', fileName: `TikTok-Audio.mp3`, caption: details }, { quoted: mek });
+    await conn.sendMessage(jid, { document: f, mimetype: 'audio/mpeg', fileName: `TikTok-Audio.mp3`, caption: details }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
-// 6 TT video + details - THIS ONE ALREADY WORKED FOR YOU
-cmd({ pattern: 'tt', desc: 'TikTok video + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 6 TT video + details - VIDEO ONLY
+cmd({ pattern: 'tt', desc: 'TikTok video + details', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .tt <link>');
   try {
     await reply('🎵 Downloading TikTok...');
@@ -136,12 +177,15 @@ cmd({ pattern: 'tt', desc: 'TikTok video + details', category: 'download' }, asy
     if (!dl) return reply('❌ TikTok failed - link must be public');
     const f = await buf(dl); if (!f) return reply('❌ Empty');
     const details = `*${BRAND}*\n🎵 *${clean(data.title || 'TikTok Video')}*\n👤 Author: @${data.author?.unique_id || data.author?.nickname || 'Unknown'}\n❤️ Likes: ${data.digg_count || 'N/A'} | ▶️ Plays: ${data.play_count || 'N/A'} | 💬 ${data.comment_count || 'N/A'}\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}`;
-    await conn.sendMessage(mek.key.remoteJid, { video: f, caption: details }, { quoted: mek });
+    await conn.sendMessage(jid, { video: f, caption: details }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
-// 7 IG audio + details
-cmd({ pattern: 'ig', desc: 'IG audio + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 7 IG audio + details - DOC
+cmd({ pattern: 'ig', desc: 'IG audio + details', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .ig <link>');
   try {
     await reply('📸 Downloading IG audio...');
@@ -150,12 +194,15 @@ cmd({ pattern: 'ig', desc: 'IG audio + details', category: 'download' }, async (
     if (!url) { d = await getJson(`https://apis.davidcyriltech.my.id/download/instagram?url=${encodeURIComponent(text)}`, 25000); url = d?.result?.download_url || d?.result?.url || null; }
     if (!url) return reply('❌ IG failed - account must be public');
     const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { document: f, mimetype: 'audio/mpeg', fileName: `IG-Audio.mp3`, caption: `*${BRAND}*\n📸 IG Audio\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
+    await conn.sendMessage(jid, { document: f, mimetype: 'audio/mpeg', fileName: `IG-Audio.mp3`, caption: `*${BRAND}*\n📸 IG Audio\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
-// 8 INSTA video + details
-cmd({ pattern: 'insta', desc: 'IG video + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 8 INSTA video + details - VIDEO ONLY
+cmd({ pattern: 'insta', desc: 'IG video + details', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .insta <link>');
   try {
     await reply('📸 Downloading IG...');
@@ -164,12 +211,14 @@ cmd({ pattern: 'insta', desc: 'IG video + details', category: 'download' }, asyn
     if (!url) { d = await getJson(`https://apis.davidcyriltech.my.id/download/instagram?url=${encodeURIComponent(text)}`, 25000); url = d?.result?.download_url || d?.result?.url || null; }
     if (!url) return reply('❌ IG failed - account must be public');
     const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { video: f, caption: `*${BRAND}*\n📸 IG Video\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
+    await conn.sendMessage(jid, { video: f, caption: `*${BRAND}*\n📸 IG Video\n💾 Size: ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
 // 9 APK + details
-cmd({ pattern: 'apk', desc: 'APK details + link', category: 'download' }, async ({ text, reply }) => {
+cmd({ pattern: 'apk', desc: 'APK details + link', category: 'download' }, async (ctx) => {
+  const { reply } = ctx;
+  const text = getText(ctx);
   if (!text) return reply('Usage: .apk whatsapp');
   try {
     const d = await getJson(`https://api.vreden.my.id/api/apk?query=${encodeURIComponent(text)}`);
@@ -178,20 +227,25 @@ cmd({ pattern: 'apk', desc: 'APK details + link', category: 'download' }, async 
   } catch { reply('❌ Failed'); }
 });
 
-// 10 APKDL
-cmd({ pattern: 'apkdl', desc: 'APK file', category: 'download' }, async ({ conn, mek, text, reply }) => {
+// 10 APKDL - DOC
+cmd({ pattern: 'apkdl', desc: 'APK file', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .apkdl whatsapp');
   try {
     const d = await getJson(`https://api.vreden.my.id/api/apk?query=${encodeURIComponent(text)}`);
     const r = d?.result || null; const dl = r?.download || r?.url || null; if (!dl) return reply('❌ No file. Use .apk ' + text);
     const f = await buf(dl); if (!f) return reply('❌ Empty. Use .apk ' + text);
     if (f.length > 90 * 1024 * 1024) return reply(`📱 *${r.name}*\nToo big (${fmtSize(f.length)}) - use link:\n${dl}`);
-    await conn.sendMessage(mek.key.remoteJid, { document: f, mimetype: 'application/vnd.android.package-archive', fileName: `${r.name || text}.apk`, caption: `*${BRAND}*\n📱 *${r.name || text}*\n📦 v${r.version || ''} | 💾 ${fmtSize(f.length)}` }, { quoted: mek });
+    await conn.sendMessage(jid, { document: f, mimetype: 'application/vnd.android.package-archive', fileName: `${r.name || text}.apk`, caption: `*${BRAND}*\n📱 *${r.name || text}*\n📦 v${r.version || ''} | 💾 ${fmtSize(f.length)}` }, { quoted: mek });
   } catch { reply('❌ Too big. Use .apk ' + text); }
 });
 
 // 11 MOVIE + full details
-cmd({ pattern: 'movie', desc: 'Movie + full details', category: 'download' }, async ({ text, reply }) => {
+cmd({ pattern: 'movie', desc: 'Movie + full details', category: 'download' }, async (ctx) => {
+  const { reply } = ctx;
+  const text = getText(ctx);
   if (!text) return reply('Usage: .movie Avengers');
   try {
     const d = await getJson(`https://yts.mx/api/v2/list_movies.json?query_term=${encodeURIComponent(text)}&limit=1`);
@@ -201,7 +255,9 @@ cmd({ pattern: 'movie', desc: 'Movie + full details', category: 'download' }, as
 });
 
 // 12 YTS
-cmd({ pattern: 'yts', desc: 'YTS list + details', category: 'download' }, async ({ text, reply }) => {
+cmd({ pattern: 'yts', desc: 'YTS list + details', category: 'download' }, async (ctx) => {
+  const { reply } = ctx;
+  const text = getText(ctx);
   if (!text) return reply('Usage: .yts Avengers');
   try {
     const d = await getJson(`https://yts.mx/api/v2/list_movies.json?query_term=${encodeURIComponent(text)}&limit=3`);
@@ -211,18 +267,23 @@ cmd({ pattern: 'yts', desc: 'YTS list + details', category: 'download' }, async 
 });
 
 // 13 PINDL + details
-cmd({ pattern: 'pindl', desc: 'Pinterest + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
+cmd({ pattern: 'pindl', desc: 'Pinterest + details', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const text = getText(ctx);
+  const jid = getJid(ctx);
   if (!text) return reply('Usage: .pindl <link>');
   try {
     const d = await getJson(`https://api.vreden.my.id/api/pinterest?url=${encodeURIComponent(text)}`);
     const url = d?.result?.url || null; if (!url) return reply('❌ Failed');
     const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { image: f, caption: `*${BRAND}*\n📌 Pinterest\n💾 ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
+    await conn.sendMessage(jid, { image: f, caption: `*${BRAND}*\n📌 Pinterest\n💾 ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
 // 14 SURAH + details
-cmd({ pattern: 'surah', desc: 'Quran + details', category: 'download' }, async ({ text, reply }) => {
+cmd({ pattern: 'surah', desc: 'Quran + details', category: 'download' }, async (ctx) => {
+  const { reply } = ctx;
+  const text = getText(ctx);
   const n = text || '1';
   try {
     const d = await getJson(`https://api.alquran.cloud/v1/surah/${n}`);
@@ -232,18 +293,22 @@ cmd({ pattern: 'surah', desc: 'Quran + details', category: 'download' }, async (
 });
 
 // 15 TTS + details
-cmd({ pattern: 'tts', desc: 'TTS', category: 'download' }, async ({ conn, mek, args, reply }) => {
-  const lang = args[0] || 'en'; const q = args.slice(1).join(' ');
-  if (!q) return reply('Usage: .tts en Hello');
+cmd({ pattern: 'tts', desc: 'TTS', category: 'download' }, async (ctx) => {
+  const { conn, mek, reply } = ctx;
+  const args = ctx.args || [];
+  const lang = args[0] || 'en'; const q = args.slice(1).join(' ') || getText(ctx);
+  if (!q || q === lang) return reply('Usage: .tts en Hello');
   try {
     const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(q)}&tl=${lang}&client=tw-ob`;
     const f = await buf(url); if (!f) return reply('❌ Failed');
-    await conn.sendMessage(mek.key.remoteJid, { audio: f, mimetype: 'audio/mp4' }, { quoted: mek });
+    await conn.sendMessage(getJid(ctx), { audio: f, mimetype: 'audio/mp4' }, { quoted: mek });
   } catch { reply('❌ Failed'); }
 });
 
 // 16 GITCLONE + details
-cmd({ pattern: 'gitclone', desc: 'Github zip + details', category: 'download' }, async ({ text, reply }) => {
+cmd({ pattern: 'gitclone', desc: 'Github zip + details', category: 'download' }, async (ctx) => {
+  const { reply } = ctx;
+  const text = getText(ctx);
   if (!text) return reply('Usage: .gitclone https://github.com/user/repo');
   const c = text.replace(/\/$/, '').replace('.git', '');
   const parts = c.split('/'); const user = parts[3] || '', repo = parts[4] || '';
@@ -251,7 +316,9 @@ cmd({ pattern: 'gitclone', desc: 'Github zip + details', category: 'download' },
 });
 
 // 17 DL universal
-cmd({ pattern: 'dl', desc: 'Universal', category: 'download' }, async ({ text, reply }) => {
+cmd({ pattern: 'dl', desc: 'Universal', category: 'download' }, async (ctx) => {
+  const { reply } = ctx;
+  const text = getText(ctx);
   if (!text) return reply('Usage: .dl <link>');
   if (text.includes('tiktok')) return reply('Use .tt ' + text);
   if (text.includes('instagram')) return reply('Use .insta ' + text);
@@ -262,44 +329,12 @@ cmd({ pattern: 'dl', desc: 'Universal', category: 'download' }, async ({ text, r
 });
 
 // 18 SPOTIFY + details
-cmd({ pattern: 'spotify', desc: 'Spotify details', category: 'download' }, async ({ text, reply }) => {
+cmd({ pattern: 'spotify', desc: 'Spotify details', category: 'download' }, async (ctx) => {
+  const { reply } = ctx;
+  const text = getText(ctx);
   if (!text) return reply('Usage: .spotify <link or name>');
   try {
     const d = await getJson(`https://api.vreden.my.id/api/spotify?url=${encodeURIComponent(text)}`);
     const r = d?.result || null;
     if (r?.title) return reply(`🎵 *${r.title}*\n👤 Artist: ${r.artist || 'N/A'}\n💿 Album: ${r.album || 'N/A'} | ⏱ ${fmtDur(r.duration)}\n🔗 ${r.url || text}\n\nSearch: https://open.spotify.com/search/${encodeURIComponent(text)}`);
-    reply(`🎵 Spotify: ${text}\n🔗 https://open.spotify.com/search/${encodeURIComponent(text)}`);
-  } catch { reply('❌ Failed'); }
-});
-
-// 19 SOUNDCLOUD + details
-cmd({ pattern: 'soundcloud', desc: 'SoundCloud + details', category: 'download' }, async ({ text, reply, conn, mek }) => {
-  if (!text) return reply('Usage: .soundcloud <link>');
-  try {
-    const d = await getJson(`https://api.vreden.my.id/api/soundcloud?url=${encodeURIComponent(text)}`);
-    const url = d?.result?.url || null; const title = d?.result?.title || 'SoundCloud';
-    if (!url) return reply('❌ Failed');
-    const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { document: f, mimetype: 'audio/mpeg', fileName: `${clean(title)}.mp3`, caption: `*${BRAND}*\n🎵 *${title}*\n💾 ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
-  } catch { reply('❌ Failed'); }
-});
-
-// 20 TWITTER / X + details
-cmd({ pattern: 'twitter', desc: 'Twitter video + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
-  if (!text) return reply('Usage: .twitter <link>');
-  try {
-    const d = await getJson(`https://api.vreden.my.id/api/twitter?url=${encodeURIComponent(text)}`);
-    const url = d?.result?.url || d?.result?.[0]?.url || null; if (!url) return reply('❌ Failed - tweet must be public');
-    const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { video: f, caption: `*${BRAND}*\n𝕏 Twitter Video\n💾 ${fmtSize(f.length)}\n🔗 ${text}` }, { quoted: mek });
-  } catch { reply('❌ Failed'); }
-});
-
-// 21 THREADS + details
-cmd({ pattern: 'threads', desc: 'Threads + details', category: 'download' }, async ({ conn, mek, text, reply }) => {
-  if (!text) return reply('Usage: .threads <link>');
-  try {
-    const d = await getJson(`https://api.vreden.my.id/api/threads?url=${encodeURIComponent(text)}`);
-    const url = d?.result?.url || null; if (!url) return reply('❌ Failed. Try .ig ' + text);
-    const f = await buf(url); if (!f) return reply('❌ Empty');
-    await conn.sendMessage(mek.key.remoteJid, { video: f, caption: `*${BRAND}*\nThreads Video\n💾 ${fmtSize(f.length)}\n🔗 ${tex
+    reply(`🎵 Spotify: ${text}\n🔗 https://open.sp
