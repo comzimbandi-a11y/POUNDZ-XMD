@@ -53,9 +53,6 @@ async function initAutobio(conn) {
 }
 async function antiBanRejoin(conn, updates) { return; }
 async function handleHidden(conn, mek) { return false; }
-async function handleAntiVV(conn, mek) {
-  try { if (!mek?.message) return false; if (!isViewOnce(mek.message)) return false; const jid = mek.key.remoteJid; console.log('[POUNDZ] AntiVV: View Once detected, revealing...'); const ok = await revealVV(conn, jid, mek, mek.message); if (ok) return true; return false; } catch { return false; }
-}
 async function handleChatbot(conn, mek) { return false; }
 
 // .VV - ANIME
@@ -82,14 +79,14 @@ cmd({ pattern: 'alive', desc: 'Bot is alive', category: 'general' },
 cmd({ pattern: 'uptime', desc: 'Uptime', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n*I HAVE NOT SLEPT, SENPAI!*\n\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n🤖 Bot: ${getBotName()}\n\nLike a true shinobi, I never rest 😤🍥`)));
 
-// 4. OWNER - YOUR RULE
-cmd({ pattern: 'owner', desc: 'Show owner', category: 'general' },
+// 4. OWNER / POUNDZ - IN MAIN MENU ✅ - EVERYONE can use, sends YOUR contact
+cmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show owner contact', category: 'main' },
   safe(async (ctx) => {
     const { conn, from, mek, reply } = ctx;
-    if (!isOwner(ctx)) return reply(`*📛 Don't you see you used owner command 📛*\n\n🦋*I only listen to bot owner or Dev Poundz*🦋`);
-    const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nTEL;type=CELL;waid=${OWNER_NUMBER}:+${OWNER_NUMBER}\nEND:VCARD`;
+    // NO owner check here, senpai! Anyone can get your contact
+    const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nORG:POUNDZ-MD\nTEL;type=CELL;type=VOICE;waid=${OWNER_NUMBER}:+${OWNER_NUMBER}\nEND:VCARD`;
     await safeSend(conn, from, { contacts: { displayName: getOwnerName(), contacts: [{ vcard }] } }, mek);
-    await reply(`*POUNDZ-MD* ✨\n👑 My Sensei: ${getOwnerName()}\n📱 +${OWNER_NUMBER}`);
+    await reply(`*POUNDZ-MD* ✨\n👑 My Sensei: ${getOwnerName()}\n📱 +${OWNER_NUMBER}\n\nTap the contact above to save me, senpai!`);
   }));
 
 // 5. MENU - ALL CATEGORIES SHOW - FIXED
@@ -99,7 +96,7 @@ cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', c
     const userJid = sender || mek?.key?.participant || mek?.key?.remoteJid;
     const userTag = userJid ? userJid.split('@')[0] : 'Senpai';
     const groups = {}; for (const c of commands) (groups[c.category || 'other'] ||= []).push(c);
-    const order = ['general','download','fun','group','owner','settings','search','ai','anime','games','admin','tools','media','sticker','convert','utility','misc'];
+    const order = ['main','general','download','fun','group','owner','settings','search','ai','anime','games','admin','tools','media','sticker','convert','utility','misc'];
     const cats = Object.keys(groups).sort((a, b) => {
       const ia = order.indexOf(a.toLowerCase()); const ib = order.indexOf(b.toLowerCase());
       if (ia === -1 && ib === -1) return a.localeCompare(b);
@@ -109,7 +106,7 @@ cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', c
     });
     let out = `╭━━━〔 *${getBotName()}* 〕━━━┈⊷\n┃ ✦ *Ohayo:* @${userTag} ✨\n┃ ✦ *Owner:* ${getOwnerName()} 👑\n┃ ✦ *Prefix:* ${prefix}\n┃ ✦ *Host:* ${HOST}\n┃ ✦ *Version:* ${ver()}\n┃ ✦ *Mode:* ${getMode()}\n┃ ✦ *Categories:* ${cats.length}\n┃ ✦ *Commands:* ${commands.length}\n┃ ✦ *Uptime:* ${runtime(process.uptime())}\n┃ ✦ *Time:* ${getHarareTime()}\n┃ ✦ *Date:* ${getHarareDate()}\n┃ ✦ *Vibe:* Sugoi! Fastest in Zim, dattebayo 😤✨\n╰━━━━━━━━━━━━━━━━━━━┈⊷\n`;
     for (const cat of cats) {
-      const titles = { general: 'GENERAL MENU', download: 'DOWNLOAD MENU', fun: 'FUN MENU', group: 'GROUP MENU', owner: 'OWNER MENU', settings: 'SETTINGS MENU', search: 'SEARCH MENU', ai: 'AI MENU', anime: 'ANIME MENU', games: 'GAMES MENU', admin: 'ADMIN MENU', tools: 'TOOLS MENU', media: 'MEDIA MENU', sticker: 'STICKER MENU', convert: 'CONVERT MENU', utility: 'UTILITY MENU', misc: 'MISC MENU', other: 'OTHER MENU' };
+      const titles = { main: 'MAIN MENU', general: 'GENERAL MENU', download: 'DOWNLOAD MENU', fun: 'FUN MENU', group: 'GROUP MENU', owner: 'OWNER MENU', settings: 'SETTINGS MENU', search: 'SEARCH MENU', ai: 'AI MENU', anime: 'ANIME MENU', games: 'GAMES MENU', admin: 'ADMIN MENU', tools: 'TOOLS MENU', media: 'MEDIA MENU', sticker: 'STICKER MENU', convert: 'CONVERT MENU', utility: 'UTILITY MENU', misc: 'MISC MENU', other: 'OTHER MENU' };
       const title = titles[cat.toLowerCase()] || `${cat.toUpperCase()} MENU`;
       out += `\n╭━━━〔 *${title}* 〕━━━┈⊷\n`;
       out += groups[cat].map((c) => `┃ ⌜ ${prefix}${c.pattern}`).join('\n');
@@ -182,4 +179,4 @@ cmd({ pattern: 'help2', desc: 'Help', category: 'general' },
   safe(async ({ reply }) => reply(`*POUNDZ-MD* ✨\n🆘 Help: Type ${getPrefix()}menu to see all commands, senpai`)));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting };
-console.log('[POUNDZ] plugins/main.js loaded - 20 general + VV - ALL CATEGORIES MENU - ANIME MODE');
+console.log('[POUNDZ] plugins/main.js loaded - 20 general + VV - ALL CATEGORIES MENU - ANIME MODE - OWNER IN MAIN MENU');
