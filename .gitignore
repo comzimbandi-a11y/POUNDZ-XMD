@@ -1,4 +1,9 @@
 node_modules/
 sessions/
+session/
+auth_info/
+creds.json
 data/settings.json
 .env
+*.log
+.DS_Store
