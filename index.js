@@ -1,6 +1,6 @@
 /**
-  * POUNDZ-XMD - WhatsApp bot (Baileys)
-  * FIXED: connected msg ALWAYS works + photo + autobio + reconnect
+    * POUNDZ-XMD - WhatsApp bot (Baileys)
+    * FIXED: connected msg ALWAYS works + photo + autobio + reconnect + HOST AUTO-DETECT + BOSS + EFFECTS
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,11 +21,22 @@ const registry = require('./lib/registry');
 const { num, unwrap, getBody, getQuoted } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
+const { fx } = require('./lib/effects');
 let onConnectedLib = null;
 try { onConnectedLib = require('./lib/connection').onConnected; } catch { onConnectedLib = null; }
 
-const HOST = 'Panel';
-const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
+// DETECT HOST - Render or Panel ✅
+function detectHost() {
+  if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
+  if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
+  if (process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_NAME) return 'Railway';
+  if (process.env.HEROKU_APP_NAME) return 'Heroku';
+  if (process.env.KOYEB) return 'Koyeb';
+  return 'VPS';
+}
+const HOST = detectHost();
+console.log(`[POUNDZ] Host detected: ${HOST}`);
+const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 My Boss - Dev Poundz';
 const OWNER_NUMBER = '263776196948';
 const OWNER_JID = '263776196948@s.whatsapp.net';
 
@@ -141,25 +152,25 @@ async function handleMessage(conn, mek) {
   const command = registry.find(name);
   if (!command) return;
 
-  if (command.owner && !isOwner) return reply(`*📛 Don't you see you used owner command 📛*\n\n🦋*I only listen to bot owner or Dev Poundz*🦋`);
-  if (command.group && !isGroup) return reply('*POUNDZ-MD* ✨\n\nBaka! This command only works in groups, senpai');
-  if (command.admin && !(isAdmin || isOwner)) return reply('*POUNDZ-MD* 😤\n\nYamete! Group admins only, senpai!');
-  if (command.botAdmin && !isBotAdmin) return reply('*POUNDZ-MD* 😤\n\nBaka! Make me a group admin first, senpai!');
+  if (command.owner && !isOwner) return reply(fx('📛 OWNER ONLY', 'I only listen to my Boss - Dev Poundz 🦋'));
+  if (command.group && !isGroup) return reply(fx('👥 GROUP ONLY', 'Baka! This command only works in groups, bro'));
+  if (command.admin && !(isAdmin || isOwner)) return reply(fx('😤 ADMIN ONLY', 'Yamete! Group admins only, bro!'));
+  if (command.botAdmin && !isBotAdmin) return reply(fx('😤 MAKE ME ADMIN', 'Baka! Make me a group admin first, bro!'));
 
   try { await command.run(ctx); }
-  catch (e) { console.error(`Command ${name} failed:`, e.message); reply('*POUNDZ-MD* 😭\n\nGomen, senpai... command failed. Try again').catch(() => {}); }
+  catch (e) { console.error(`Command ${name} failed:`, e.message); reply(fx('😭 FAILED', 'Gomen, bro... command failed. Try again')).catch(() => {}); }
 }
 
 let reconnects = 0;
 let autobioInterval = null;
 let connectedSent = false;
 
-// ===== CONNECTED MSG - ALWAYS WORKS, WITH FALLBACK =====
+// ===== CONNECTED MSG - ALWAYS WORKS, WITH FALLBACK - BOSS + HOST DETECT + EFFECTS =====
 async function sendConnectedMsg(conn) {
   if (connectedSent) return;
   connectedSent = true;
   const botName = config.BOT_NAME || 'POUNDZ-MD';
-  const text = `╭━━━〔 *${botName}* 〕━━━┈⊷\n┃ ✦ *Ohayo, Sensei!* ✨\n┃ ✦ *Status:* Connected, sugoi! ✅\n┃ ✦ *Bot:* ${botName}\n┃ ✦ *Host:* ${HOST}\n┃ ✦ *Mode:* ${settings.get('mode') || 'public'}\n┃ ✦ *Prefix:* ${settings.get('prefix') || '.'}\n┃ ✦ *Commands:* ${registry.commands.length}\n┃ ✦ *Uptime:* ${runtime(process.uptime())}\n┃ ✦ *Time:* ${getHarareTime()}\n┃ ✦ *Date:* ${getHarareDate()}\n┃ ✦ *Vibe:* Fastest in Zim, dattebayo 😤✨\n╰━━━━━━━━━━━━━━━━━━━┈⊷\n\n*${BOT_QUOTE}*\n\nType .menu to see all commands, senpai!`;
+  const text = fx(`🦋 ${botName} CONNECTED`, `Ohayo, Boss! ✨\nStatus: Connected, sugoi! ✅\nBot: ${botName}\nHost: ${HOST} - Auto Detected ✅\nMode: ${settings.get('mode') || 'public'}\nPrefix: ${settings.get('prefix') || '.'}\nCommands: ${registry.commands.length}\nUptime: ${runtime(process.uptime())}\nTime: ${getHarareTime()}\nDate: ${getHarareDate()}\nVibe: Fastest in Zim, dattebayo 😤✨\n\n${BOT_QUOTE}\n\nType .menu to see all commands, bro!`);
   // Try photo first
   const photoPaths = [path.join(__dirname, 'assets', 'connected.jpg'), path.join(__dirname, 'assets', 'menu.jpg')];
   for (const p of photoPaths) {
@@ -213,7 +224,7 @@ async function start() {
     if (connection === 'open') {
       reconnects = 0;
       connectedSent = false; // allow resend on fresh connect
-      console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
+      console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
       console.log(`💬 QUOTE: ${BOT_QUOTE}`);
 
       setTimeout(async () => {
@@ -251,7 +262,7 @@ async function start() {
       }
       reconnects++;
       if (reconnects > 10) {
-        console.log('🛑 Too many reconnects, exiting so Panel restarts fresh...');
+        console.log(`🛑 Too many reconnects on ${HOST}, exiting so ${HOST} restarts fresh...`);
         return process.exit(0);
       }
       const delay = Math.min(3000 * reconnects, 15000);
@@ -281,7 +292,7 @@ async function start() {
     for (const call of calls) {
       if (call.status !== 'offer') continue;
       await conn.rejectCall(call.id, call.from).catch(() => {});
-      await conn.sendMessage(call.from, { text: `*POUNDZ-MD* ✨\n\n📵 Baka! ${config.BOT_NAME} cannot take calls, senpai. Send text, ne?` }).catch(() => {});
+      await conn.sendMessage(call.from, { text: fx('📵 NO CALLS', `Baka! ${config.BOT_NAME} cannot take calls, bro. Send text, ne?`) }).catch(() => {});
     }
   });
 }
