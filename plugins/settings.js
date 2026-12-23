@@ -83,7 +83,7 @@ cmd({ pattern: 'antivv', desc: 'Antiviewonce on/off', category: 'settings' }, sa
   return reply(toggleReply('ANTIVV', '👁️', isOnArg(a), 'NANI?! CAUGHT THIS RED HANDED! No VV can hide now 😤', 'VV will stay hidden, senpai.'));
 }));
 
-// 8. ANTIDELETE
+// 8. ANTIDELETE - IN SETTINGS.JS ONLY ✅ (NOT in group.js)
 cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
@@ -92,34 +92,7 @@ cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/off', cate
   return reply(toggleReply('ANTIDELETE', '👁️', isOnArg(a), 'NANI?! CAUGHT THIS RED HANDED! No one can delete now 😤', 'Antidelete is off, senpai.'));
 }));
 
-// 9. ANTILINK
-cmd({ pattern: 'antilink', desc: 'Antilink on/off', category: 'settings' }, safe(async (ctx) => {
-  const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const a = getArgLow(ctx);
-  if (!isOnArg(a) && !isOffArg(a)) return reply(`*POUNDZ-MD* ✨\n\n🔗 *ANTILINK*\nCurrent: ${settings.get('antilink') ? 'ON ✅' : 'OFF ❌'}\n\nUsage: .antilink on / off`);
-  settings.set('antilink', isOnArg(a) ? true : false);
-  return reply(toggleReply('ANTILINK', '🔗', isOnArg(a), 'Baka links will be deleted, dattebayo! 😤', 'Links are now allowed, senpai.'));
-}));
-
-// 10. WELCOME
-cmd({ pattern: 'welcome', desc: 'Welcome on/off', category: 'settings' }, safe(async (ctx) => {
-  const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const a = getArgLow(ctx);
-  if (!isOnArg(a) && !isOffArg(a)) return reply(`*POUNDZ-MD* ✨\n\n🎉 *WELCOME*\nCurrent: ${settings.get('welcome') ? 'ON ✅' : 'OFF ❌'}\n\nUsage: .welcome on / off`);
-  settings.set('welcome', isOnArg(a) ? true : false);
-  return reply(toggleReply('WELCOME', '🎉', isOnArg(a), 'I will welcome new members, yokoso! 😤', 'I will stay quiet when members join.'));
-}));
-
-// 11. GOODBYE
-cmd({ pattern: 'goodbye', desc: 'Goodbye on/off', category: 'settings' }, safe(async (ctx) => {
-  const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const a = getArgLow(ctx);
-  if (!isOnArg(a) && !isOffArg(a)) return reply(`*POUNDZ-MD* ✨\n\n👋 *GOODBYE*\nCurrent: ${settings.get('goodbye') ? 'ON ✅' : 'OFF ❌'}\n\nUsage: .goodbye on / off`);
-  settings.set('goodbye', isOnArg(a) ? true : false);
-  return reply(toggleReply('GOODBYE', '👋', isOnArg(a), 'I will say sayonara when members leave.', 'I will stay quiet when members leave.'));
-}));
-
-// 12. AUTOREACT
+// 9. AUTOREACT
 cmd({ pattern: 'autoreact', desc: 'Autoreact on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
@@ -128,7 +101,7 @@ cmd({ pattern: 'autoreact', desc: 'Autoreact on/off', category: 'settings' }, sa
   return reply(toggleReply('AUTOREACT', '❤️', isOnArg(a), 'I will react to messages with emoji, sugoi!', 'I will stop reacting.'));
 }));
 
-// 13. AUTOSTATUS
+// 10. AUTOSTATUS
 cmd({ pattern: 'autostatus', desc: 'Autostatus on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
@@ -137,7 +110,7 @@ cmd({ pattern: 'autostatus', desc: 'Autostatus on/off', category: 'settings' }, 
   return reply(toggleReply('AUTOSTATUS', '📱', isOnArg(a), 'I will view status automatically, senpai!', 'I will stop viewing status.'));
 }));
 
-// 14. AUTOTYPING
+// 11. AUTOTYPING
 cmd({ pattern: 'autotyping', desc: 'Auto typing on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
@@ -146,7 +119,7 @@ cmd({ pattern: 'autotyping', desc: 'Auto typing on/off', category: 'settings' },
   return reply(toggleReply('AUTOTYPING', '⌨️', isOnArg(a), 'Bot will now show typing...', 'Bot will stop showing typing...'));
 }));
 
-// 15. AUTORECORD
+// 12. AUTORECORD
 cmd({ pattern: 'autorecord', alias: ['autorecording'], desc: 'Auto recording on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
@@ -155,7 +128,7 @@ cmd({ pattern: 'autorecord', alias: ['autorecording'], desc: 'Auto recording on/
   return reply(toggleReply('AUTORECORD', '🎙️', isOnArg(a), 'Bot will now show recording...', 'Bot will stop showing recording...'));
 }));
 
-// 16. CHATBOT
+// 13. CHATBOT
 cmd({ pattern: 'chatbot', desc: 'Chatbot on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
@@ -164,7 +137,7 @@ cmd({ pattern: 'chatbot', desc: 'Chatbot on/off', category: 'settings' }, safe(a
   return reply(toggleReply('CHATBOT', '🤖', isOnArg(a), 'I will chat with everyone now, sugoi!', 'I will only reply to commands now.'));
 }));
 
-// 17. SETOWNER
+// 14. SETOWNER
 cmd({ pattern: 'setowner', desc: 'Change owner number', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const num = getArg(ctx).replace(/[^0-9]/g, ''); if (!num) return reply(`*POUNDZ-MD* ✨\n\nUsage: .setowner 263776196948\nCurrent owner: +${OWNER_NUMBER}`);
@@ -172,7 +145,7 @@ cmd({ pattern: 'setowner', desc: 'Change owner number', category: 'settings' }, 
   return reply(`*POUNDZ-MD* ✨\n\n👑 *OWNER CHANGED!*\nNew owner: +${num}\n\nNote: Restart bot to fully apply, senpai.`);
 }));
 
-// 18. SETSTATUS - set bot bio
+// 15. SETSTATUS - set bot bio
 cmd({ pattern: 'setstatus', alias: ['setbio'], desc: 'Set bot bio', category: 'settings' }, safe(async (ctx) => {
   const { conn, reply } = ctx; if (!checkOwner(ctx)) return;
   const bio = getArg(ctx); if (!bio) return reply(`*POUNDZ-MD* ✨\n\nUsage: .setstatus I am POUNDZ-MD, fastest in Zim`);
@@ -181,37 +154,37 @@ cmd({ pattern: 'setstatus', alias: ['setbio'], desc: 'Set bot bio', category: 's
   return reply(`*POUNDZ-MD* ✨\n\n📝 *BIO CHANGED!*\nNew bio: ${bio}`);
 }));
 
-// 19. CLEARSESSION
+// 16. CLEARSESSION
 cmd({ pattern: 'clearsession', desc: 'Clear session', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   return reply(`*POUNDZ-MD* ✨\n\n🧹 *CLEARSESSION*\n\nSenpai, delete session folder on panel and restart to clear session.\nDo not do this unless bot is stuck.`);
 }));
 
-// 20. RESTART
+// 17. RESTART
 cmd({ pattern: 'restart', desc: 'Restart bot', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   await reply(`*POUNDZ-MD* ✨\n\n🔄 *RESTARTING...*\n\nMatte, senpai... I will be back in seconds! 😤`);
   setTimeout(()=>{ process.exit(0); }, 1000);
 }));
 
-// 21. SHUTDOWN
+// 18. SHUTDOWN
 cmd({ pattern: 'shutdown', desc: 'Shutdown bot', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   await reply(`*POUNDZ-MD* ✨\n\n💤 *SHUTTING DOWN...*\n\nOyasumi, senpai...`);
   setTimeout(()=>{ process.exit(0); }, 1000);
 }));
 
-// 22. UPDATE
+// 19. UPDATE
 cmd({ pattern: 'update', desc: 'Update bot', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   await reply(`*POUNDZ-MD* ✨\n\n🔄 *UPDATE*\n\nChecking for update, senpai...\nIf panel has Auto Update ON, it will pull from GitHub.\nRepo: https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`);
 }));
 
-// 23. SETTINGS - show all
+// 20. SETTINGS - show all
 cmd({ pattern: 'settings', desc: 'Show all settings', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const s = (k) => settings.get(k) ? 'ON ✅' : 'OFF ❌';
-  return reply(`*POUNDZ-MD* ✨\n*SETTINGS, SENPAI!*\n\n📸 Setpp: reply to image + .setpp\n🤖 BotName: ${config.BOT_NAME || 'POUNDZ-MD'}\n🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}\n⌨️ Prefix: ${settings.get('prefix') || '.'}\n⚙️ Mode: ${settings.get('mode') || 'public'}\n📝 Autobio: ${s('autobio')}\n👁️ Antivv: ${s('antivv')}\n👁️ Antidelete: ${s('antidelete')}\n🔗 Antilink: ${s('antilink')}\n🎉 Welcome: ${s('welcome')}\n👋 Goodbye: ${s('goodbye')}\n❤️ Autoreact: ${s('autoreact')}\n📱 Autostatus: ${s('autostatus')}\n⌨️ Autotyping: ${s('autotyping')}\n🎙️ Autorecord: ${s('autorecord')}\n🤖 Chatbot: ${s('chatbot')}\n👑 Owner: +${OWNER_NUMBER}`);
+  return reply(`*POUNDZ-MD* ✨\n*SETTINGS, SENPAI!*\n\n📸 Setpp: reply to image + .setpp\n🤖 BotName: ${config.BOT_NAME || 'POUNDZ-MD'}\n🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}\n⌨️ Prefix: ${settings.get('prefix') || '.'}\n⚙️ Mode: ${settings.get('mode') || 'public'}\n📝 Autobio: ${s('autobio')}\n👁️ Antivv: ${s('antivv')}\n👁️ Antidelete: ${s('antidelete')}\n❤️ Autoreact: ${s('autoreact')}\n📱 Autostatus: ${s('autostatus')}\n⌨️ Autotyping: ${s('autotyping')}\n🎙️ Autorecord: ${s('autorecord')}\n🤖 Chatbot: ${s('chatbot')}\n👑 Owner: +${OWNER_NUMBER}\n\n🔗 Antilink / 🎉 Welcome / 👋 Goodbye are in GROUP.JS, senpai! Use them in group.`);
 }));
 
-console.log('[POUNDZ] plugins/settings.js loaded - 23 settings commands - owner only');
+console.log('[POUNDZ] plugins/settings.js loaded - 20 settings commands - owner only - ANTILINK/WELCOME/GOODBYE MOVED TO GROUP.JS');
