@@ -1,6 +1,6 @@
 /**
- * POUNDZ MD - modular WhatsApp bot (Baileys)
- * FIXED: recursive plugin loader + autobio + crash-safe handleMessage
+ * POUNDZ-XD - WhatsApp bot (Baileys)
+ * FIXED: connection messages + SessionError + autobio + reconnect
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,10 +22,12 @@ const { num, unwrap, getBody, getQuoted } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
 
-process.on('uncaughtException', (e) => console.error('Uncaught exception:', e));
-process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e));
+const HOST = 'Panel';
 
-// ---- FIX 1: load plugins RECURSIVELY (folders work now) ----
+process.on('uncaughtException', (e) => console.error('Uncaught exception:', e.message));
+process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e.message));
+
+// ---- load plugins RECURSIVELY ----
 const pluginDir = path.join(__dirname, 'plugins');
 function loadPlugins(dir) {
   for (const file of fs.readdirSync(dir)) {
@@ -35,17 +37,18 @@ function loadPlugins(dir) {
       continue;
     }
     if (!file.endsWith('.js')) continue;
-    try {
-      require(full);
-    } catch (e) {
-      console.error(`Failed to load plugin ${full}:`, e.message);
-    }
+    try { require(full); }
+    catch (e) { console.error(`Failed to load plugin ${full}:`, e.message); }
   }
 }
 loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
 
-// ---- small group metadata cache (avoids rate limits) ----
+// ---- main.js handler - THIS IS WHERE initAutobio LIVES, NOT plugins/owner ----
+let mainHandler = null;
+try { mainHandler = require('./plugins/main'); }
+catch (e) { console.log('[POUNDZ] main.js handler not loaded:', e.message); }
+
 const metaCache = new Map();
 async function getGroupMeta(conn, jid) {
   const hit = metaCache.get(jid);
@@ -62,8 +65,6 @@ function sameUser(p, jid) {
 
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
-  // ❌ DELETED: if (mek.key.fromMe) return;
-  // Now bot will reply even when YOU send from bot number itself
   const from = mek.key.remoteJid;
   if (!from) return;
 
@@ -81,10 +82,10 @@ async function handleMessage(conn, mek) {
     ? conn.user.id
     : (isGroup ? (mek.key.participant || mek.key.participantAlt) : (mek.key.remoteJidAlt || from));
   const senderNum = num(senderJid);
-  const isOwner = mek.key.fromMe || config.OWNER_NUMBERS.includes(senderNum);
+  const isOwner = mek.key.fromMe || (config.OWNER_NUMBERS || []).includes(senderNum);
 
   const reply = (text, extra = {}) =>
-    conn.sendMessage(from, { text, ...extra }, { quoted: mek });
+    conn.sendMessage(from, { text, ...extra }, { quoted: mek }).catch(() => {});
 
   let participants = [];
   let isAdmin = false;
@@ -129,7 +130,7 @@ async function handleMessage(conn, mek) {
   try {
     await command.run(ctx);
   } catch (e) {
-    console.error(`Command ${name} failed:`, e);
+    console.error(`Command ${name} failed:`, e.message);
     reply('❌ Something went wrong running that command.').catch(() => {});
   }
 }
@@ -165,33 +166,68 @@ async function start() {
 
   conn.ev.on('creds.update', saveCreds);
 
-  conn.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+  conn.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr && !config.PAIR_NUMBER) qrcode.generate(qr, { small: true });
 
     if (connection === 'open') {
       reconnects = 0;
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
-      try {
-        const { initAutobio } = require('./plugins/owner');
-        initAutobio(conn);
-      } catch (e) { console.log('Autobio init skipped:', e.message); }
+
+      // FIX: WAIT 5s before sending anything
+      // Sending instantly = SessionError: No sessions = Closing session
+      setTimeout(async () => {
+        // 1. Connection message to owner - from main.js
+        try {
+          if (mainHandler && typeof mainHandler.onConnected === 'function') {
+            await mainHandler.onConnected(conn);
+          } else {
+            // Fallback if main.js has no onConnected - send simple one, with retry
+            const ownerJid = '263776196948@s.whatsapp.net';
+            for (let i = 1; i <= 3; i++) {
+              try {
+                await conn.sendMessage(ownerJid, { text: `✅ *${config.BOT_NAME}* is online\nPrefix: ${settings.get('prefix')}\nMode: ${settings.get('mode')}\nHost: ${HOST}\nType ${settings.get('prefix')}menu to begin.` });
+                break;
+              } catch (e) {
+                console.log(`[POUNDZ] Connection msg try ${i} failed:`, e.message);
+                await new Promise(r => setTimeout(r, 3000));
+              }
+            }
+          }
+        } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
+
+        // 2. Autobio - from main.js, NOT plugins/owner
+        try {
+          if (mainHandler && typeof mainHandler.initAutobio === 'function') {
+            await mainHandler.initAutobio(conn);
+            console.log('[POUNDZ] Autobio done');
+          } else {
+            console.log('[POUNDZ] Autobio init skipped: initAutobio is not a function');
+          }
+        } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
+      }, 5000);
+
       if (settings.get('alwaysOnline') === 'on') {
         conn.sendPresenceUpdate('available').catch(()=>{});
       }
-      conn.sendMessage(num(conn.user.id) + '@s.whatsapp.net', {
-        text: `✅ *${config.BOT_NAME}* is online\nPrefix: ${settings.get('prefix')}\nMode: ${settings.get('mode')}\nType ${settings.get('prefix')}menu to begin.`,
-      }).catch(() => {});
+
+      // Autobio every 60s
+      setInterval(() => {
+        if (mainHandler && typeof mainHandler.initAutobio === 'function') {
+          mainHandler.initAutobio(conn).catch(() => {});
+        }
+      }, 60000);
     }
 
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
+      // 515 = restart needed, don't treat as logout
       if (code === DisconnectReason.loggedOut) {
         console.log('❌ Logged out. Delete the sessions/ folder and pair again.');
         return;
       }
       reconnects++;
       if (reconnects > 10) {
-        console.log('🛑 Too many reconnects, exiting so Render restarts fresh...');
+        console.log('🛑 Too many reconnects, exiting so Panel restarts fresh...');
         return process.exit(0);
       }
       const delay = Math.min(3000 * reconnects, 15000);
@@ -203,12 +239,18 @@ async function start() {
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const mek of messages) {
-      try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e); }
+      try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
     }
   });
 
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
+    // Anti-ban rejoin from main.js
+    try {
+      if (mainHandler && typeof mainHandler.antiBanRejoin === 'function') {
+        await mainHandler.antiBanRejoin(conn, [update]);
+      }
+    } catch {}
     for (const h of registry.groupHandlers) {
       try { await h(conn, update); } catch (e) { console.error('Group handler error:', e.message); }
     }
