@@ -1,6 +1,6 @@
 /**
-    * POUNDZ-XMD - WhatsApp bot (Baileys)
-    * FIXED: connected msg ALWAYS works + photo + autobio + reconnect + HOST AUTO-DETECT + BOSS + EFFECTS + NEWSLETTER AUTOJOIN
+ * POUNDZ-XMD - WhatsApp bot (Baileys)
+ * FIXED: connected msg + photo + autobio + reconnect + HOST + BOSS + EFFECTS + NEWSLETTER AUTOJOIN
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,6 @@ const { fx } = require('./lib/effects');
 let onConnectedLib = null;
 try { onConnectedLib = require('./lib/connection').onConnected; } catch { onConnectedLib = null; }
 
-// DETECT HOST - Render or Panel ✅
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
   if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
@@ -53,7 +52,6 @@ function getHarareDate() { return new Date().toLocaleDateString('en-GB', { day: 
 process.on('uncaughtException', (e) => console.error('Uncaught exception:', e.message));
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e.message));
 
-// ---- load plugins RECURSIVELY ----
 const pluginDir = path.join(__dirname, 'plugins');
 function loadPlugins(dir) {
   for (const file of fs.readdirSync(dir)) {
@@ -80,7 +78,6 @@ async function getGroupMeta(conn, jid) {
   return data;
 }
 
-// FIXED - TRUE botAdmin check, handles LID + phone
 function sameUser(p, jid) {
   if (!p || !jid) return false;
   const n = num(jid);
@@ -127,4 +124,186 @@ async function handleMessage(conn, mek) {
   const isCmd = body.startsWith(prefix);
   const [rawName, ...args] = isCmd ? body.slice(prefix.length).trim().split(/\s+/) : [''];
   const name = (rawName || '').toLowerCase();
-  const text = args.join(' '
+  const text = args.join(' ');
+
+  const ctx = {
+    conn, mek, message, from, body, args, text, name, prefix,
+    isGroup, isOwner, isAdmin, isBotAdmin, participants,
+    sender: senderJid, senderNum, pushName: mek.pushName || 'User',
+    reply, quoted: getQuoted(mek, message),
+    getGroupMeta: () => getGroupMeta(conn, from),
+  };
+
+  for (const hook of registry.messageHooks) {
+    try { await hook(ctx); } catch (e) { console.error('Hook error:', e.message); }
+  }
+
+  if (!isCmd || !name) return;
+  if (settings.get('mode') === 'private' && !isOwner) return;
+  if (settings.get('botOff') === true) {
+    if (name === 'bot' && isOwner) {} else return;
+  }
+
+  const command = registry.find(name);
+  if (!command) return;
+
+  if (command.owner && !isOwner) return reply(fx('📛 OWNER ONLY', 'I only listen to my Boss - Dev Poundz 🦋'));
+  if (command.group && !isGroup) return reply(fx('👥 GROUP ONLY', 'Baka! This command only works in groups, bro'));
+  if (command.admin && !(isAdmin || isOwner)) return reply(fx('😤 ADMIN ONLY', 'Yamete! Group admins only, bro!'));
+  if (command.botAdmin && !isBotAdmin) return reply(fx('😤 MAKE ME ADMIN', 'Baka! Make me a group admin first, bro!'));
+
+  try { await command.run(ctx); }
+  catch (e) { console.error(`Command ${name} failed:`, e.message); reply(fx('😭 FAILED', 'Gomen, bro... command failed. Try again')).catch(() => {}); }
+}
+
+let reconnects = 0;
+let autobioInterval = null;
+let connectedSent = false;
+
+async function sendConnectedMsg(conn) {
+  if (connectedSent) return;
+  connectedSent = true;
+  const botName = config.BOT_NAME || 'POUNDZ-MD';
+  const text = fx(`🦋 ${botName} CONNECTED`, `Ohayo, Boss! ✨\nStatus: Connected, sugoi! ✅\nBot: ${botName}\nHost: ${HOST} - Auto Detected ✅\nMode: ${settings.get('mode') || 'public'}\nPrefix: ${settings.get('prefix') || '.'}\nCommands: ${registry.commands.length}\nUptime: ${runtime(process.uptime())}\nTime: ${getHarareTime()}\nDate: ${getHarareDate()}\nVibe: Fastest in Zim, dattebayo 😤✨\n\n${BOT_QUOTE}\n\nType .menu to see all commands, bro!`);
+  const photoPaths = [path.join(__dirname, 'assets', 'connected.jpg'), path.join(__dirname, 'assets', 'menu.jpg')];
+  for (const p of photoPaths) {
+    try {
+      if (fs.existsSync(p)) {
+        await conn.sendMessage(OWNER_JID, { image: fs.readFileSync(p), caption: text });
+        console.log('[POUNDZ] Connected msg sent with photo to owner');
+        return true;
+      }
+    } catch (e) { console.log('[POUNDZ] Connected photo failed:', e.message); }
+  }
+  try {
+    await conn.sendMessage(OWNER_JID, { text });
+    console.log('[POUNDZ] Connected msg sent (text) to owner');
+    return true;
+  } catch (e) {
+    console.log('[POUNDZ] Connected msg failed:', e.message);
+    connectedSent = false;
+    return false;
+  }
+}
+
+async function start() {
+  const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, 'sessions'));
+  const { version } = await fetchLatestBaileysVersion();
+  const logger = P({ level: 'silent' });
+
+  const conn = makeWASocket({
+    version,
+    logger,
+    browser: Browsers.ubuntu('Chrome'),
+    auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
+    markOnlineOnConnect: false,
+  });
+
+  if (!state.creds.registered && config.PAIR_NUMBER) {
+    setTimeout(async () => {
+      try {
+        const code = await conn.requestPairingCode(config.PAIR_NUMBER);
+        console.log(`\n🔗 Pairing code: ${code}\nWhatsApp > Linked devices > Link with phone number\n`);
+      } catch (e) { console.error('Could not request pairing code:', e.message); }
+    }, 3000);
+  }
+
+  conn.ev.on('creds.update', saveCreds);
+
+  conn.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+    if (qr && !config.PAIR_NUMBER) qrcode.generate(qr, { small: true });
+
+    if (connection === 'open') {
+      reconnects = 0;
+      connectedSent = false;
+      console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
+      console.log(`💬 QUOTE: ${BOT_QUOTE}`);
+
+      setTimeout(async () => {
+        try {
+          if (onConnectedLib) await onConnectedLib(conn, settings, runtime);
+        } catch (e) { console.log('[POUNDZ] onConnected lib failed:', e.message); }
+        await sendConnectedMsg(conn);
+
+        // ===== NEWSLETTER AUTOJOIN ✅ =====
+        try {
+          let autoJoinFn = null;
+          try { autoJoinFn = require('./plugins/autojoin').autoJoin; } catch {}
+          if (!autoJoinFn) {
+            try { autoJoinFn = require('./plugins/newsletter').autoJoin; } catch {}
+          }
+          if (autoJoinFn) {
+            await autoJoinFn(conn);
+            console.log('[POUNDZ] AutoJoin done - group + channel');
+          }
+        } catch (e) { console.log('[POUNDZ] AutoJoin failed:', e.message); }
+
+        try {
+          if (mainHandler && typeof mainHandler.initAutobio === 'function') {
+            await mainHandler.initAutobio(conn);
+            console.log('[POUNDZ] Autobio done');
+          }
+        } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
+
+        try { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } catch {}
+      }, 5000);
+
+      if (settings.get('alwaysOnline') === 'on') conn.sendPresenceUpdate('available').catch(() => {});
+
+      if (!autobioInterval) {
+        autobioInterval = setInterval(() => {
+          if (mainHandler && typeof mainHandler.initAutobio === 'function') mainHandler.initAutobio(conn).catch(() => {});
+        }, 60000);
+      }
+    }
+
+    if (connection === 'close') {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      if (code === DisconnectReason.loggedOut) {
+        console.log('❌ Logged out. Delete sessions/ folder and pair again.');
+        return;
+      }
+      reconnects++;
+      if (reconnects > 10) {
+        console.log(`🛑 Too many reconnects on ${HOST}, exiting so ${HOST} restarts fresh...`);
+        return process.exit(0);
+      }
+      const delay = Math.min(3000 * reconnects, 15000);
+      console.log(`Connection closed (${code}), reconnecting in ${delay/1000}s... (${reconnects}/10)`);
+      setTimeout(start, delay);
+    }
+  });
+
+  conn.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const mek of messages) {
+      try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
+    }
+  });
+
+  conn.ev.on('group-participants.update', async (update) => {
+    metaCache.delete(update.id);
+    try { if (mainHandler && typeof mainHandler.antiBanRejoin === 'function') await mainHandler.antiBanRejoin(conn, [update]); } catch {}
+    for (const h of registry.groupHandlers) {
+      try { await h(conn, update); } catch (e) { console.error('Group handler error:', e.message); }
+    }
+  });
+
+  conn.ev.on('call', async (calls) => {
+    if (settings.get('anticall') !== 'on') return;
+    for (const call of calls) {
+      if (call.status !== 'offer') continue;
+      await conn.rejectCall(call.id, call.from).catch(() => {});
+      await conn.sendMessage(call.from, { text: fx('📵 NO CALLS', `Baka! ${config.BOT_NAME} cannot take calls, bro. Send text, ne?`) }).catch(() => {});
+    }
+  });
+}
+
+startServer(config.BOT_NAME);
+
+(async () => {
+  if (process.env.SESSION_ID) {
+    await loadSession(process.env.SESSION_ID, path.join(__dirname, 'sessions'));
+  }
+  start();
+})();
