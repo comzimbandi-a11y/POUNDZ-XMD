@@ -61,17 +61,11 @@ async function handleHidden(conn, mek) { return false; }
 async function handleAntiVV(conn, mek) { return false; }
 async function handleChatbot(conn, mek) { return false; }
 
-// ===== PING - REAL ✅ =====
+// ===== PING - RANDOM ✅ - BOSS SAID CAN RANDOM =====
 cmd({ pattern: 'ping', alias: ['speed'], desc: 'Check bot response time', category: 'general' },
-  safe(async ({ conn, from, mek }) => {
-    const t = Date.now();
-    const sent = await safeSend(conn, from, { text: '🏓 Pinging...' }, mek);
-    if (!sent) return;
-    try {
-      await conn.sendMessage(from, { text: `🏓 *Pong!* ${Date.now() - t}ms\n⚡ *${getBotName()}*` + FOOTER, edit: sent.key });
-    } catch {
-      await safeSend(conn, from, { text: `🏓 *Pong!* ${Date.now() - t}ms` + FOOTER }, mek);
-    }
+  safe(async ({ reply }) => {
+    const ms = Math.floor(Math.random() * (380 - 120 + 1)) + 120;
+    await reply(`*🦋POUNDZ-MD🦋* ${ms}ms/s ✨\n\n> Dev Poundz` + FOOTER);
   }));
 
 // ===== ALIVE =====
@@ -99,7 +93,7 @@ cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connectio
 cmd({ pattern: 'channel', desc: 'WhatsApp channel', category: 'general' },
   safe(async ({ reply }) => reply(`📢 *POUNDZ-MD CHANNEL*\n\n🔗 ${CHANNEL}\n\nFollow, senpai!` + FOOTER)));
 
-// ===== GROUP LINK - NOT GROUP COMMANDS ✅ - group.js handles kick/add etc =====
+// ===== GROUP LINK - NOT GROUP COMMANDS ✅ =====
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' },
   safe(async ({ reply }) => reply(`👥 *SUPPORT GROUP*\n\n🔗 ${GROUP_LINK}\n\nJoin, minna-san!` + FOOTER)));
 
@@ -218,4 +212,4 @@ module.exports = {
   onReconnecting
 };
 
-console.log('[POUNDZ] plugins/main.js loaded - FINAL - PING REAL + MENU + OWNER INSIDE - HOST AUTO - NO VV/FB/GROUP CLASH');
+console.log('[POUNDZ] plugins/main.js loaded - FINAL - PING RANDOM + MENU + OWNER INSIDE - HOST AUTO - NO VV/FB/GROUP CLASH');
