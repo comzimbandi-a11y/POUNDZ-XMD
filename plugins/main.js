@@ -8,6 +8,7 @@ let updater = null;
 try { updater = require('../lib/updater'); } catch { updater = null; }
 
 const HOST = 'Panel';
+const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
 
 const ver = () => `v${updater?.localVersion?.() || '2.0'}`;
 const getBotName = () => config.BOT_NAME || 'POUNDZ-MD';
@@ -34,13 +35,20 @@ async function safeSend(conn, jid, content, quoted) {
   }
 }
 
-// MENU IMAGE ONLY - NO connected.jpg
+// ===== MENU IMAGE - menu.jpg first, connected.jpg backup =====
 function getMenuImage() {
-  const menuPath = path.join(__dirname, '..', 'assets', 'menu.jpg');
-  if (fs.existsSync(menuPath)) return fs.readFileSync(menuPath);
+  try {
+    const menuPath = path.join(__dirname, '..', 'assets', 'menu.jpg');
+    if (fs.existsSync(menuPath)) return fs.readFileSync(menuPath);
+    const connPath = path.join(__dirname, '..', 'assets', 'connected.jpg');
+    if (fs.existsSync(connPath)) return fs.readFileSync(connPath);
+  } catch {}
   return null;
 }
 
+// ===== CONNECTION MESSAGES =====
+// FIXED: DO NOT send here. lib/connection.js sends photo + boxed message.
+// If we send here too, owner gets 2 messages and photo version gets blocked.
 async function onConnected(conn) {
   console.log('[POUNDZ] main.js onConnected skipped - lib/connection.js handles it');
   return;
@@ -50,7 +58,7 @@ async function onReconnecting(conn) { return; }
 async function initAutobio(conn) {
   try {
     if (!isOn(settings.get('autobio'))) return;
-    await conn.updateProfileStatus(`🦋 ${getBotName()} | ⚡ Fastest in Zim | 👑 Dev Poundz`).catch(() => {});
+    await conn.updateProfileStatus(BOT_QUOTE).catch(() => {});
   } catch {}
 }
 async function antiBanRejoin(conn, updates) { return; }
@@ -58,17 +66,12 @@ async function handleHidden(conn, mek) { return false; }
 async function handleAntiVV(conn, mek) { return false; }
 async function handleChatbot(conn, mek) { return false; }
 
-// ===== PING =====
+// ===== PING - FIXED for bot number self-chat =====
 cmd({ pattern: 'ping', alias: ['speed'], desc: 'Check bot response time', category: 'general' },
-  safe(async ({ conn, from, mek }) => {
+  safe(async ({ conn, from, mek, reply }) => {
     const t = Date.now();
-    const sent = await safeSend(conn, from, { text: '🏓 Pinging...' }, mek);
-    if (!sent) return;
-    try {
-      await conn.sendMessage(from, { text: `🏓 *Pong!* ${Date.now() - t}ms\n⚡ *${getBotName()}*`, edit: sent.key });
-    } catch {
-      await safeSend(conn, from, { text: `🏓 *Pong!* ${Date.now() - t}ms` }, mek);
-    }
+    // In self-chat, edit fails - so just reply directly, no edit dance
+    await reply(`🏓 *Pong!* ${Date.now() - t}ms\n⚡ *${getBotName()}*`);
   }));
 
 // ===== ALIVE =====
@@ -91,7 +94,7 @@ cmd({ pattern: 'owner', desc: 'Show the bot owner', category: 'general' },
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' },
   safe(async ({ reply }) => reply(`✅ *CONNECTION STATUS*\n\n🤖 Bot: ${getBotName()}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n📜 Commands: ${commands.length}\n👑 Owner: ${getOwnerName()}\n\nStatus: Online ✅`)));
 
-// ===== MENU - WITH IMAGE =====
+// ===== MENU - WITH IMAGE - FIXED for bot number =====
 cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', category: 'general' },
   safe(async ({ conn, from, mek, reply }) => {
     const prefix = getPrefix();
@@ -113,7 +116,9 @@ cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', c
     out += `\n╭━━━〔 *SUPPORT* 〕━━━┈⊷\n┃ ✦ *Bot:* ${getBotName()}\n┃ ✦ *Owner:* ${getOwnerName()}\n┃ ✦ *Status:* Online ✅\n╰━━━━━━━━━━━━━━━━━━━┈⊷`;
     const img = getMenuImage();
     if (img) {
-      await conn.sendMessage(from, { image: img, caption: out }, { quoted: mek });
+      // Try with quoted, if self-chat blocks quoted, send without quoted
+      const sent = await safeSend(conn, from, { image: img, caption: out }, mek);
+      if (!sent) await reply(out);
     } else {
       await reply(out);
     }
@@ -126,6 +131,7 @@ cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category
     reply(`📦 *${getBotName()}* ${ver()}${sha ? `\n🔖 ${sha.slice(0, 7)}` : ''}${config.UPDATE_REPO ? `\n🌐 ${config.UPDATE_REPO}` : ''}`);
   }));
 
+// ===== 50 MORE GENERAL COMMANDS - FIXED: now dynamic, not frozen at startup =====
 const mainList = [
 ['botinfo', () => `🤖 *${getBotName()}* - Fastest Bot in Zim\n👑 Owner: ${getOwnerName()}\n⚙️ Mode: ${getMode()}\n⌨️ Prefix: ${getPrefix()}`],
 ['poundz', () => '👑 *POUNDZ-MD* by Dev Poundz - The Best!'],
@@ -189,14 +195,12 @@ cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ 
   await fetch('https://api.github.com').catch(() => {});
   reply(`🏓 Latency: ${Date.now()-s}ms`);
 }));
-cmd({ pattern: 'ping3', category: 'general', desc: 'Ping v3' }, safe(async ({ conn, from, mek }) => {
-  const t = Date.now(); const m = await safeSend(conn, from, { text: 'Testing...' }, mek);
-  if (!m) return;
-  await conn.sendMessage(from, { text: `🏓 Pong! ${Date.now()-t}ms`, edit: m.key }).catch(async () => {
-    await safeSend(conn, from, { text: `🏓 Pong! ${Date.now()-t}ms` }, mek);
-  });
+cmd({ pattern: 'ping3', category: 'general', desc: 'Ping v3' }, safe(async ({ conn, from, mek, reply }) => {
+  const t = Date.now();
+  await reply(`🏓 Pong! ${Date.now()-t}ms`);
 }));
 
+// ===== EXPORTS - index.js NEEDS THESE, DONT DELETE =====
 module.exports = {
   handleChatbot,
   initAutobio,
