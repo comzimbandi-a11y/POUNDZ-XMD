@@ -1,6 +1,6 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FIXED: connection messages + SessionError + autobio + reconnect
+ * FIXED: connection message + photo + autobio + reconnect
  */
 const fs = require('fs');
 const path = require('path');
@@ -53,7 +53,6 @@ function loadPlugins(dir) {
 loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
 
-// ---- main.js handler - THIS IS WHERE initAutobio LIVES, NOT plugins/owner ----
 let mainHandler = null;
 try { mainHandler = require('./plugins/main'); }
 catch (e) { console.log('[POUNDZ] main.js handler not loaded:', e.message); }
@@ -145,6 +144,7 @@ async function handleMessage(conn, mek) {
 }
 
 let reconnects = 0;
+let autobioInterval = null;
 
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, 'sessions'));
@@ -183,18 +183,16 @@ async function start() {
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
 
       setTimeout(async () => {
-        // 1. Connection message + PHOTO - from lib/connection.js
+        // 1. CONNECTION MESSAGE + PHOTO - from lib/connection.js
         try {
           await onConnected(conn, settings, runtime);
         } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
 
-        // 2. Autobio - from main.js, NOT plugins/owner
+        // 2. Autobio
         try {
           if (mainHandler && typeof mainHandler.initAutobio === 'function') {
             await mainHandler.initAutobio(conn);
             console.log('[POUNDZ] Autobio done');
-          } else {
-            console.log('[POUNDZ] Autobio init skipped: initAutobio is not a function');
           }
         } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
@@ -203,11 +201,14 @@ async function start() {
         conn.sendPresenceUpdate('available').catch(()=>{});
       }
 
-      setInterval(() => {
-        if (mainHandler && typeof mainHandler.initAutobio === 'function') {
-          mainHandler.initAutobio(conn).catch(() => {});
-        }
-      }, 60000);
+      // FIXED: only 1 autobio interval, not a new one every reconnect
+      if (!autobioInterval) {
+        autobioInterval = setInterval(() => {
+          if (mainHandler && typeof mainHandler.initAutobio === 'function') {
+            mainHandler.initAutobio(conn).catch(() => {});
+          }
+        }, 60000);
+      }
     }
 
     if (connection === 'close') {
