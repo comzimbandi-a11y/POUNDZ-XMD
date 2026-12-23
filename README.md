@@ -75,5 +75,3 @@
 7. Put in `.env` as `SESSION_ID=POUNDZ~...`
 8. Deploy on Render / Panel
 9. Done! Bot sends connected msg to Boss
-
-### ⚙️ .env EXAMPLE
