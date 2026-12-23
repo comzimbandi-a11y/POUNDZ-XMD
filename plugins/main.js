@@ -34,7 +34,6 @@ async function safeSend(conn, jid, content, quoted) {
   }
 }
 
-// ===== MENU IMAGE HELPER =====
 function getMenuImage() {
   const menuPath = path.join(__dirname, '..', 'assets', 'menu.jpg');
   if (fs.existsSync(menuPath)) return fs.readFileSync(menuPath);
@@ -43,7 +42,6 @@ function getMenuImage() {
   return null;
 }
 
-// ===== CONNECTION MESSAGES =====
 async function onConnected(conn) {
   console.log('[POUNDZ] main.js onConnected skipped - lib/connection.js handles it');
   return;
@@ -53,6 +51,7 @@ async function onReconnecting(conn) { return; }
 async function initAutobio(conn) {
   try {
     if (!isOn(settings.get('autobio'))) return;
+    // FIXED: removed stray "you" word that was here - it broke the whole file
     await conn.updateProfileStatus(`🦋 ${getBotName()} | ⚡ Fastest in Zim | 👑 Dev Poundz`).catch(() => {});
   } catch {}
 }
@@ -129,7 +128,6 @@ cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category
     reply(`📦 *${getBotName()}* ${ver()}${sha ? `\n🔖 ${sha.slice(0, 7)}` : ''}${config.UPDATE_REPO ? `\n🌐 ${config.UPDATE_REPO}` : ''}`);
   }));
 
-// ===== 50 MORE GENERAL COMMANDS =====
 const mainList = [
 ['botinfo', () => `🤖 *${getBotName()}* - Fastest Bot in Zim\n👑 Owner: ${getOwnerName()}\n⚙️ Mode: ${getMode()}\n⌨️ Prefix: ${getPrefix()}`],
 ['poundz', () => '👑 *POUNDZ-MD* by Dev Poundz - The Best!'],
@@ -201,7 +199,6 @@ cmd({ pattern: 'ping3', category: 'general', desc: 'Ping v3' }, safe(async ({ co
   });
 }));
 
-// ===== EXPORTS - index.js NEEDS THESE, DONT DELETE =====
 module.exports = {
   handleChatbot,
   initAutobio,
