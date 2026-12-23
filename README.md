@@ -1,39 +1,40 @@
-## 📦 DEPLOYMENT & SETUP
+DON'T FORGET TO FORK || & STAR ⭐ OUR REPO👑
 
-### 1: Fork the Repository
+> CURRENT BOT VERSION ➜ 1.1.1 ⚡
 
-Click the button below to fork POUNDZ-MD repository to your GitHub account
+## TOO POUNDZ-MD BOT REP
 
-[![FORK](https://img.shields.io/badge/FORK-REPOSITORY-0088cc?style=for-the-badge&logo=github)](https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork)
+<p align="center">
+  <img src="assets/menu.jpg" width="100%" />
+</p>
 
-### 2: Get Pair Code
+<p align="center">
+  <a href="https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2"><img src="https://img.shields.io/badge/JOIN_GROUP_CHAT-25D366?style=for-the-badge&logo=whatsapp" /></a>
+  <a href="https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t"><img src="https://img.shields.io/badge/FOLLOW_CHANNEL-25D366?style=for-the-badge&logo=whatsapp" /></a>
+  <a href="https://t.me/DevPoundz"><img src="https://img.shields.io/badge/TELEGRAM_GROUP-0088cc?style=for-the-badge&logo=telegram" /></a>
+</p>
 
-Deploy the bot and easily connect it to your WhatsApp account by pair code. Bellow 🥈
+---
 
-[![GET PAIR CODE](https://img.shields.io/badge/GET_PAIR_CODE-EASY_METHOD-red?style=for-the-badge)](https://poundz-pair.onrender.com)
+### 🔗 FIRST FORK THE REPOSITORY
 
-[![GET PAIR CODE](https://img.shields.io/badge/GET_PAIR_CODE-PAIR_SITE-purple?style=for-the-badge)](https://poundz-pair.onrender.com)
+> CLICK THE FORK BUTTON BELOW
 
-> Put bot number `263776196948` → Get code → WhatsApp > Linked Devices > Link with phone number → Copy `POUNDZ~...` session
+[[FORK BOT REPO](https://img.shields.io/badge/FORK-BOT_REPO-purple?style=for-the-badge&logo=github)](https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork)
 
-### 3: Deploy Now
+---
 
-For further setup & guidance, click the button below 🩹
+### 🔗 GET SESSION ID BELOW
 
-### Deploy Now on Below Panel
+> FROM PAIRING WEB
 
-[![TUTORIAL](https://img.shields.io/badge/TUTORIAL-YouTube-red?style=for-the-badge&logo=youtube)](https://youtube.com/@DevPoundz)
+[[GET PAIRING CODE](https://img.shields.io/badge/GET-PAIRING_CODE-orange?style=for-the-badge)](https://poundz-pair.onrender.com)
 
-[![DEPLOY ON PANEL](https://img.shields.io/badge/DEPLOY_ON-PANEL-00a651?style=for-the-badge)](https://panel.com)
+> Put bot number `263776196948` → Get code → WhatsApp > Linked Devices > Link with phone number → Copy `POUNDZ~...`
 
-[![KATABUMP](https://img.shields.io/badge/KATABUMP-Deploy-cc99ff?style=for-the-badge)](https://katabump.com)
+---
 
-[![DEPLOY ON RENDER](https://img.shields.io/badge/DEPLOY_ON-RENDER-000000?style=for-the-badge&logo=render)](https://render.com)
+### 🔗 DEPLOYMENT METHODS
 
-### JOIN US
-
-[![JOIN TELEGRAM](https://img.shields.io/badge/JOIN-TELEGRAM-0088cc?style=for-the-badge&logo=telegram)](https://t.me/DevPoundz)
-
-[![JOIN WHATSAPP](https://img.shields.io/badge/JOIN-WHATSAPP-25D366?style=for-the-badge&logo=whatsapp)](https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2)
-
-[![WHATSAPP CHANNEL](https://img.shields.io/badge/WHATSAPP-CHANNEL-25D366?style=for-the-badge&logo=whatsapp)](https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t)
+- Add your session ID to SESSION_ID in the .env or config.js file.
+- Edit the .env file according to your preferences.
