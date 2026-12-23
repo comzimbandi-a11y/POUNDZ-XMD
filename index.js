@@ -24,6 +24,8 @@ const { startServer } = require('./lib/server');
 const { onConnected } = require('./lib/connection');
 
 const HOST = 'Panel';
+// ===== POUNDZ QUOTE - shows in log + autobio =====
+const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
 
 function runtime(s) {
   s = Math.floor(s);
@@ -181,27 +183,28 @@ async function start() {
     if (connection === 'open') {
       reconnects = 0;
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
+      console.log(`💬 QUOTE: ${BOT_QUOTE}`);
 
       setTimeout(async () => {
-        // 1. CONNECTION MESSAGE + PHOTO - from lib/connection.js
         try {
           await onConnected(conn, settings, runtime);
         } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
 
-        // 2. Autobio
         try {
           if (mainHandler && typeof mainHandler.initAutobio === 'function') {
             await mainHandler.initAutobio(conn);
             console.log('[POUNDZ] Autobio done');
           }
         } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
+
+        // Set autobio to your quote
+        try { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } catch {}
       }, 5000);
 
       if (settings.get('alwaysOnline') === 'on') {
         conn.sendPresenceUpdate('available').catch(()=>{});
       }
 
-      // FIXED: only 1 autobio interval, not a new one every reconnect
       if (!autobioInterval) {
         autobioInterval = setInterval(() => {
           if (mainHandler && typeof mainHandler.initAutobio === 'function') {
