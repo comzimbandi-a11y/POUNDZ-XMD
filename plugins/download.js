@@ -36,7 +36,7 @@ async function getYtMp4(url) {
   return { dl: null };
 }
 
-// 1. PLAY - Display + Document + Audio
+// 1. PLAY
 cmd({ pattern: 'play', alias: ['song', 'mp3'], desc: 'Play audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Give me a song name, senpai\nUsage: .play Faded');
@@ -56,7 +56,7 @@ cmd({ pattern: 'play', alias: ['song', 'mp3'], desc: 'Play audio', category: 'do
   } catch (e) { console.log('[POUNDZ] play error:', e.message); reply('*POUNDZ-MD* 😭\n\nGomen, senpai... it failed. Try again'); }
 });
 
-// 2. VIDEO - Display + Video Only, No Document
+// 2. VIDEO
 cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'movie'], desc: 'Video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Give me a video name\nUsage: .video Faded');
@@ -75,7 +75,7 @@ cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'movie'], desc: 'Video', category:
   } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed. Try again'); }
 });
 
-// 3. FACEBOOK AUDIO - Document
+// 3. FACEBOOK AUDIO
 cmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Drop link, senpai\nUsage: .facebook <link>');
@@ -90,7 +90,7 @@ cmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, async
   } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
 });
 
-// 4. FB VIDEO - Video Only
+// 4. FB VIDEO
 cmd({ pattern: 'fb', desc: 'Facebook video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Drop link\nUsage: .fb <link>');
@@ -105,7 +105,7 @@ cmd({ pattern: 'fb', desc: 'Facebook video', category: 'download' }, async (ctx)
   } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
 });
 
-// 5. TIKTOK AUDIO - Document
+// 5. TIKTOK AUDIO
 cmd({ pattern: 'tiktok', desc: 'TikTok audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Drop link, senpai\nUsage: .tiktok <link>');
@@ -120,7 +120,7 @@ cmd({ pattern: 'tiktok', desc: 'TikTok audio', category: 'download' }, async (ct
   } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
 });
 
-// 6. TT VIDEO - Video Only
+// 6. TT VIDEO
 cmd({ pattern: 'tt', desc: 'TikTok video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Drop link\nUsage: .tt <link>');
@@ -135,7 +135,7 @@ cmd({ pattern: 'tt', desc: 'TikTok video', category: 'download' }, async (ctx) =
   } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
 });
 
-// 7. IG AUDIO - Document
+// 7. IG AUDIO
 cmd({ pattern: 'ig', desc: 'Instagram audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Drop link\nUsage: .ig <link>');
@@ -150,109 +150,7 @@ cmd({ pattern: 'ig', desc: 'Instagram audio', category: 'download' }, async (ctx
   } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
 });
 
-// 8. INSTA VIDEO - Video Only
+// 8. INSTA VIDEO
 cmd({ pattern: 'insta', desc: 'Instagram video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
-  if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Drop link\nUsage: .insta <link>');
-  try {
-    await reply('*POUNDZ-MD* 👀\n\nChotto matte... IG video 🔥');
-    let d = await getJson(`https://api.vreden.my.id/api/igdownload?url=${encodeURIComponent(text)}`, 25000);
-    let url = d?.result?.[0]?.url || d?.result?.url || null;
-    if (!url) { d = await getJson(`https://apis.davidcyriltech.my.id/download/instagram?url=${encodeURIComponent(text)}`, 25000); url = d?.result?.download_url || d?.result?.url || null; }
-    if (!url) return reply('*POUNDZ-MD* 😭\n\nNani?! IG failed');
-    const f = await buf(url); if (!f) return reply('*POUNDZ-MD* 😭\n\nFile is empty');
-    await conn.sendMessage(jid, { video: f, caption: `*POUNDZ-MD* 🔥✨\n*NANI?! CAUGHT THIS IG VIDEO!* 🔥\n\n📸 Instagram Video\n💾 ${fmtSize(f.length)}\n🔗 ${text}\n\nKawaii, ne? ✨` }, { quoted: mek });
-  } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
-});
-
-// 9. APK
-cmd({ pattern: 'apk', desc: 'APK details', category: 'download' }, async (ctx) => {
-  const { reply } = ctx; const text = getText(ctx);
-  if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Give me app name\nUsage: .apk whatsapp');
-  try {
-    const d = await getJson(`https://api.vreden.my.id/api/apk?query=${encodeURIComponent(text)}`);
-    const r = d?.result || null; if (!r) return reply('*POUNDZ-MD* 😭\n\nNani?! Not found, senpai');
-    reply(`*POUNDZ-MD* ✨\n📱 *${r.name || text}*\n📦 Version: ${r.version || 'N/A'}\n💾 Size: ${r.size || 'N/A'}\n⭐ Rating: ${r.rating || 'N/A'}\n📝 ${r.description ? r.description.slice(0, 200) : ''}\n\n🔗 Download: ${r.download || r.url || ''}\nUse .apkdl ${text} for file, ne?`);
-  } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
-});
-
-// 10. APKDL - Document
-cmd({ pattern: 'apkdl', desc: 'APK file', category: 'download' }, async (ctx) => {
-  const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
-  if (!text) return reply('*POUNDZ-MD* ✨\n\nUsage: .apkdl whatsapp');
-  try {
-    const d = await getJson(`https://api.vreden.my.id/api/apk?query=${encodeURIComponent(text)}`);
-    const r = d?.result || null; const dl = r?.download || r?.url || null; if (!dl) return reply('*POUNDZ-MD* 😭\n\nNo file found. Use .apk ' + text);
-    const f = await buf(dl); if (!f) return reply('*POUNDZ-MD* 😭\n\nFile is empty. Use .apk ' + text);
-    if (f.length > 90 * 1024 * 1024) return reply(`*POUNDZ-MD* 😭\n\nFile too big (${fmtSize(f.length)}), senpai\nLink: ${dl}`);
-    await conn.sendMessage(jid, { document: f, mimetype: 'application/vnd.android.package-archive', fileName: `${r.name || text}.apk`, caption: `*POUNDZ-MD* ✨\n📱 *${r.name || text}*\n📦 Version ${r.version || ''} | 💾 ${fmtSize(f.length)}\n\nSugoi! Enjoy, senpai 😤` }, { quoted: mek });
-  } catch { reply('*POUNDZ-MD* 😭\n\nFile too big. Use .apk ' + text); }
-});
-
-// 11. MOVIE
-cmd({ pattern: 'movie', desc: 'Movie details', category: 'download' }, async (ctx) => {
-  const { reply } = ctx; const text = getText(ctx);
-  if (!text) return reply('*POUNDZ-MD* ✨\n\nBaka! Give movie name\nUsage: .movie Avengers');
-  try {
-    const d = await getJson(`https://yts.mx/api/v2/list_movies.json?query_term=${encodeURIComponent(text)}&limit=1`);
-    const m = d?.data?.movies?.[0]; if (!m) return reply('*POUNDZ-MD* 😭\n\nNani?! Not found');
-    reply(`*POUNDZ-MD* ✨\n🎬 *${m.title} (${m.year})*\n⭐ Rating: ${m.rating}/10 | ⏱ ${m.runtime} mins\n🎭 ${(m.genres || []).join(', ')}\n🌍 ${m.language} | 📅 ${m.date_uploaded || ''}\n\n📝 ${String(m.summary || '').slice(0, 400)}\n\n🔗 https://yts.mx/movies/${m.slug}\n📥 ${(m.torrents || []).map(t => `${t.quality} (${t.size})`).join(' | ')}`);
-  } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
-});
-
-// 12. YTS
-cmd({ pattern: 'yts', desc: 'YTS list', category: 'download' }, async (ctx) => {
-  const { reply } = ctx; const text = getText(ctx);
-  if (!text) return reply('*POUNDZ-MD* ✨\n\nUsage: .yts Avengers');
-  try {
-    const d = await getJson(`https://yts.mx/api/v2/list_movies.json?query_term=${encodeURIComponent(text)}&limit=3`);
-    const ms = d?.data?.movies || []; if (!ms.length) return reply('*POUNDZ-MD* 😭\n\nNani?! Not found');
-    reply(ms.map(m => `🎬 *${m.title} (${m.year})* ⭐${m.rating} | ${m.runtime} mins\n🎭 ${(m.genres || []).join(', ')}\n🔗 https://yts.mx/movies/${m.slug}`).join('\n\n'));
-  } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
-});
-
-// 13. PINDL
-cmd({ pattern: 'pindl', desc: 'Pinterest', category: 'download' }, async (ctx) => {
-  const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
-  if (!text) return reply('*POUNDZ-MD* ✨\n\nUsage: .pindl <link>');
-  try {
-    const d = await getJson(`https://api.vreden.my.id/api/pinterest?url=${encodeURIComponent(text)}`);
-    const url = d?.result?.url || null; if (!url) return reply('*POUNDZ-MD* 😭\n\nNani?! Failed');
-    const f = await buf(url); if (!f) return reply('*POUNDZ-MD* 😭\n\nFile is empty');
-    await conn.sendMessage(jid, { image: f, caption: `*POUNDZ-MD* ✨\n📌 Pinterest\n💾 ${fmtSize(f.length)}\n🔗 ${text}\n\nKawaii, ne? ✨` }, { quoted: mek });
-  } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
-});
-
-// 14. SURAH
-cmd({ pattern: 'surah', desc: 'Quran', category: 'download' }, async (ctx) => {
-  const { reply } = ctx; const text = getText(ctx); const n = text || '1';
-  try {
-    const d = await getJson(`https://api.alquran.cloud/v1/surah/${n}`);
-    const s = d?.data; if (!s) return reply('*POUNDZ-MD* ✨\n\nUse .surah 1 to 114, senpai');
-    reply(`*POUNDZ-MD* ✨\n🕌 *${s.englishName} (${s.name})*\n📖 Meaning: ${s.englishNameTranslation}\n📍 ${s.revelationType} | Ayahs: ${s.numberOfAyahs}\n\nFirst Ayah:\n${s.ayahs?.[0]?.text || ''}`);
-  } catch { reply('*POUNDZ-MD* ✨\n\nUse .surah 1 to 114, senpai'); }
-});
-
-// 15. TTS
-cmd({ pattern: 'tts', desc: 'Text to speech', category: 'download' }, async (ctx) => {
-  const { conn, mek, reply } = ctx; const args = ctx.args || []; const lang = args[0] || 'en'; const q = args.slice(1).join(' ') || getText(ctx);
-  if (!q || q === lang) return reply('*POUNDZ-MD* ✨\n\nUsage: .tts en Hello, senpai');
-  try {
-    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(q)}&tl=${lang}&client=tw-ob`;
-    const f = await buf(url); if (!f) return reply('*POUNDZ-MD* 😭\n\nGomen, it failed');
-    await conn.sendMessage(getJid(ctx), { audio: f, mimetype: 'audio/mp4' }, { quoted: mek });
-  } catch { reply('*POUNDZ-MD* 😭\n\nGomen, it failed'); }
-});
-
-// 16. GITCLONE
-cmd({ pattern: 'gitclone', desc: 'Github zip', category: 'download' }, async (ctx) => {
-  const { reply } = ctx; const text = getText(ctx);
-  if (!text) return reply('*POUNDZ-MD* ✨\n\nUsage: .gitclone https://github.com/user/repo');
-  const c = text.replace(/\/$/, '').replace('.git', ''); const parts = c.split('/'); const user = parts[3] || '', repo = parts[4] || '';
-  reply(`*POUNDZ-MD* ✨\n📦 Git Clone - ${repo}\n👤 User: ${user}\n🔗 Repo: ${c}\n📥 ZIP (main): ${c}/archive/refs/heads/main.zip\n📥 ZIP (master): ${c}/archive/refs/heads/master.zip\n💻 Clone: git clone ${c}.git`);
-});
-
-// 17. DL
-cmd({ pattern: 'dl', desc: 'Universal download', category: 'download' }, async (ctx) => {
-  const { reply } = ctx; const text = getText(ctx);
-  if (!text) return reply('*POUNDZ-MD* 
+  if (!text) return reply('*POUNDZ-MD* ✨\n\n
