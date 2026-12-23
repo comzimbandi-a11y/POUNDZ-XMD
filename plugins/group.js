@@ -65,14 +65,11 @@ cmd({ pattern: 'add', desc: 'Add member by number', category: 'group', group: tr
     catch { reply('*POUNDZ-MD* 😭\n\nGomen... failed. That number has privacy or is not on WhatsApp'); }
   });
 
-// ADDMETAAI - TRUE - botAdmin: true
-cmd({ pattern: 'addmetaai', alias: ['addai', 'metaai'], desc: 'Add Meta AI to group', category: 'group', group: true, admin: true, botAdmin: true },
-  async ({ conn, from, reply, participants }) => {
-    const META_AI_JIDS = ['13135550002@s.whatsapp.net', '13135550002@lid', '13135550002@c.us'];
-    const myNum = (conn.user?.id || '').split(':')[0].split('@')[0];
-    const bot = participants.find(p => p.id.includes(myNum) || p.id === conn.user?.id);
-    if (!bot?.admin) return reply(`*POUNDZ-MD* 😤\n\nBaka! Make me admin first, senpai!\n\nGroup info > Make me admin > Then try .addmetaai again`);
+// ADDMETAAI - HUMAN admin only, BOT does NOT need admin ✅
+cmd({ pattern: 'addmetaai', alias: ['addai', 'metaai'], desc: 'Add Meta AI to group', category: 'group', group: true, admin: true },
+  async ({ conn, from, reply }) => {
     await reply(`*POUNDZ-MD* 👀✨\n\nChotto matte... adding Meta AI, senpai 🔥`);
+    const META_AI_JIDS = ['13135550002@s.whatsapp.net', '13135550002@lid', '13135550002@c.us'];
     for (const jid of META_AI_JIDS) {
       try {
         const res = await conn.groupParticipantsUpdate(from, [jid], 'add');
@@ -86,8 +83,8 @@ cmd({ pattern: 'addmetaai', alias: ['addai', 'metaai'], desc: 'Add Meta AI to gr
     return reply(`*POUNDZ-MD* ✨\n🤖 *ADD META AI MANUALLY*\n\nWhatsApp blocked bot add, senpai 😭\nThis is WhatsApp rule, not bot bug.\n\nDo this:\n1. Group info > Add participant\n2. Search Meta AI\n3. Tap Add\n\n🔗 https://chat.whatsapp.com/${code || ''}`);
   });
 
-// REMOVEMETAAI
-cmd({ pattern: 'removemetaai', alias: ['removeai'], desc: 'Remove Meta AI', category: 'group', group: true, admin: true, botAdmin: true },
+// REMOVEMETAAI - HUMAN admin only, BOT does NOT need admin ✅
+cmd({ pattern: 'removemetaai', alias: ['removeai'], desc: 'Remove Meta AI', category: 'group', group: true, admin: true },
   async ({ conn, from, participants, reply }) => {
     const meta = participants.find(p => p.id.includes('13135550002') || p.id.includes('meta'));
     if (!meta) return reply('*POUNDZ-MD* ✨\n\nMeta AI is not in this group, senpai');
@@ -182,7 +179,7 @@ cmd({ pattern: 'groupinfo', alias: ['ginfo'], desc: 'Group info', category: 'gro
     reply(`*POUNDZ-MD* ✨\n*GROUP INFO*\n\n📛 Name: ${meta.subject}\n🆔 ID: ${meta.id}\n👥 Members: ${participants.length}\n🛡 Admins: ${admins}\n👑 Owner: ${meta.owner ? '@' + num(meta.owner) : 'Unknown'}\n📝 Desc: ${meta.desc || 'No description'}`);
   });
 
-// ANTILINK
+// ANTILINK - IN GROUP.JS ✅
 cmd({ pattern: 'antilink', desc: 'Antilink on/off/kick', category: 'group', group: true, admin: true },
   async ({ args, reply }) => {
     const v = args[0]?.toLowerCase();
@@ -190,15 +187,7 @@ cmd({ pattern: 'antilink', desc: 'Antilink on/off/kick', category: 'group', grou
     settings.set('antilink', v); reply(`*POUNDZ-MD* ✨\n\n✅ Antilink is now *${v}*, senpai!`);
   });
 
-// ANTIDELETE
-cmd({ pattern: 'antidelete', desc: 'Antidelete on/off', category: 'group', group: true, admin: true },
-  async ({ args, reply }) => {
-    const v = args[0]?.toLowerCase();
-    if (!['on', 'off', 'chat', 'dm'].includes(v)) return reply('*POUNDZ-MD* ✨\n\nUsage: .antidelete on / off / chat / dm');
-    settings.set('antidelete', v); reply(`*POUNDZ-MD* ✨\n\n✅ Antidelete is now *${v}*`);
-  });
-
-// WELCOME
+// WELCOME - IN GROUP.JS ✅
 cmd({ pattern: 'welcome', desc: 'Welcome on/off', category: 'group', group: true, admin: true },
   async ({ args, reply }) => {
     const v = args[0]?.toLowerCase();
@@ -206,7 +195,7 @@ cmd({ pattern: 'welcome', desc: 'Welcome on/off', category: 'group', group: true
     settings.set('welcome', v); reply(`*POUNDZ-MD* ✨\n\n✅ Welcome is now *${v}*, yokoso!`);
   });
 
-// GOODBYE
+// GOODBYE - IN GROUP.JS ✅
 cmd({ pattern: 'goodbye', desc: 'Goodbye on/off', category: 'group', group: true, admin: true },
   async ({ args, reply }) => {
     const v = args[0]?.toLowerCase();
@@ -278,4 +267,4 @@ onGroupUpdate(async (conn, { id, participants, action }) => {
   }
 });
 
-console.log('[POUNDZ] plugins/group.js loaded - ADDMETAAI TRUE - ANIME MODE');
+console.log('[POUNDZ] plugins/group.js loaded - ADDMETAAI TRUE - HUMAN ADMIN ONLY, BOT NO ADMIN NEEDED - ANTIDELETE IN SETTINGS.JS');
