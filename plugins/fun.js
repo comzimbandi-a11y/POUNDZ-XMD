@@ -17,7 +17,7 @@ const getTarget = (ctx) => {
   return ctx.pushName || 'You';
 };
 
-// 💀 FAKE HACK V3 - SCARY - 1 msg EDITED - FAST - PRANK ONLY
+// 💀 FAKE HACK V3 - SCARY - SEND EACH AFTER EACH - NOT EDITED - PRANK ONLY
 fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, async ({ conn, from, mek, reply, text }) => {
   const victim = getTarget({ mek, text, pushName: 'Victim' });
   const victimJid = victim.includes('@') ? victim : victim + '@s.whatsapp.net';
@@ -52,15 +52,13 @@ fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, a
     `💀 *HACK COMPLETE - PRANK!* 💀\n\n${v} you got HACKED by POUNDZ-MD 😂\n\nDid you panic? Be honest 👀\n\nType .hack @friend to prank them too!`,
     `🦋 POUNDZ-MD - King of Pranks 👑\nNo real hacking. Just fun. Stay safe ❤️${FOOT}`,
   ];
-  let m;
-  try { m = await conn.sendMessage(from, { text: steps[0], mentions: [victimJid] }, { quoted: mek }); }
-  catch { m = await conn.sendMessage(from, { text: steps[0], mentions: [victimJid] }); }
+  // ✅ SEND EACH AFTER EACH - NO EDIT, each step = new message
   const t = (text || '').toLowerCase();
   const delay = t.includes('fast') ? 350 : t.includes('slow') ? 1200 : 700;
-  for (let i = 1; i < steps.length; i++) {
-    await sleep(delay);
-    try { await conn.sendMessage(from, { text: steps[i], edit: m.key, mentions: [victimJid] }); }
-    catch { m = await conn.sendMessage(from, { text: steps[i], mentions: [victimJid] }); }
+  for (let i = 0; i < steps.length; i++) {
+    if (i > 0) await sleep(delay);
+    try { await conn.sendMessage(from, { text: steps[i], mentions: [victimJid] }, { quoted: i === 0 ? mek : undefined }); }
+    catch { await conn.sendMessage(from, { text: steps[i], mentions: [victimJid] }); }
   }
 });
 
@@ -150,8 +148,8 @@ fcmd({ pattern: 'fakecall', desc: 'Fake incoming call prank', category: 'fun' },
 fcmd({ pattern: 'fakechat', desc: 'Fake chat prank', category: 'fun' }, async ({ reply, text }) => reply(`💬 *FAKE CHAT - ${text || 'Crush'}:*\n\nCrush: Hey... 😍\nYou: Hi... 🥺\nCrush: I like you...\nYou: Really?? 😱\nCrush: Yes, will you be mine? ❤️\n\n...then you woke up. It was a dream 😭${FOOT}`));
 fcmd({ pattern: 'bomb', desc: 'Fake bomb prank', category: 'fun' }, async ({ reply, text }) => reply(`💣 *BOMB PLANTED ON ${text || 'You'}'s PHONE!*\n\nExplodes in:\n5... 4... 3... 2... 1...\n\n💥 BOOM! 💥\n\nJust kidding! Your phone is safe 😂\nIt was a water bomb 💦${FOOT}`));
 fcmd({ pattern: 'virus', desc: 'Fake virus prank', category: 'fun' }, async ({ reply, text }) => reply(`🦠 *VIRUS DETECTED ON ${text || 'You'}!*\n\n⚠️ 99 viruses found!\n⚠️ Phone infected!\n⚠️ Delete all photos? [YES]\n\n...just kidding 😂\nYour phone is clean ✅\nPoundz Antivirus protected you 🛡️${FOOT}`));
-fcmd({ pattern: 'jail', desc: 'Send to jail prank', category: 'fun' }, async ({ reply, text }) => reply(`🚔 *${text || 'You'} ARRESTED!*\n\nCrime: Stealing hearts ❤️\nSentence: 99 years in Poundz Jail 🔒\nCellmate: Your crush 😍\n\nEnjoy jail bro 😂${FOOT}`));
-fcmd({ pattern: 'wanted', desc: 'Wanted poster prank', category: 'fun' }, async ({ reply, text }) => reply(`🚨 *WANTED!* 🚨\n\nName: ${text || 'You'}\nCrime: Being too beautiful 😍\nReward: $1,000,000 💰\n\nIf you see this person, hug them 🤗\nDo NOT arrest, too cute to arrest ❤️${FOOT}`));
-fcmd({ pattern: 'caught', desc: 'Caught prank', category: 'fun' }, async ({ reply, text }) => reply(`📸 *CAUGHT!* 📸\n\n${text || 'You'} was caught:\n- Stalking crush at 3 AM 👀\n- Eating sadza at midnight 🍲\n- Texting ex "I miss you" 💔\n\nEvidence saved! Poundz saw everything 😂${FOOT}`));
-fcmd({ pattern: 'secret', desc: 'Secret reveal prank', category: 'fun' }, async ({ reply, text }) => { const secs = ['You still sleep with teddy bear 🧸', 'You cry when watching TikTok 😭', 'You have 47 screenshots of your crush 📸', 'You talk to yourself in mirror 🪞', 'You eat sadza with spoon, not hands 🥄😂']; reply(`🤫 *SECRET OF ${text || 'You'}:*\n\n${secs[Math.floor(Math.random() * secs.length)]}\n\nShhh... Poundz will not tell anyone 🤫${FOOT}`); });
-console.log('[POUNDZ] plugins/fun.js loaded - FINAL - 81 FUN - HACK V3 SCARY');
+fcmd({ pattern: 'jail', desc: 'Send to jail prank', category: 'fun' }, async ({ reply, text }) => reply(`🚔 *${text || 'You'} ARRESTED!*\n\nCrime: Stealing hearts ❤️\nSentence: 99 years in Poundz Prison\nCellmate: Your ex 💀\n\nBail: 1 kiss 😘${FOOT}`));
+fcmd({ pattern: 'wanted', desc: 'Wanted poster prank', category: 'fun' }, async ({ reply, text }) => reply(`🚨 *WANTED!* 🚨\n\nName: ${text || 'You'}\nReward: $1,000,000 💰\nCrime: Being too fine 😍\nLast seen: In this group 👀\n\nIf you see them, call Poundz 📞${FOOT}`));
+fcmd({ pattern: 'caught', desc: 'Caught prank', category: 'fun' }, async ({ reply, text }) => reply(`📸 *CAUGHT!*\n\n${text || 'You'} was caught...\n\nStalking your crush's profile at 3 AM 👀\nScreenshot taken! Evidence saved! 😂${FOOT}`));
+fcmd({ pattern: 'secret', desc: 'Secret prank', category: 'fun' }, async ({ reply, text }) => reply(`🤫 *SECRET!*\n\n${text || 'You'} has a secret...\n\nThey like someone in this group 👀\nInitial: ${((text || 'P').trim()[0] || 'P').toUpperCase()}...\n\nDon't tell anyone! 🤫${FOOT}`));
+console.log('[POUNDZ] plugins/fun.js loaded - HACK SEND EACH AFTER EACH - NOT EDITED - 90+ FUN');
