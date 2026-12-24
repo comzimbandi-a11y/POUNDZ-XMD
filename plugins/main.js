@@ -96,13 +96,11 @@ async function revealVV(conn, jid, mek, fullMsg) {
   } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
   return false;
 }
+// ✅ FIXED: onConnected - NEVER DM self, Bot = Owner
 async function onConnected(conn) {
   const botNum = getBotNum(conn);
   console.log(`[POUNDZ] CONNECTED - Bot: +${botNum} | Owner: +${botNum} | Host: ${HOST}`);
-  try {
-    const ownerJid = `${botNum}@s.whatsapp.net`;
-    await conn.sendMessage(ownerJid, { text: `✅ *POUNDZ-MD CONNECTED!*\n\n🤖 Bot: POUNDZ-MD\n📱 *Bot Number: +${botNum}*\n👑 *Owner Number: +${botNum}*\n🖥️ Host: ${HOST}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n\nBot is online ✅${FOOTER}` }).catch(() => {});
-  } catch {}
+  console.log(`[POUNDZ] CONNECTED DM skipped - Bot = Owner, bot cannot DM itself ✅`);
   return;
 }
 async function onDisconnected(conn, reason) { return; }
@@ -136,7 +134,7 @@ async function handleAntiVV(conn, mek) {
 }
 async function handleChatbot(conn, mek) { return false; }
 
-// ✅ MENU V3 - WITH IMAGE - FIXED
+// ✅ MENU V3 - WITH IMAGE
 cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show menu', category: 'general' },
   safe(async ({ conn, from, mek, reply }) => {
     try {
@@ -275,4 +273,4 @@ cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ 
 }));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum };
-console.log(`[POUNDZ] plugins/main.js loaded - MENU V3 WITH IMAGE - VV FIXED - AUTO-DETECT`);
+console.log(`[POUNDZ] plugins/main.js loaded - MENU V3 WITH IMAGE - NO SELF DM - AUTO-DETECT`);
