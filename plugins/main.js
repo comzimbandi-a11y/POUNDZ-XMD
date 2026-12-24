@@ -17,6 +17,7 @@ const HOST = detectHost();
 const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
 const CHANNEL = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
+const MENU_IMG = 'https://i.imgur.com/3G9vZ0X.jpeg'; // <-- CHANGE THIS to your own menu image link!
 
 const ver = () => `v${updater?.localVersion?.() || '2.0'}`;
 const getBotName = () => config.BOT_NAME || 'POUNDZ-MD';
@@ -90,9 +91,9 @@ cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link',
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' },
   safe(async ({ reply }) => reply(`📦 *REPO*\n\n🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork\n\n⭐ Fork it, senpai!` + FOOTER)));
 
-// ===== MENU - SAME AS YOUR SCREENSHOT =====
+// ===== MENU - WITH IMAGE ✅ - SAME AS YOUR SCREENSHOT =====
 cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', category: 'general' },
-  safe(async ({ reply }) => {
+  safe(async ({ conn, from, mek, reply }) => {
     const prefix = getPrefix();
     const groups = {};
     for (const c of commands) (groups[c.category || 'other'] ||= []).push(c);
@@ -111,7 +112,11 @@ cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', c
     }
     out += `\n╭━━━〔 *SUPPORT* 〕━━━┈⊷\n┃ ✦ *Bot:* ${getBotName()}\n┃ ✦ *Owner:* ${getOwnerName()}\n┃ ✦ *Status:* Online ✅\n╰━━━━━━━━━━━━━━━━━━━┈⊷`;
     out += FOOTER;
-    await reply(out);
+    try {
+      await conn.sendMessage(from, { image: { url: MENU_IMG }, caption: out }, { quoted: mek });
+    } catch {
+      await reply(out);
+    }
   }));
 
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' },
@@ -199,4 +204,4 @@ module.exports = {
   onReconnecting
 };
 
-console.log('[POUNDZ] plugins/main.js loaded - FINAL - PING RANDOM + MENU + OWNER INSIDE - HOST AUTO - NO VV/FB/GROUP CLASH');
+console.log('[POUNDZ] plugins/main.js loaded - FINAL - PING RANDOM + MENU IMAGE + OWNER INSIDE - HOST AUTO - NO VV/FB/GROUP CLASH');
