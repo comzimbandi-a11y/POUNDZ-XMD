@@ -67,8 +67,13 @@ async function downloadBuffer(conn, msgObj, type) {
   for await (const chunk of stream) buf = Buffer.concat([buf, chunk]);
   return buf;
 }
+// ✅ FIXED revealVV - handles View Once AND normal photo/video/audio
 async function revealVV(conn, jid, mek, fullMsg) {
-  const inner = unwrap(fullMsg);
+  let inner = fullMsg;
+  if (inner?.message) inner = inner.message;
+  if (inner?.ephemeralMessage) inner = inner.ephemeralMessage.message;
+  inner = unwrap(inner);
+  if (inner?.viewOnceMessage || inner?.viewOnceMessageV2) inner = unwrap(inner);
   if (!inner) return false;
   const caption = `👁️ VIEW ONCE REVEALED 👁️\n🦋 POUNDZ-MD\n📱 Bot: +${getBotNum(conn)}` + FOOTER;
   try {
@@ -88,6 +93,7 @@ async function revealVV(conn, jid, mek, fullMsg) {
       await conn.sendMessage(jid, { text: caption }, { quoted: mek });
       return true;
     }
+    console.log('[POUNDZ] VV unknown type:', Object.keys(inner || {}));
   } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
   return false;
 }
@@ -131,7 +137,6 @@ async function handleAntiVV(conn, mek) {
 }
 async function handleChatbot(conn, mek) { return false; }
 
-// ✅ MENU - ADDED IN main.js - so it loads with .ping, never silent
 cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show menu', category: 'general' },
   safe(async ({ conn, reply }) => {
     try {
@@ -155,19 +160,20 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
     }
   }));
 
+// ✅ VV FIXED - tries quoted.message OR quoted OR contextInfo
 cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'open', 'reveal'], desc: 'Retrieve view-once media (Owner only)', category: 'owner' },
   safe(async ({ conn, from, mek, reply, quoted, isOwner }) => {
     try { await conn.sendMessage(from, { react: { text: '🥺', key: mek.key } }).catch(() => {}); } catch {}
     if (!isOwner && !mek?.key?.fromMe) return reply(`*THIS COMMAND IS ONLY FOR BOT OWNER 😎*\n📱 Bot / Owner: +${getOwnerNum(conn)}` + FOOTER);
     const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
-    const quotedMsg = quoted?.message || ctxInfo?.quotedMessage || null;
-    if (!quotedMsg) {
+    const quotedMsg = quoted?.message || quoted || ctxInfo?.quotedMessage || null;
+    if (!quotedMsg || typeof quotedMsg !== 'object') {
       return reply(`*🥺 REPLY TO A VIEW ONCE PHOTO / VIDEO / AUDIO*\n\n*Then type:* \`.vv\`\n\n*Then see magic 😎*` + FOOTER);
     }
     await reply('👁️ Revealing View Once...' + FOOTER);
     const ok = await revealVV(conn, from, mek, quotedMsg);
     if (ok) return reply('✅ Revealed successfully' + FOOTER);
-    return reply('*❌ ERROR OPENING VIEW ONCE 🥺*\n\n*❌ THIS VIEW ONCE MEDIA NOT SUPPORTED 🥺*' + FOOTER);
+    return reply('*❌ ERROR OPENING VIEW ONCE 🥺*\n\nReply to a PHOTO / VIDEO / AUDIO, not text' + FOOTER);
   }));
 
 cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' },
@@ -205,7 +211,6 @@ cmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show the bot
     const n = getOwnerNum(conn);
     const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nTEL;type=CELL;waid=${n}:+${n}\nEND:VCARD`;
     await safeSend(conn, from, { contacts: { displayName: getOwnerName(), contacts: [{ vcard }] } }, mek);
-    // ✅ FIXED: FOOT -> FOOTER - was crashing .owner
     await reply(`👑 *My Boss:* ${getOwnerName()}\n📱 Owner: +${n}\n🤖 Bot: +${getBotNum(conn)}` + FOOTER);
   }));
 
@@ -232,4 +237,4 @@ cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ 
 }));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum };
-console.log(`[POUNDZ] plugins/main.js loaded - SLIM - HOST:${HOST} - MENU IN MAIN - VV OWNER ONLY - FOOT BUG FIXED - AUTO-DETECT`);
+console.log(`[POUNDZ] plugins/main.js loaded - SLIM - HOST:${HOST} - MENU IN MAIN - VV FIXED ANY PHOTO - AUTO-DETECT`);
