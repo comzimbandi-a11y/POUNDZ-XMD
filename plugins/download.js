@@ -245,8 +245,8 @@ cmd({ pattern: 'tts', desc: 'Text to speech', category: 'download' }, async (ctx
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-// 16. GITCLONE
+// 16. GITCLONE - FIXED ✅
 cmd({ pattern: 'gitclone', desc: 'Github zip', category: 'download' }, async (ctx) => {
-  const { reply } = ctx; const text = getText(ctx);
+  const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply(`*POUNDZ-MD* ✨\n\nUsage: .gitclone https://github.com/user/repo${FOOT}`);
-  const c = text.replace(/\/$/, '').replace('.git', '
+  try {
