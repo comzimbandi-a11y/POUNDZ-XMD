@@ -29,8 +29,29 @@ const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerNum = (conn) => getBotNum(conn);
 const getOwnerNumber = (conn) => getOwnerNum(conn);
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
+
+// ✅ EVERY COMMAND REACTION - map per command, fallback 🔥
+const CMD_REACTS = {
+  menu: '🦋', help: '🦋', ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡',
+  alive: '✅', uptime: '⏱️', owner: '👑', poundz: '👑', dev: '👑', creator: '👑',
+  vv: '👁️', viewonce: '👁️', view: '👁️', open: '👁️', reveal: '👁️',
+  connect: '✅', connection: '✅', status: '✅',
+  channel: '📢', follow: '📢', grouplink: '👥', supportgroup: '👥',
+  repo: '📦', sc: '📦', script: '📦', version: '📦', ver: '📦', latency: '🏓',
+  autoreact: '❤️', botnumber: '📱', botnum: '📱', mynumber: '📱',
+};
+const AUTO_REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
+async function reactToCmd(conn, mek, name) {
+  try {
+    if (!mek?.key) return;
+    const emoji = CMD_REACTS[(name || '').toLowerCase()] || '🔥';
+    await conn.sendMessage(mek.key.remoteJid, { react: { text: emoji, key: mek.key } }).catch(() => {});
+  } catch {}
+}
 function safe(fn) {
   return async (args) => {
+    // ✅ React FIRST - before command runs - works for same-number (fromMe) too
+    await reactToCmd(args.conn, args.mek, args.name);
     try { await fn(args); }
     catch (e) {
       console.log('[POUNDZ] cmd failed:', e.message);
@@ -96,7 +117,6 @@ async function revealVV(conn, jid, mek, fullMsg) {
   } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
   return false;
 }
-// ✅ FIXED: onConnected - NEVER DM self, Bot = Owner
 async function onConnected(conn) {
   const botNum = getBotNum(conn);
   console.log(`[POUNDZ] CONNECTED - Bot: +${botNum} | Owner: +${botNum} | Host: ${HOST}`);
@@ -199,7 +219,6 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
 
 cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'open', 'reveal'], desc: 'Retrieve view-once media (Owner only)', category: 'owner' },
   safe(async ({ conn, from, mek, reply, quoted, isOwner }) => {
-    try { await conn.sendMessage(from, { react: { text: '🥺', key: mek.key } }).catch(() => {}); } catch {}
     if (!isOwner && !mek?.key?.fromMe) return reply(`*THIS COMMAND IS ONLY FOR BOT OWNER 😎*\n📱 Bot / Owner: +${getOwnerNum(conn)}` + FOOTER);
     const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
     const quotedMsg = quoted?.message || quoted || ctxInfo?.quotedMessage || null;
@@ -255,10 +274,27 @@ cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connectio
 
 cmd({ pattern: 'channel', desc: 'WhatsApp channel', category: 'general' },
   safe(async ({ reply }) => reply(`📢 *POUNDZ-MD CHANNEL*\n\n🔗 ${CHANNEL}` + FOOTER)));
+cmd({ pattern: 'follow', alias: ['followme'], desc: 'Follow channel', category: 'general' },
+  safe(async ({ conn, reply }) => {
+    try { await conn.newsletterFollow('0029VbEMhNYDOQITJQow2r2t@newsletter').catch(() => {}); } catch {}
+    await reply(`📢 *FOLLOW POUNDZ-MD CHANNEL* 📢\n\n🔗 ${CHANNEL}\n\nBot already followed ✅\nTap link to follow too 👆${FOOTER}`);
+  }));
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' },
   safe(async ({ reply }) => reply(`👥 *SUPPORT GROUP*\n\n🔗 ${GROUP_LINK}` + FOOTER)));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' },
   safe(async ({ reply }) => reply(`📦 *REPO*\n\n🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork\n\n⭐ Fork it!` + FOOTER)));
+
+// ✅ AUTOREACT ON/OFF - for normal messages (commands ALWAYS react)
+cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/off', category: 'settings' },
+  safe(async ({ reply, text, isOwner }) => {
+    if (!isOwner) return reply(`⛔ Owner only${FOOTER}`);
+    const v = (text || '').toLowerCase().trim();
+    if (v === 'on' || v === 'off') {
+      settings.set('autoreact', v);
+      return reply(`❤️ *AUTOREACT ${v.toUpperCase()}*\n\nNormal messages will ${v === 'on' ? 'get random reactions ✅' : 'NOT get reactions ❌'}\nCommands ALWAYS react 🔥${FOOTER}`);
+    }
+    return reply(`❤️ *AUTOREACT: ${isOn(settings.get('autoreact')) ? 'ON ✅' : 'OFF ❌'}*\n\nUsage: .autoreact on\n.autoreact off\n\nCommands ALWAYS react, this is only for normal chat${FOOTER}`);
+  }));
 
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' },
   safe(async ({ reply }) => {
@@ -273,4 +309,4 @@ cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ 
 }));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum };
-console.log(`[POUNDZ] plugins/main.js loaded - MENU V3 WITH IMAGE - NO SELF DM - AUTO-DETECT`);
+console.log(`[POUNDZ] plugins/main.js loaded - MENU V3 + EVERY CMD REACTS + AUTOREACT - NO SELF DM`);
