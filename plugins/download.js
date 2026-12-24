@@ -4,6 +4,17 @@ const { num } = require('../lib/utils');
 const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerNum = (conn) => getBotNum(conn);
+// ✅ EVERY DOWNLOAD CMD REACTS - wrapper
+const DL_REACTS = { botnumber: '📱', botnum: '📱', mynumber: '📱', dl: '📥', download: '📥', dlall: '📥', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', facebook: '📘', fb: '📘', tiktok: '🎵', ttmp3: '🎵', ttaudio: '🎵', tt: '🎵', tiktokvideo: '🎵', ttdl: '🎵', ig: '📸', insta: '📸', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', tts: '🔊', gitclone: '📦' };
+function dcmd(opts, fn) {
+  return cmd(opts, async (ctx) => {
+    try {
+      const emoji = DL_REACTS[(ctx.name || opts.pattern || '').toLowerCase()] || '📥';
+      await ctx.conn.sendMessage(ctx.from, { react: { text: emoji, key: ctx.mek.key } }).catch(() => {});
+    } catch {}
+    try { await fn(ctx); } catch (e) { console.log('[POUNDZ] download cmd failed:', e.message); try { await ctx.reply('❌ Command failed' + FOOT); } catch {} }
+  });
+}
 const clean = (s) => String(s || 'file').replace(/[\\/:*?"<>|]/g, '').slice(0, 60) || 'file';
 const fmtSize = (b) => !b ? 'N/A' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(0) + ' KB';
 const fmtDur = (s) => { if (!s) return 'N/A'; s = Number(s); if (isNaN(s)) return String(s); const m = Math.floor(s / 60), sec = Math.floor(s % 60); return `${m}:${String(sec).padStart(2, '0')}`; };
@@ -17,8 +28,6 @@ async function getJson(u, timeout = 15000) { try { const { data } = await axios.
 function cleanFb(url) {
   try { const u = new URL(url); if (u.hostname.includes('facebook.com')) return `https://www.facebook.com${u.pathname}`; if (u.hostname.includes('fb.watch')) return url.split('?')[0]; return url.split('?')[0]; } catch { return url.split('?')[0]; }
 }
-
-// ✅ YT SEARCH - 7 FALLBACKS - old vreden/davidcyril/invidious are dead
 async function getYt(q) {
   const tries = [
     async () => {
@@ -122,12 +131,12 @@ async function dlInstagram(url) {
   return dl;
 }
 
-cmd({ pattern: 'botnumber', alias: ['botnum', 'mynumber'], desc: 'Show bot + owner number', category: 'download' },
+dcmd({ pattern: 'botnumber', alias: ['botnum', 'mynumber'], desc: 'Show bot + owner number', category: 'download' },
   async ({ conn, reply }) => {
     reply(`🤖 *BOT NUMBER*\n\n📱 Bot Number: +${getBotNum(conn)}\n👑 Owner Number: +${getOwnerNum(conn)}\n🆔 JID: ${conn.user.id}\n\nBot is connected ✅${FOOT}`);
   });
 
-cmd({ pattern: 'dl', alias: ['download', 'dlall'], desc: 'Universal downloader - any link', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'dl', alias: ['download', 'dlall'], desc: 'Universal downloader - any link', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const link = getLink(ctx); const jid = getJid(ctx);
   if (!link || !link.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nBaka! Drop a link\nUsage: .dl <tiktok / fb / ig / youtube link>${FOOT}`);
   try {
@@ -164,7 +173,7 @@ cmd({ pattern: 'dl', alias: ['download', 'dlall'], desc: 'Universal downloader -
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it timed out (45s). Link may be private / FB blocked it.\nTry clean link without ?mibextid=${FOOT}`); }
 });
 
-cmd({ pattern: 'play', alias: ['song', 'mp3', 'ytmp3'], desc: 'Play audio', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'play', alias: ['song', 'mp3', 'ytmp3'], desc: 'Play audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply(`*POUNDZ-MD* ✨\n\nUsage: .play Faded\n.play https://youtu.be/xxx${FOOT}`);
   try {
@@ -184,7 +193,7 @@ cmd({ pattern: 'play', alias: ['song', 'mp3', 'ytmp3'], desc: 'Play audio', cate
   } catch (e) { console.log('[POUNDZ] play error:', e.message); reply(`*POUNDZ-MD* 😭\n\nGomen, it failed. Try again${FOOT}`); }
 });
 
-cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply(`*POUNDZ-MD* ✨\n\nUsage: .video Faded${FOOT}`);
   try {
@@ -204,7 +213,7 @@ cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video', category:
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed. Try again${FOOT}`); }
 });
 
-cmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nUsage: .facebook <link>${FOOT}`);
   try {
@@ -216,7 +225,7 @@ cmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, async
   } catch { reply(`*POUNDZ-MD* 😭\n\nFB timed out (20s) - FB blocks bots. Try clean link.${FOOT}`); }
 });
 
-cmd({ pattern: 'fb', desc: 'Facebook video', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'fb', desc: 'Facebook video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nUsage: .fb <link>${FOOT}`);
   try {
@@ -228,7 +237,7 @@ cmd({ pattern: 'fb', desc: 'Facebook video', category: 'download' }, async (ctx)
   } catch { reply(`*POUNDZ-MD* 😭\n\nFB timed out (20s) - FB blocks bots in 2026. Try TikTok / YT instead.${FOOT}`); }
 });
 
-cmd({ pattern: 'tiktok', alias: ['ttmp3', 'ttaudio'], desc: 'TikTok audio', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'tiktok', alias: ['ttmp3', 'ttaudio'], desc: 'TikTok audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nUsage: .tiktok <link>${FOOT}`);
   try {
@@ -241,7 +250,7 @@ cmd({ pattern: 'tiktok', alias: ['ttmp3', 'ttaudio'], desc: 'TikTok audio', cate
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-cmd({ pattern: 'tt', alias: ['tiktokvideo', 'ttdl'], desc: 'TikTok video', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'tt', alias: ['tiktokvideo', 'ttdl'], desc: 'TikTok video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nUsage: .tt <link>${FOOT}`);
   try {
@@ -253,7 +262,7 @@ cmd({ pattern: 'tt', alias: ['tiktokvideo', 'ttdl'], desc: 'TikTok video', categ
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-cmd({ pattern: 'ig', desc: 'Instagram audio', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'ig', desc: 'Instagram audio', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nUsage: .ig <link>${FOOT}`);
   try {
@@ -265,7 +274,7 @@ cmd({ pattern: 'ig', desc: 'Instagram audio', category: 'download' }, async (ctx
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-cmd({ pattern: 'insta', desc: 'Instagram video', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'insta', desc: 'Instagram video', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nUsage: .insta <link>${FOOT}`);
   try {
@@ -277,7 +286,7 @@ cmd({ pattern: 'insta', desc: 'Instagram video', category: 'download' }, async (
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc: 'Download APK via Aptoide', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc: 'Download APK via Aptoide', category: 'download' }, async (ctx) => {
   const { conn, mek, from, reply, text } = ctx;
   try {
     const q = text;
@@ -297,7 +306,7 @@ cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc:
   }
 });
 
-cmd({ pattern: 'tts', desc: 'Text to speech', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'tts', desc: 'Text to speech', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const args = ctx.args || []; const lang = args[0] || 'en'; const q = args.slice(1).join(' ') || getText(ctx);
   if (!q || q === lang) return reply(`*POUNDZ-MD* ✨\n\nUsage: .tts en Hello${FOOT}`);
   try {
@@ -308,7 +317,7 @@ cmd({ pattern: 'tts', desc: 'Text to speech', category: 'download' }, async (ctx
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-cmd({ pattern: 'gitclone', desc: 'Github zip', category: 'download' }, async (ctx) => {
+dcmd({ pattern: 'gitclone', desc: 'Github zip', category: 'download' }, async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.includes('github.com')) return reply(`*POUNDZ-MD* ✨\n\nUsage: .gitclone https://github.com/user/repo${FOOT}`);
   try {
@@ -321,4 +330,4 @@ cmd({ pattern: 'gitclone', desc: 'Github zip', category: 'download' }, async (ct
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-console.log('[POUNDZ] plugins/download.js loaded - 7 YT FALLBACKS - APTOIDE APK - AUTO-DETECT');
+console.log('[POUNDZ] plugins/download.js loaded - 7 YT FALLBACKS - APTOIDE APK - EVERY CMD REACTS - AUTO-DETECT');
