@@ -2,8 +2,8 @@ const { cmd } = require('../lib/registry');
 const settings = require('../lib/settings');
 const config = require('../config');
 const { fx } = require('../lib/effects');
+const { num } = require('../lib/utils');
 
-// DETECT HOST - Render or Panel ✅
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
   if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
@@ -16,17 +16,22 @@ const HOST = detectHost();
 const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
 const F = (a, b) => fx(a, b) + FOOTER;
 
-const OWNER_NUMBER = '263776196948';
-const OWNER_REPLY = F('📛 OWNER ONLY', 'I only listen to my Boss - Dev Poundz 🦋');
+// ✅ FIXED: Bot = Owner = Connected number - NO hardcoded 263, NO config, NO 0
+const getBotNum = (conn) => num(conn?.user?.id || '');
+const getOwnerNum = (conn) => getBotNum(conn);
 const REPO = 'comzimbandi-a11y/POUNDZ-XMD';
 const BRANCH = 'main';
 const isOwner = (ctx) => {
-  const sender = (ctx.sender || ctx.mek?.key?.participant || ctx.mek?.key?.remoteJid || '').split('@')[0].split(':')[0];
-  return sender === OWNER_NUMBER || ctx.isOwner === true;
+  // ✅ Sender compared to CONNECTED number, not hardcoded
+  const sender = num(ctx.sender || ctx.mek?.key?.participant || ctx.mek?.key?.remoteJid || '');
+  const ownerNum = getOwnerNum(ctx.conn);
+  if (ownerNum && sender === ownerNum) return true;
+  // fromMe = bot itself = owner
+  if (ctx.mek?.key?.fromMe) return true;
+  return ctx.isOwner === true;
 };
-const check = (ctx) => { if (!isOwner(ctx)) { ctx.reply(OWNER_REPLY); return false; } return true; };
+const check = (ctx) => { if (!isOwner(ctx)) { ctx.reply(F('📛 OWNER ONLY', `I only listen to my Boss - Dev Poundz 🦋\n📱 Bot / Owner: +${getOwnerNum(ctx.conn)}`)); return false; } return true; };
 
-// ✅ Values match settings.js: booleans for toggles, strings for mode
 const VALUES = {
   mode: ['public', 'private'],
   antilink: ['off', 'delete', 'kick'],
@@ -55,22 +60,23 @@ cmd({ pattern: 'set', desc: 'Change a setting: .set <name> <value>', category: '
     }
     if (!VALUES[key]) return reply(F('⚠️ UNKNOWN SETTING', `Options: ${Object.keys(VALUES).join(', ')}`));
     if (!VALUES[key].includes(value)) return reply(F('⚠️ WRONG VALUE', `Value must be: ${VALUES[key].join(', ')}`));
-    // ✅ Store boolean for toggles so settings.js .autobio etc read it correctly
     settings.set(key, BOOL_KEYS.includes(key) ? (value === 'on') : value);
     reply(F('✅ SET', `${key} is now *${value}*, bro!`));
   });
 
-// ✅ REMOVED: .setprefix .setbotname .setmode .setwelcome .setgoodbye .setantilink .setantidelete .setanticall .setchatbot .setautobio .mode .restart .shutdown .update .vv
-// They already live in settings.js / main.js / group.js - use those!
-
 cmd({ pattern: 'setownername', desc: 'Change owner name', category: 'owner', owner: true },
   async (ctx) => { const { text, reply } = ctx; if (!check(ctx)) return; if (!text) return reply(F('👑 SET BOSS NAME', 'Usage: .setownername Dev Poundz')); settings.set('ownerName', text); config.OWNER_NAME = text; reply(F('✅ BOSS NAME', `Boss name is now *${text}*`)); });
 
-cmd({ pattern: 'setownernumber', desc: 'Change owner number', category: 'owner', owner: true },
-  async (ctx) => { const { args, reply } = ctx; if (!check(ctx)) return; const n = args[0]?.replace(/[^0-9]/g, ''); if (!n) return reply(F('👑 SET BOSS NUMBER', 'Usage: .setownernumber 263776196948')); settings.set('ownerNumber', n); reply(F('✅ BOSS NUMBER', `Boss number is now *${n}*\nNote: Restart bot to fully apply, bro.`)); });
+// ❌ DELETED .setownernumber - Owner = Bot = Connected number, can't change it
+// If you want a different owner, reconnect bot with that number (+254 / +263 / any code)
+cmd({ pattern: 'ownerinfo', alias: ['botinfo2', 'myinfo'], desc: 'Show bot + owner number (auto-detected)', category: 'owner', owner: true },
+  async (ctx) => {
+    const { conn, reply } = ctx; if (!check(ctx)) return;
+    reply(F('👑 OWNER INFO', `🤖 Bot Number: +${getBotNum(conn)}\n👑 Owner Number: +${getOwnerNum(conn)}\n🆔 JID: ${conn.user.id}\n🆔 LID: ${conn.user.lid || 'none'}\n\nOwner = Bot = Connected number ✅\nConnect +254 → both +254\nConnect +263 → both +263`));
+  });
 
 cmd({ pattern: 'setlist', desc: 'List all set commands', category: 'owner', owner: true },
-  async (ctx) => { const { reply, prefix } = ctx; if (!check(ctx)) return; reply(F('⚙️ SET COMMANDS', `${prefix}set <name> <value>\n${prefix}set mode public/private\n${prefix}set autobio on/off\n${prefix}set antivv on/off\n${prefix}set antidelete on/off\n${prefix}set chatbot on/off\n${prefix}set anticall on/off\n\nOther settings live in settings.js:\n.setprefix / .setbotname / .restart / .shutdown / .update`)); });
+  async (ctx) => { const { reply, prefix } = ctx; if (!check(ctx)) return; reply(F('⚙️ SET COMMANDS', `${prefix}set <name> <value>\n${prefix}set mode public/private\n${prefix}set autobio on/off\n${prefix}set antivv on/off\n${prefix}set antidelete on/off\n${prefix}set chatbot on/off\n${prefix}set anticall on/off\n${prefix}ownerinfo - show bot + owner number\n\nOther settings live in settings.js:\n.setprefix / .setbotname / .restart / .shutdown / .update`)); });
 
 cmd({ pattern: 'broadcast', alias: ['bc'], desc: 'Send to all groups', category: 'owner', owner: true },
   async (ctx) => {
@@ -88,7 +94,7 @@ cmd({ pattern: 'session', desc: 'Send SESSION_ID to your own chat', category: 'o
     const fs = require('fs'); const path = require('path');
     const creds = path.join(__dirname, '..', 'sessions', 'creds.json');
     if (!fs.existsSync(creds)) return reply(F('😭 SESSION', 'No saved session found'));
-    const me = `${conn.user.id.split(':')[0].split('@')[0]}@s.whatsapp.net`;
+    const me = `${getBotNum(conn)}@s.whatsapp.net`;
     try {
       const { encodeSessionId } = require('../lib/sessionLoader');
       await conn.sendMessage(me, { text: encodeSessionId(fs.readFileSync(creds)) });
@@ -167,4 +173,4 @@ cmd({ pattern: 'eval', alias: ['ev', '$'], desc: 'Run JavaScript', category: 'ow
   try { let r = eval(text); if (typeof r !== 'string') r = require('util').inspect(r); reply(F('✅ EVAL RESULT', `${r}`)); } catch (e) { reply(F('❌ EVAL ERROR', `${e.message}`)); }
 });
 
-console.log(`[POUNDZ] plugins/owner.js loaded - NO DUPLICATES - HOST: ${HOST} - FOOTER ON ALL - .set is universal`);
+console.log(`[POUNDZ] plugins/owner.js loaded - NO DUPLICATES - HOST: ${HOST} - FOOTER - AUTO-DETECT BOT=OWNER - NO HARDCODED`);
