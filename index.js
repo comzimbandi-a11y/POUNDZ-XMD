@@ -1,7 +1,8 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FINAL STRONG: NO DUPLICATES - protection.js owns antilink/antibadword/antidelete
- * STRONG APIs: main.js getAiReply chain
+ * FINAL STRONG: NO DUPLICATES
+ * antilink.js owns antilink | protection.js owns antibadword/antitag/antispam/antidelete/antibug/antiforeign
+ * chatbot.js owns chatbot (auto-hook) | main.js owns getAiReply
  */
 const fs = require('fs');
 const path = require('path');
@@ -60,17 +61,17 @@ const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
 const CMD_REACTS = {
   ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋',
-  alive: '✅', uptime: '⏱️', owner: '👑', poundz: '👑', dev: '👑', creator: '👑',
+  alive: '✅', uptime: '⏱️',
   play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬',
   apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦',
   vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️',
   dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵',
   fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦',
   sticker: '🎨', s: '🎨', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️',
-  group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', botnumber: '📱', botnum: '📱',
+  group: '👥', link: '🔗', autoreact: '❤️', react: '❤️',
   channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦',
   hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦',
-  apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬',
+  apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖',
 };
 function normalizeQuoted(mek, message) { const q = getQuoted(mek, message); if (!q) return null; if (q.message) return q; return { message: q }; }
 async function handleMessage(conn, mek) {
@@ -83,7 +84,6 @@ async function handleMessage(conn, mek) {
     if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') { await conn.readMessages([mek.key]).catch(() => {}); }
     return;
   }
-  // ✅ msgCache ONLY for protection.js antidelete - index.js does NOT also send antidelete (no double)
   try { msgCache.set(mek.key.id, { from, mek, at: Date.now() }); if (msgCache.size > 500) { const k = msgCache.keys().next().value; msgCache.delete(k); } } catch {}
   try { if (mainHandler?.handleAntiVV) { const revealed = await mainHandler.handleAntiVV(conn, mek); if (revealed) return; } } catch {}
   const message = unwrap(mek.message);
@@ -92,7 +92,6 @@ async function handleMessage(conn, mek) {
   const senderJid = mek.key.fromMe ? conn.user.id : (isGroup ? (mek.key.participant || mek.key.participantAlt) : (mek.key.remoteJidAlt || from));
   const senderNum = num(senderJid);
   const botNum = getBotNum(conn);
-  // ✅ STRONG OWNER - bot + setowner + config
   const extraOwner = settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : '';
   const isOwner = mek.key.fromMe || senderNum === botNum || senderNum === extraOwner || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
   if (!isOwner && !mek.key.fromMe) {
@@ -109,7 +108,7 @@ async function handleMessage(conn, mek) {
     isAdmin = admins.some((p) => sameUser(p, senderJid));
     isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid));
   }
-  // ✅ NO antilink / antibadword here - protection.js owns them, no double-delete
+  // ✅ NO antilink/antibadword/antidelete here - antilink.js + protection.js own them, no double
   const _prefixEarly = settings.get('prefix') || '.';
   const _isCmdEarly = body.startsWith(_prefixEarly);
   try {
@@ -133,7 +132,8 @@ async function handleMessage(conn, mek) {
   const ctx = { conn, mek, message, from, body, args, text, name, prefix, isGroup, isOwner, isAdmin, isBotAdmin, participants, sender: senderJid, senderNum, pushName: mek.pushName || 'User', reply, quoted: normalizeQuoted(mek, message), getGroupMeta: () => getGroupMeta(conn, from) };
   for (const hook of registry.messageHooks) { try { await hook(ctx); } catch (e) { console.error('Hook error:', e.message); } }
   if (!isCmd || !name) {
-    // ✅ STRONG chatbot - uses main.js getAiReply chain, not just vreden
+    // ✅ FIXED: skip if chatbot.js hook already replied - no double AI answer
+    if (mek._chatbotReplied) return;
     if (isOn(settings.get('chatbot')) && body && !isGroup) {
       try {
         const ans = mainHandler?.getAiReply ? await mainHandler.getAiReply(body) : null;
@@ -173,7 +173,6 @@ async function start() {
         try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
         try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } if (!isOn(settings.get('autobio'))) { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
-      // ✅ STRONG alwaysOnline - interval, not once
       if (isOn(settings.get('alwaysOnline')) && !_onlineTimer) {
         _onlineTimer = setInterval(() => conn.sendPresenceUpdate('available').catch(() => {}), 30000);
       }
@@ -197,8 +196,7 @@ async function start() {
       try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
     }
   });
-  // ✅ NO messages.update antidelete here - protection.js owns antidelete, no double-send
-  // messages.update is now empty on purpose - see protection.js
+  // ✅ NO messages.update antidelete here - protection.js owns antidelete
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
     try { if (mainHandler && typeof mainHandler.antiBanRejoin === 'function') { await mainHandler.antiBanRejoin(conn, [update]); } } catch {}
