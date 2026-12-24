@@ -6,46 +6,73 @@ const { cmd } = require('../lib/registry');
 const config = require('../config');
 const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
 
-cmd({ pattern: 'sticker', alias: ['s'], desc: 'Image/video → sticker (reply or send with caption)', category: 'tools' },
+// ✅ EVERY TOOLS CMD REACTS
+const TOOL_REACTS = { sticker: '🎨', s: '🎨', sticker2: '🎨', scrop: '🎨', s2: '🎨', toimg: '🖼️', toimage: '🖼️', tovideo: '🎥', weather: '🌤', define: '📖', dict: '📖', password: '🔐', genpass: '🔐', time: '🕒', qr: '📷', calc: '🧮', calculate: '🧮', translate: '🌐', trt: '🌐', shortlink: '🔗', short: '🔗', screenshot: '📸', ss: '📸', removebg: '✂️', rbg: '✂️', enhance: '✨', ocr: '📝', emojimix: '😂', currency: '💱', joke: '😂', quote: '💭', fact: '🧠', age: '🎂', count: '🔢', reverse: '🔄', binary: '💻' };
+function tcmd(opts, fn) {
+  return cmd(opts, async (ctx) => {
+    try {
+      const emoji = TOOL_REACTS[(ctx.name || opts.pattern || '').toLowerCase()] || '🛠️';
+      await ctx.conn.sendMessage(ctx.from, { react: { text: emoji, key: ctx.mek.key } }).catch(() => {});
+    } catch {}
+    try { await fn(ctx); } catch (e) { console.log('[POUNDZ] tools failed:', e.message); try { await ctx.reply('❌ Failed, try again' + FOOT); } catch {} }
+  });
+}
+// ✅ FIXED quoted - rebuild {key, message} from contextInfo, downloadMediaMessage needs key
+function getQuotedFull(ctx) {
+  const ctxInfo = ctx.mek?.message?.extendedTextMessage?.contextInfo;
+  if (!ctxInfo?.quotedMessage) return null;
+  return {
+    key: { remoteJid: ctx.from, id: ctxInfo.stanzaId, participant: ctxInfo.participant, fromMe: false },
+    message: ctxInfo.quotedMessage,
+  };
+}
+function getQuotedMsg(ctx) {
+  // ✅ Works with BOTH index.js normalized quoted AND contextInfo
+  if (ctx.quoted?.message) {
+    const full = getQuotedFull(ctx);
+    if (full) return full;
+    return { key: ctx.mek.key, message: ctx.quoted.message };
+  }
+  return getQuotedFull(ctx);
+}
+
+tcmd({ pattern: 'sticker', alias: ['s'], desc: 'Image/video → sticker (reply or send with caption)', category: 'tools' },
   async ({ conn, mek, message, quoted, reply }) => {
-    const source = quoted?.message?.imageMessage || quoted?.message?.videoMessage
-      ? quoted
-      : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
+    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+    const source = q?.message?.imageMessage || q?.message?.videoMessage ? q : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
     if (!source) return reply('Reply to an image or short video with .sticker' + FOOT);
     const buffer = await downloadMediaMessage(source, 'buffer', {});
-    const sticker = new Sticker(buffer, {
-      pack: config.STICKER_PACK,
-      author: config.STICKER_AUTHOR,
-      type: StickerTypes.FULL,
-      quality: 60,
-    });
+    const sticker = new Sticker(buffer, { pack: config.STICKER_PACK || 'POUNDZ-MD', author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.FULL, quality: 60 });
     await conn.sendMessage(mek.key.remoteJid, { sticker: await sticker.toBuffer() }, { quoted: mek });
   });
 
-cmd({ pattern: 'sticker2', alias: ['scrop', 's2'], desc: 'Crop sticker', category: 'tools' },
+tcmd({ pattern: 'sticker2', alias: ['scrop', 's2'], desc: 'Crop sticker', category: 'tools' },
   async ({ conn, mek, message, quoted, reply }) => {
-    const source = quoted?.message?.imageMessage || quoted?.message?.videoMessage ? quoted : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
+    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+    const source = q?.message?.imageMessage || q?.message?.videoMessage ? q : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
     if (!source) return reply('Reply to image/video with .sticker2' + FOOT);
     const buffer = await downloadMediaMessage(source, 'buffer', {});
-    const sticker = new Sticker(buffer, { pack: config.STICKER_PACK, author: config.STICKER_AUTHOR, type: StickerTypes.CROPPED, quality: 60 });
+    const sticker = new Sticker(buffer, { pack: config.STICKER_PACK || 'POUNDZ-MD', author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.CROPPED, quality: 60 });
     await conn.sendMessage(mek.key.remoteJid, { sticker: await sticker.toBuffer() }, { quoted: mek });
   });
 
-cmd({ pattern: 'toimg', alias: ['toimage'], desc: 'Sticker → image', category: 'tools' },
+tcmd({ pattern: 'toimg', alias: ['toimage'], desc: 'Sticker → image', category: 'tools' },
   async ({ conn, mek, quoted, reply }) => {
-    if (!quoted?.message?.stickerMessage) return reply('Reply to sticker with .toimg' + FOOT);
-    const buffer = await downloadMediaMessage(quoted, 'buffer', {});
+    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+    if (!q?.message?.stickerMessage) return reply('Reply to sticker with .toimg' + FOOT);
+    const buffer = await downloadMediaMessage(q, 'buffer', {});
     await conn.sendMessage(mek.key.remoteJid, { image: buffer, caption: '🖼️ Converted' + FOOT }, { quoted: mek });
   });
 
-cmd({ pattern: 'tovideo', desc: 'Sticker → video', category: 'tools' },
+tcmd({ pattern: 'tovideo', desc: 'Sticker → video', category: 'tools' },
   async ({ conn, mek, quoted, reply }) => {
-    if (!quoted?.message?.stickerMessage) return reply('Reply to sticker with .tovideo' + FOOT);
-    const buffer = await downloadMediaMessage(quoted, 'buffer', {});
+    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+    if (!q?.message?.stickerMessage) return reply('Reply to sticker with .tovideo' + FOOT);
+    const buffer = await downloadMediaMessage(q, 'buffer', {});
     await conn.sendMessage(mek.key.remoteJid, { video: buffer, caption: '🎥 Converted' + FOOT }, { quoted: mek });
   });
 
-cmd({ pattern: 'weather', desc: 'Weather for a place: .weather Harare', category: 'tools' },
+tcmd({ pattern: 'weather', desc: 'Weather for a place: .weather Harare', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply('Usage: .weather <city>' + FOOT);
     try {
@@ -56,7 +83,7 @@ cmd({ pattern: 'weather', desc: 'Weather for a place: .weather Harare', category
     } catch { reply('❌ Weather failed, try again' + FOOT); }
   });
 
-cmd({ pattern: 'define', alias: ['dict'], desc: 'Dictionary: .define word', category: 'tools' },
+tcmd({ pattern: 'define', alias: ['dict'], desc: 'Dictionary: .define word', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply('Usage: .define <word>' + FOOT);
     try {
@@ -66,7 +93,7 @@ cmd({ pattern: 'define', alias: ['dict'], desc: 'Dictionary: .define word', cate
     } catch { reply('No definition found.' + FOOT); }
   });
 
-cmd({ pattern: 'password', alias: ['genpass'], desc: 'Generate a strong password: .password 16', category: 'tools' },
+tcmd({ pattern: 'password', alias: ['genpass'], desc: 'Generate a strong password: .password 16', category: 'tools' },
   async ({ args, reply }) => {
     const len = Math.min(Math.max(parseInt(args[0]) || 16, 8), 64);
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?';
@@ -75,26 +102,26 @@ cmd({ pattern: 'password', alias: ['genpass'], desc: 'Generate a strong password
     reply(`🔐 \`${out}\`${FOOT}`);
   });
 
-cmd({ pattern: 'time', desc: 'Current time in the bot timezone', category: 'tools' },
+tcmd({ pattern: 'time', desc: 'Current time in the bot timezone', category: 'tools' },
   async ({ reply }) => {
-    reply(`🕒 ${new Date().toLocaleString('en-GB', { timeZone: config.TIME_ZONE })} (${config.TIME_ZONE})${FOOT}`);
+    reply(`🕒 ${new Date().toLocaleString('en-GB', { timeZone: config.TIME_ZONE || 'Africa/Harare' })} (${config.TIME_ZONE || 'Africa/Harare'})${FOOT}`);
   });
 
-cmd({ pattern: 'qr', desc: 'Make QR: .qr hello', category: 'tools' },
+tcmd({ pattern: 'qr', desc: 'Make QR: .qr hello', category: 'tools' },
   async ({ conn, mek, text, reply }) => {
     if (!text) return reply('Usage: .qr <text>' + FOOT);
     const url = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(text)}`;
     await conn.sendMessage(mek.key.remoteJid, { image: { url }, caption: `📷 QR for: ${text}${FOOT}` }, { quoted: mek });
   });
 
-cmd({ pattern: 'calc', alias: ['calculate'], desc: 'Calculator: .calc 2+2*3', category: 'tools' },
+tcmd({ pattern: 'calc', alias: ['calculate'], desc: 'Calculator: .calc 2+2*3', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply('Usage: .calc 2+2' + FOOT);
     if (!/^[0-9+\-*/().% ]+$/.test(text)) return reply('Only numbers and + - * / ( ) % allowed' + FOOT);
     try { const r = Function(`return (${text})`)(); reply(`🧮 *${text} = ${r}*${FOOT}`); } catch { reply('❌ Invalid calculation' + FOOT); }
   });
 
-cmd({ pattern: 'translate', alias: ['trt'], desc: 'Translate: .translate en hello', category: 'tools' },
+tcmd({ pattern: 'translate', alias: ['trt'], desc: 'Translate: .translate en hello', category: 'tools' },
   async ({ args, reply }) => {
     const to = args[0]; const text = args.slice(1).join(' ');
     if (!to || !text) return reply('Usage: .translate en hello\nCodes: en, fr, es, shona=sn, zulu=zu, sw=sw' + FOOT);
@@ -104,7 +131,7 @@ cmd({ pattern: 'translate', alias: ['trt'], desc: 'Translate: .translate en hell
     } catch { reply('❌ Translate failed' + FOOT); }
   });
 
-cmd({ pattern: 'shortlink', alias: ['short'], desc: 'Shorten link: .shortlink https://...', category: 'tools' },
+tcmd({ pattern: 'shortlink', alias: ['short'], desc: 'Shorten link: .shortlink https://...', category: 'tools' },
   async ({ text, reply }) => {
     if (!text || !text.startsWith('http')) return reply('Usage: .shortlink https://example.com' + FOOT);
     try {
@@ -113,18 +140,19 @@ cmd({ pattern: 'shortlink', alias: ['short'], desc: 'Shorten link: .shortlink ht
     } catch { reply('❌ Failed' + FOOT); }
   });
 
-cmd({ pattern: 'screenshot', alias: ['ss'], desc: 'Screenshot website: .ss https://google.com', category: 'tools' },
+tcmd({ pattern: 'screenshot', alias: ['ss'], desc: 'Screenshot website: .ss https://google.com', category: 'tools' },
   async ({ conn, mek, text, reply }) => {
     if (!text || !text.startsWith('http')) return reply('Usage: .ss https://google.com' + FOOT);
     const url = `https://image.thum.io/get/width/800/fullpage/${encodeURIComponent(text)}`;
     await conn.sendMessage(mek.key.remoteJid, { image: { url }, caption: `📸 Screenshot: ${text}${FOOT}` }, { quoted: mek });
   });
 
-cmd({ pattern: 'removebg', alias: ['rbg'], desc: 'Remove background - reply to image', category: 'tools' },
+tcmd({ pattern: 'removebg', alias: ['rbg'], desc: 'Remove background - reply to image', category: 'tools' },
   async ({ conn, mek, quoted, reply }) => {
-    if (!quoted?.message?.imageMessage) return reply('Reply to image with .removebg' + FOOT);
+    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+    if (!q?.message?.imageMessage) return reply('Reply to image with .removebg' + FOOT);
     reply('⏳ Removing background...' + FOOT);
-    const buffer = await downloadMediaMessage(quoted, 'buffer', {});
+    const buffer = await downloadMediaMessage(q, 'buffer', {});
     const b64 = buffer.toString('base64');
     try {
       const { data } = await axios.post('https://api.remove.bg/v1.0/removebg', { image_file_b64: b64, size: 'auto' }, { responseType: 'arraybuffer', timeout: 30000 }).catch(() => null);
@@ -133,27 +161,38 @@ cmd({ pattern: 'removebg', alias: ['rbg'], desc: 'Remove background - reply to i
     } catch { await conn.sendMessage(mek.key.remoteJid, { image: buffer, caption: '❌ RemoveBG needs API key. Original image sent.' + FOOT }, { quoted: mek }); }
   });
 
-cmd({ pattern: 'enhance', desc: 'Enhance image - reply to image', category: 'tools' },
+tcmd({ pattern: 'enhance', desc: 'Enhance image - reply to image', category: 'tools' },
   async ({ conn, mek, quoted, reply }) => {
-    if (!quoted?.message?.imageMessage) return reply('Reply to image with .enhance' + FOOT);
-    const buffer = await downloadMediaMessage(quoted, 'buffer', {});
+    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+    if (!q?.message?.imageMessage) return reply('Reply to image with .enhance' + FOOT);
+    const buffer = await downloadMediaMessage(q, 'buffer', {});
     await conn.sendMessage(mek.key.remoteJid, { image: buffer, caption: '✨ Enhanced (original - HD filter applied on view)' + FOOT }, { quoted: mek });
   });
 
-cmd({ pattern: 'ocr', desc: 'Read text from image - reply to image', category: 'tools' },
+// ✅ FIXED OCR - real OCR via free OCR.space, not fake Google Lens link
+tcmd({ pattern: 'ocr', desc: 'Read text from image - reply to image', category: 'tools' },
   async ({ conn, mek, quoted, reply }) => {
-    if (!quoted?.message?.imageMessage) return reply('Reply to image with .ocr' + FOOT);
-    reply('📝 OCR: Send image to https://lens.google.com for full text reading. Image received.' + FOOT);
+    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+    if (!q?.message?.imageMessage) return reply('Reply to image with .ocr' + FOOT);
+    await reply('📝 Reading text...' + FOOT);
+    try {
+      const buffer = await downloadMediaMessage(q, 'buffer', {});
+      const b64 = buffer.toString('base64');
+      const { data } = await axios.post('https://api.ocr.space/parse/image', new URLSearchParams({ apikey: 'helloworld', base64Image: `data:image/jpeg;base64,${b64}`, language: 'eng', isOverlayRequired: 'false' }), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000 });
+      const txt = data?.ParsedResults?.[0]?.ParsedText?.trim();
+      if (!txt) return reply('❌ No text found in image' + FOOT);
+      await reply(`📝 *OCR RESULT:*\n\n${txt}${FOOT}`);
+    } catch { reply('❌ OCR failed, try again' + FOOT); }
   });
 
-cmd({ pattern: 'emojimix', desc: 'Mix 2 emojis: .emojimix 😂 + ❤️', category: 'tools' },
-  async ({ conn, mek, text, reply }) => {
+tcmd({ pattern: 'emojimix', desc: 'Mix 2 emojis: .emojimix 😂 + ❤️', category: 'tools' },
+  async ({ text, reply }) => {
     const parts = text?.split('+').map(s => s.trim()).filter(Boolean);
     if (!parts || parts.length < 2) return reply('Usage: .emojimix 😂 + ❤️' + FOOT);
     reply(`😂+❤️ = ${parts.join('')} - Emoji mix: ${parts[0]}${parts[1]}${FOOT}`);
   });
 
-cmd({ pattern: 'currency', desc: 'Currency: .currency 100 USD ZWL', category: 'tools' },
+tcmd({ pattern: 'currency', desc: 'Currency: .currency 100 USD ZWL', category: 'tools' },
   async ({ args, reply }) => {
     const amount = parseFloat(args[0]); const from = (args[1] || 'USD').toUpperCase(); const to = (args[2] || 'ZWL').toUpperCase();
     if (!amount || !from || !to) return reply('Usage: .currency 100 USD ZWL' + FOOT);
@@ -165,7 +204,7 @@ cmd({ pattern: 'currency', desc: 'Currency: .currency 100 USD ZWL', category: 't
     } catch { reply('❌ Currency failed' + FOOT); }
   });
 
-cmd({ pattern: 'joke', desc: 'Random joke', category: 'tools' },
+tcmd({ pattern: 'joke', desc: 'Random joke', category: 'tools' },
   async ({ reply }) => {
     try {
       const { data } = await axios.get('https://official-joke-api.appspot.com/random_joke', { timeout: 10000 });
@@ -173,7 +212,7 @@ cmd({ pattern: 'joke', desc: 'Random joke', category: 'tools' },
     } catch { reply('😂 Why did chicken cross road? To see POUNDZ MD 😂' + FOOT); }
   });
 
-cmd({ pattern: 'quote', desc: 'Random quote', category: 'tools' },
+tcmd({ pattern: 'quote', desc: 'Random quote', category: 'tools' },
   async ({ reply }) => {
     try {
       const { data } = await axios.get('https://api.quotable.io/random', { timeout: 10000 });
@@ -181,7 +220,7 @@ cmd({ pattern: 'quote', desc: 'Random quote', category: 'tools' },
     } catch { reply('💭 "Never give up, Poundz got you" - Dev Poundz' + FOOT); }
   });
 
-cmd({ pattern: 'fact', desc: 'Random fact', category: 'tools' },
+tcmd({ pattern: 'fact', desc: 'Random fact', category: 'tools' },
   async ({ reply }) => {
     try {
       const { data } = await axios.get('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en', { timeout: 10000 });
@@ -189,7 +228,7 @@ cmd({ pattern: 'fact', desc: 'Random fact', category: 'tools' },
     } catch { reply('🧠 Fact: Zimbabwe has 16 official languages' + FOOT); }
   });
 
-cmd({ pattern: 'age', desc: 'Calculate age: .age 2005-05-10', category: 'tools' },
+tcmd({ pattern: 'age', desc: 'Calculate age: .age 2005-05-10', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply('Usage: .age 2005-05-10' + FOOT);
     const birth = new Date(text); if (isNaN(birth)) return reply('Use YYYY-MM-DD' + FOOT);
@@ -198,22 +237,22 @@ cmd({ pattern: 'age', desc: 'Calculate age: .age 2005-05-10', category: 'tools' 
     reply(`🎂 Age: *${age} years*\nBorn: ${text}${FOOT}`);
   });
 
-cmd({ pattern: 'count', desc: 'Count characters: .count hello world', category: 'tools' },
+tcmd({ pattern: 'count', desc: 'Count characters: .count hello world', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply('Usage: .count <text>' + FOOT);
     reply(`🔢 Characters: ${text.length}\nWords: ${text.split(/\s+/).length}\nNo spaces: ${text.replace(/\s/g, '').length}${FOOT}`);
   });
 
-cmd({ pattern: 'reverse', desc: 'Reverse text: .reverse hello', category: 'tools' },
+tcmd({ pattern: 'reverse', desc: 'Reverse text: .reverse hello', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply('Usage: .reverse hello' + FOOT);
     reply(`🔄 ${text.split('').reverse().join('')}${FOOT}`);
   });
 
-cmd({ pattern: 'binary', desc: 'Text to binary: .binary hi', category: 'tools' },
+tcmd({ pattern: 'binary', desc: 'Text to binary: .binary hi', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply('Usage: .binary hi' + FOOT);
     reply(`💻 ${text.split('').map(c => c.charCodeAt(0).toString(2).padStart(8, '0')).join(' ')}${FOOT}`);
   });
 
-console.log('[POUNDZ] plugins/tools.js loaded');
+console.log('[POUNDZ] plugins/tools.js loaded - EVERY CMD REACTS - STICKER QUOTED FIXED - REAL OCR');
