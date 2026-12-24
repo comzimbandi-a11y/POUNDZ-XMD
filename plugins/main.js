@@ -25,7 +25,6 @@ const getBotName = () => config.BOT_NAME || 'POUNDZ-MD';
 const getOwnerName = () => config.OWNER_NAME || 'Dev Poundz';
 const getPrefix = () => settings.get('prefix') || config.DEFAULTS?.prefix || '.';
 const getMode = () => settings.get('mode') || config.DEFAULTS?.mode || 'public';
-// ✅ FIXED: Bot = Owner = Connected number - NO hardcoded 263, NO config, NO 0
 const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerNum = (conn) => getBotNum(conn);
 const getOwnerNumber = (conn) => getOwnerNum(conn);
@@ -71,7 +70,7 @@ async function downloadBuffer(conn, msgObj, type) {
 async function revealVV(conn, jid, mek, fullMsg) {
   const inner = unwrap(fullMsg);
   if (!inner) return false;
-  const caption = '👁️ VIEW ONCE REVEALED 👁️\n🦋 POUNDZ-MD' + FOOTER;
+  const caption = `👁️ VIEW ONCE REVEALED 👁️\n🦋 POUNDZ-MD\n📱 Bot: +${getBotNum(conn)}` + FOOTER;
   try {
     if (inner.imageMessage) {
       const b = await downloadBuffer(conn, inner.imageMessage, 'image');
@@ -92,7 +91,6 @@ async function revealVV(conn, jid, mek, fullMsg) {
   } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
   return false;
 }
-// ✅ FIXED: onConnected now says auto-detected bot + owner number
 async function onConnected(conn) {
   const botNum = getBotNum(conn);
   console.log(`[POUNDZ] CONNECTED - Bot: +${botNum} | Owner: +${botNum} | Host: ${HOST}`);
@@ -133,18 +131,21 @@ async function handleAntiVV(conn, mek) {
 }
 async function handleChatbot(conn, mek) { return false; }
 
-cmd({ pattern: 'vv', alias: ['viewonce', 'reveal'], desc: 'Reveal view once - reply to VV', category: 'general' },
-  safe(async ({ conn, from, mek, reply }) => {
+// ✅ VV FROM vv.js - ADDED IN main.js - OWNER ONLY - alias view / open - react 🥺
+cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'open', 'reveal'], desc: 'Retrieve view-once media (Owner only)', category: 'owner' },
+  safe(async ({ conn, from, mek, reply, quoted, isOwner }) => {
+    try { await conn.sendMessage(from, { react: { text: '🥺', key: mek.key } }).catch(() => {}); } catch {}
+    if (!isOwner && !mek?.key?.fromMe) return reply(`*THIS COMMAND IS ONLY FOR BOT OWNER 😎*\n📱 Bot / Owner: +${getOwnerNum(conn)}` + FOOTER);
     const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
-    if (!ctxInfo?.quotedMessage && !ctxInfo?.stanzaId) {
-      return reply('👁️ HOW TO USE .vv:\n\n1. Someone sends a View Once photo or video\n2. Long press it, then select Reply\n3. Type .vv and send' + FOOTER);
+    // ✅ vv.js style: quoted first, fallback to contextInfo quotedMessage
+    const quotedMsg = quoted?.message || ctxInfo?.quotedMessage || null;
+    if (!quotedMsg) {
+      return reply(`*🥺 REPLY TO A VIEW ONCE PHOTO / VIDEO / AUDIO*\n\n*Then type:* \`.vv\`\n\n*Then see magic 😎*` + FOOTER);
     }
     await reply('👁️ Revealing View Once...' + FOOTER);
-    if (ctxInfo.quotedMessage) {
-      const ok = await revealVV(conn, from, mek, ctxInfo.quotedMessage);
-      if (ok) return reply('✅ Revealed successfully' + FOOTER);
-    }
-    return reply('❌ Could not reveal. Reply to the View Once message quickly, it expires.' + FOOTER);
+    const ok = await revealVV(conn, from, mek, quotedMsg);
+    if (ok) return reply('✅ Revealed successfully' + FOOTER);
+    return reply('*❌ ERROR OPENING VIEW ONCE 🥺*\n\n*❌ THIS VIEW ONCE MEDIA NOT SUPPORTED 🥺*' + FOOTER);
   }));
 
 cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' },
@@ -208,4 +209,4 @@ cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ 
 }));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum };
-console.log(`[POUNDZ] plugins/main.js loaded - SLIM - HOST:${HOST} - SPEED PING - AUTO-DETECT BOT=OWNER - NO HARDCODED`);
+console.log(`[POUNDZ] plugins/main.js loaded - SLIM - HOST:${HOST} - SPEED PING - VV OWNER ONLY IN MAIN - AUTO-DETECT`);
