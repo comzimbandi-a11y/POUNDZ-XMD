@@ -1,6 +1,6 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FIXED: connection message + photo + autobio + reconnect
+ * FIXED: VV called + autobio single timer + autostatus + bot off + HOST auto
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,8 +23,16 @@ const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
 const { onConnected } = require('./lib/connection');
 
-const HOST = 'Panel';
-// ===== POUNDZ QUOTE - shows in log + autobio =====
+// ✅ HOST AUTO-DETECT - was hardcoded 'Panel'
+function detectHost() {
+  if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
+  if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
+  if (process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_NAME) return 'Railway';
+  if (process.env.HEROKU_APP_NAME) return 'Heroku';
+  if (process.env.KOYEB) return 'Koyeb';
+  return 'VPS';
+}
+const HOST = detectHost();
 const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
 
 function runtime(s) {
@@ -72,18 +80,36 @@ function sameUser(p, jid) {
   const n = num(jid);
   return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n);
 }
+const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
   const from = mek.key.remoteJid;
   if (!from) return;
 
+  // ✅ FIXED: autostatus - was checking 'autoreadstatus' which settings.js never sets
   if (from === 'status@broadcast') {
-    if (settings.get('autoreadstatus') === 'on') {
+    if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') {
       await conn.readMessages([mek.key]).catch(() => {});
     }
     return;
   }
+
+  // ✅ FIXED: VV auto-reveal - was NEVER called before!
+  try {
+    if (mainHandler?.handleAntiVV) {
+      const revealed = await mainHandler.handleAntiVV(conn, mek);
+      if (revealed) return; // VV already handled, don't run as command
+    }
+  } catch {}
+
+  // ✅ FIXED: hidden / chatbot hooks from main.js
+  try {
+    if (mainHandler?.handleHidden && await mainHandler.handleHidden(conn, mek)) return;
+  } catch {}
+  try {
+    if (mainHandler?.handleChatbot && await mainHandler.handleChatbot(conn, mek)) return;
+  } catch {}
 
   const message = unwrap(mek.message);
   const body = getBody(message) || '';
@@ -127,6 +153,14 @@ async function handleMessage(conn, mek) {
   }
 
   if (!isCmd || !name) return;
+
+  // ✅ FIXED: .bot off - was ignored, bot stayed awake
+  if (isOn(settings.get('botOff')) && !isOwner) return;
+  if (isOn(settings.get('botOff')) && isOwner && name !== 'bot') {
+    // Owner can still wake it with .bot on, other cmds stay asleep
+    if (name !== 'bot') return;
+  }
+
   if (settings.get('mode') === 'private' && !isOwner) return;
 
   const command = registry.find(name);
@@ -146,7 +180,6 @@ async function handleMessage(conn, mek) {
 }
 
 let reconnects = 0;
-let autobioInterval = null;
 
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, 'sessions'));
@@ -182,7 +215,7 @@ async function start() {
 
     if (connection === 'open') {
       reconnects = 0;
-      console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)}`);
+      console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
       console.log(`💬 QUOTE: ${BOT_QUOTE}`);
 
       setTimeout(async () => {
@@ -190,28 +223,23 @@ async function start() {
           await onConnected(conn, settings, runtime);
         } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
 
+        // ✅ FIXED: autobio ONLY here - main.js owns the timer, index does NOT set BOT_QUOTE after it
+        // If autobio is OFF, use static quote. If ON, initAutobio() will update every 60s itself.
         try {
           if (mainHandler && typeof mainHandler.initAutobio === 'function') {
             await mainHandler.initAutobio(conn);
             console.log('[POUNDZ] Autobio done');
           }
+          if (!isOn(settings.get('autobio'))) {
+            await conn.updateProfileStatus(BOT_QUOTE).catch(() => {});
+          }
         } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
-
-        // Set autobio to your quote
-        try { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } catch {}
       }, 5000);
 
-      if (settings.get('alwaysOnline') === 'on') {
+      if (settings.get('alwaysOnline') === 'on' || isOn(settings.get('alwaysOnline'))) {
         conn.sendPresenceUpdate('available').catch(()=>{});
       }
-
-      if (!autobioInterval) {
-        autobioInterval = setInterval(() => {
-          if (mainHandler && typeof mainHandler.initAutobio === 'function') {
-            mainHandler.initAutobio(conn).catch(() => {});
-          }
-        }, 60000);
-      }
+      // ✅ REMOVED: old 60s interval that called initAutobio() again - main.js already has its own timer
     }
 
     if (connection === 'close') {
@@ -251,7 +279,7 @@ async function start() {
   });
 
   conn.ev.on('call', async (calls) => {
-    if (settings.get('anticall') !== 'on') return;
+    if (settings.get('anticall') !== 'on' && !isOn(settings.get('anticall'))) return;
     for (const call of calls) {
       if (call.status !== 'offer') continue;
       await conn.rejectCall(call.id, call.from).catch(() => {});
