@@ -1,6 +1,6 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FINAL: VV + autobio + autostatus + bot off + antilink + antidelete + autoreact + typing + chatbot
+ * FIXED: VV quoted + Owner = Connected number + Antidelete DM
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,6 +34,7 @@ function detectHost() {
 const HOST = detectHost();
 const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
 const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
+const getBotNum = (conn) => num(conn?.user?.id || '');
 
 function runtime(s) {
   s = Math.floor(s);
@@ -76,11 +77,19 @@ function sameUser(p, jid) {
   return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n);
 }
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
-// Per-group key - matches group.js ✅
 const gget = (from, k) => settings.get(`${k}_${from}`);
-// Cache for antidelete
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
+
+// ✅ FIXED: normalize quoted - main.js expects quoted.message
+// getQuoted can return {imageMessage} OR {message:{imageMessage}} - make both work
+function normalizeQuoted(mek, message) {
+  const q = getQuoted(mek, message);
+  if (!q) return null;
+  if (q.message) return q;
+  // ✅ q is already the message content - wrap it
+  return { message: q };
+}
 
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
@@ -94,10 +103,8 @@ async function handleMessage(conn, mek) {
     return;
   }
 
-  // Save for antidelete BEFORE anything deletes it
   try { msgCache.set(mek.key.id, { from, mek, at: Date.now() }); if (msgCache.size > 500) { const k = msgCache.keys().next().value; msgCache.delete(k); } } catch {}
 
-  // VV auto-reveal
   try {
     if (mainHandler?.handleAntiVV) {
       const revealed = await mainHandler.handleAntiVV(conn, mek);
@@ -112,7 +119,10 @@ async function handleMessage(conn, mek) {
     ? conn.user.id
     : (isGroup ? (mek.key.participant || mek.key.participantAlt) : (mek.key.remoteJidAlt || from));
   const senderNum = num(senderJid);
-  const isOwner = mek.key.fromMe || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
+  // ✅ FIXED: Owner = Connected number = Bot number - NO hardcoded config
+  // fromMe = you sent from bot number, senderNum === botNum = owner, config as fallback
+  const botNum = getBotNum(conn);
+  const isOwner = mek.key.fromMe || senderNum === botNum || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
 
   const reply = (text, extra = {}) =>
     conn.sendMessage(from, { text, ...extra }, { quoted: mek }).catch(() => {});
@@ -128,7 +138,6 @@ async function handleMessage(conn, mek) {
     isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid));
   }
 
-  // ✅ ANTILINK - per-group, admin/owner exempt
   if (isGroup && !isAdmin && !isOwner && !mek.key.fromMe) {
     const mode = gget(from, 'antilink') || settings.get('antilink');
     const hasLink = /https?:\/\/|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|discord\.gg/i.test(body);
@@ -146,7 +155,6 @@ async function handleMessage(conn, mek) {
     }
   }
 
-  // ✅ AUTOREACT + TYPING / RECORDING presence
   if (!mek.key.fromMe) {
     try {
       if (isOn(settings.get('autoreact'))) {
@@ -167,7 +175,7 @@ async function handleMessage(conn, mek) {
     conn, mek, message, from, body, args, text, name, prefix,
     isGroup, isOwner, isAdmin, isBotAdmin, participants,
     sender: senderJid, senderNum, pushName: mek.pushName || 'User',
-    reply, quoted: getQuoted(mek, message),
+    reply, quoted: normalizeQuoted(mek, message),
     getGroupMeta: () => getGroupMeta(conn, from),
   };
 
@@ -176,7 +184,6 @@ async function handleMessage(conn, mek) {
   }
 
   if (!isCmd || !name) {
-    // ✅ CHATBOT - only when no command, not in group unless mentioned, chatbot ON
     if (isOn(settings.get('chatbot')) && body && !isGroup) {
       try {
         const res = await fetch(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(body)}`).then(r => r.json()).catch(() => null);
@@ -291,7 +298,6 @@ async function start() {
     }
   });
 
-  // ✅ ANTIDELETE - resend deleted message to owner / chat
   conn.ev.on('messages.update', async (updates) => {
     try {
       if (!isOn(settings.get('antidelete')) && settings.get('antidelete') !== 'chat' && settings.get('antidelete') !== 'dm') return;
@@ -299,7 +305,9 @@ async function start() {
         if (u.update?.message === null) {
           const saved = msgCache.get(u.key.id);
           if (!saved) continue;
-          const target = settings.get('antidelete') === 'dm' ? `${config.OWNER_NUMBERS?.[0]}@s.whatsapp.net` : saved.from;
+          // ✅ FIXED: DM target = bot number, not config[0] (was undefined@...)
+          const botNum = getBotNum(conn);
+          const target = settings.get('antidelete') === 'dm' ? `${botNum}@s.whatsapp.net` : saved.from;
           const sender = saved.mek.key.participant || saved.mek.key.remoteJid;
           await conn.sendMessage(target, { text: `👁️ *ANTIDELETE CAUGHT!*\n@${num(sender)} deleted a message in ${saved.from === target ? 'DM' : saved.from}${FOOTER}`, mentions: [sender] }).catch(() => {});
           await conn.forwardMessage(target, saved.mek, false).catch(() => {});
