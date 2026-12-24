@@ -3,7 +3,7 @@ const path = require('path');
 const { cmd, commands } = require('../lib/registry');
 const config = require('../config');
 const settings = require('../lib/settings');
-const { runtime } = require('../lib/utils');
+const { runtime, num } = require('../lib/utils');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 let updater = null;
 try { updater = require('../lib/updater'); } catch { updater = null; }
@@ -25,7 +25,10 @@ const getBotName = () => config.BOT_NAME || 'POUNDZ-MD';
 const getOwnerName = () => config.OWNER_NAME || 'Dev Poundz';
 const getPrefix = () => settings.get('prefix') || config.DEFAULTS?.prefix || '.';
 const getMode = () => settings.get('mode') || config.DEFAULTS?.mode || 'public';
-const getOwnerNumber = () => (config.OWNER_NUMBERS && config.OWNER_NUMBERS[0]) || '263776196948';
+// ✅ FIXED: Bot = Owner = Connected number - NO hardcoded 263, NO config, NO 0
+const getBotNum = (conn) => num(conn?.user?.id || '');
+const getOwnerNum = (conn) => getBotNum(conn);
+const getOwnerNumber = (conn) => getOwnerNum(conn);
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 function safe(fn) {
   return async (args) => {
@@ -89,7 +92,16 @@ async function revealVV(conn, jid, mek, fullMsg) {
   } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
   return false;
 }
-async function onConnected(conn) { return; }
+// ✅ FIXED: onConnected now says auto-detected bot + owner number
+async function onConnected(conn) {
+  const botNum = getBotNum(conn);
+  console.log(`[POUNDZ] CONNECTED - Bot: +${botNum} | Owner: +${botNum} | Host: ${HOST}`);
+  try {
+    const ownerJid = `${botNum}@s.whatsapp.net`;
+    await conn.sendMessage(ownerJid, { text: `✅ *POUNDZ-MD CONNECTED!*\n\n🤖 Bot: POUNDZ-MD\n📱 *Bot Number: +${botNum}*\n👑 *Owner Number: +${botNum}*\n🖥️ Host: ${HOST}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n\nBot is online ✅${FOOTER}` }).catch(() => {});
+  } catch {}
+  return;
+}
 async function onDisconnected(conn, reason) { return; }
 async function onReconnecting(conn) { return; }
 let _bioTimer = null;
@@ -135,7 +147,6 @@ cmd({ pattern: 'vv', alias: ['viewonce', 'reveal'], desc: 'Reveal view once - re
     return reply('❌ Could not reveal. Reply to the View Once message quickly, it expires.' + FOOTER);
   }));
 
-// ✅ PING CHANGED - REAL SPEED, edits in place, shows tier
 cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' },
   safe(async ({ conn, from, mek }) => {
     const t = Date.now();
@@ -147,7 +158,6 @@ cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category:
     else await safeSend(conn, from, { text }, mek);
   }));
 
-// ✅ NEW: .speedtest - ping + network
 cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' },
   safe(async ({ conn, from, mek }) => {
     const t1 = Date.now();
@@ -162,21 +172,21 @@ cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' },
   }));
 
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' },
-  safe(async ({ reply }) => reply(`✅ *${getBotName()}* ${ver()} is alive\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n⚙️ Mode: ${getMode()}\n👑 Owner: ${getOwnerName()}` + FOOTER)));
+  safe(async ({ conn, reply }) => reply(`✅ *${getBotName()}* ${ver()} is alive\n📱 Bot: +${getBotNum(conn)}\n👑 Owner: +${getOwnerNum(conn)}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n⚙️ Mode: ${getMode()}\n👑 Owner Name: ${getOwnerName()}` + FOOTER)));
 
 cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' },
-  safe(async ({ reply }) => reply(`🦋 POUNDZ-MD IS ONLINE ✅\n\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n🤖 Bot: ${getBotName()}` + FOOTER)));
+  safe(async ({ conn, reply }) => reply(`🦋 POUNDZ-MD IS ONLINE ✅\n\n📱 Bot: +${getBotNum(conn)}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n🤖 Bot: ${getBotName()}` + FOOTER)));
 
 cmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show the bot owner', category: 'main' },
   safe(async ({ conn, from, mek, reply }) => {
-    const n = getOwnerNumber();
+    const n = getOwnerNum(conn);
     const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nTEL;type=CELL;waid=${n}:+${n}\nEND:VCARD`;
     await safeSend(conn, from, { contacts: { displayName: getOwnerName(), contacts: [{ vcard }] } }, mek);
-    await reply(`👑 *My Boss:* ${getOwnerName()}\n📱 +${n}` + FOOTER);
+    await reply(`👑 *My Boss:* ${getOwnerName()}\n📱 Owner: +${n}\n🤖 Bot: +${getBotNum(conn)}${FOOT}`);
   }));
 
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' },
-  safe(async ({ reply }) => reply(`✅ *CONNECTION STATUS*\n\n🤖 Bot: ${getBotName()}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n📜 Commands: ${commands.length}\n👑 Owner: ${getOwnerName()}\n\nStatus: Online ✅` + FOOTER)));
+  safe(async ({ conn, reply }) => reply(`✅ *CONNECTION STATUS*\n\n🤖 Bot: ${getBotName()}\n📱 Bot Number: +${getBotNum(conn)}\n👑 Owner Number: +${getOwnerNum(conn)}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n📜 Commands: ${commands.length}\n👑 Owner Name: ${getOwnerName()}\n\nStatus: Online ✅` + FOOTER)));
 
 cmd({ pattern: 'channel', desc: 'WhatsApp channel', category: 'general' },
   safe(async ({ reply }) => reply(`📢 *POUNDZ-MD CHANNEL*\n\n🔗 ${CHANNEL}` + FOOTER)));
@@ -197,5 +207,5 @@ cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ 
   reply(`🏓 Latency: ${Date.now()-s}ms` + FOOTER);
 }));
 
-module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting };
-console.log(`[POUNDZ] plugins/main.js loaded - SLIM - HOST:${HOST} - SPEED PING - NO CLASH`);
+module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum };
+console.log(`[POUNDZ] plugins/main.js loaded - SLIM - HOST:${HOST} - SPEED PING - AUTO-DETECT BOT=OWNER - NO HARDCODED`);
