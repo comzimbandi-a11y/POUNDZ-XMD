@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "session": "node scripts/session.js"
+    "session": "node scripts/session.js",
+    "install-deps": "npm install"
   },
   "engines": {
     "node": ">=20"
