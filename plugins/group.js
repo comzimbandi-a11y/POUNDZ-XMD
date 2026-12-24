@@ -1,332 +1,312 @@
 const fs = require('fs');
 const path = require('path');
-const { cmd, onGroupUpdate } = require('../lib/registry');
+const { cmd, commands } = require('../lib/registry');
+const config = require('../config');
 const settings = require('../lib/settings');
-const { num } = require('../lib/utils');
-const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
-const WARNS_FILE = path.join(__dirname, '..', 'warns.json');
-const gkey = (from, k) => `${k}_${from}`;
-const gget = (from, k) => settings.get(gkey(from, k));
-const gset = (from, k, v) => settings.set(gkey(from, k), v);
+const { runtime, num } = require('../lib/utils');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+let updater = null;
+try { updater = require('../lib/updater'); } catch { updater = null; }
 
-// ✅ FIXED: Bot = Owner = Connected number - +254, +263, +27, any code - NO 0, NO hardcoded
-function getBotNum(conn) { return num(conn?.user?.id || ''); }
-function getOwnerNum(conn) { return getBotNum(conn); }
-// ❌ fmtLocal DELETED
-// ❌ config import DELETED - no old number from config
+function detectHost() {
+  if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
+  if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
+  if (process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_NAME) return 'Railway';
+  if (process.env.HEROKU_APP_NAME) return 'Heroku';
+  if (process.env.KOYEB) return 'Koyeb';
+  return 'VPS';
+}
+const HOST = detectHost();
+const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
+const CHANNEL = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
+const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
+const ver = () => `v${updater?.localVersion?.() || '1.0.1'}`;
+const getBotName = () => config.BOT_NAME || 'POUNDZ-MD';
+const getOwnerName = () => config.OWNER_NAME || 'Dev Poundz';
+const getPrefix = () => settings.get('prefix') || config.DEFAULTS?.prefix || '.';
+const getMode = () => settings.get('mode') || config.DEFAULTS?.mode || 'public';
+const getBotNum = (conn) => num(conn?.user?.id || '');
+const getOwnerNum = (conn) => getBotNum(conn);
+const getOwnerNumber = (conn) => getOwnerNum(conn);
+const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 
-// ✅ LID FIX - match bot by NUMBER, not @lid / @s.whatsapp.net
-function isBotAdminHere(conn, participants) {
+// ✅ EVERY COMMAND REACTION - map per command, fallback 🔥
+const CMD_REACTS = {
+  menu: '🦋', help: '🦋', ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡',
+  alive: '✅', uptime: '⏱️', owner: '👑', poundz: '👑', dev: '👑', creator: '👑',
+  vv: '👁️', viewonce: '👁️', view: '👁️', open: '👁️', reveal: '👁️',
+  connect: '✅', connection: '✅', status: '✅',
+  channel: '📢', follow: '📢', grouplink: '👥', supportgroup: '👥',
+  repo: '📦', sc: '📦', script: '📦', version: '📦', ver: '📦', latency: '🏓',
+  autoreact: '❤️', botnumber: '📱', botnum: '📱', mynumber: '📱',
+};
+const AUTO_REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
+async function reactToCmd(conn, mek, name) {
+  try {
+    if (!mek?.key) return;
+    const emoji = CMD_REACTS[(name || '').toLowerCase()] || '🔥';
+    await conn.sendMessage(mek.key.remoteJid, { react: { text: emoji, key: mek.key } }).catch(() => {});
+  } catch {}
+}
+function safe(fn) {
+  return async (args) => {
+    // ✅ React FIRST - before command runs - works for same-number (fromMe) too
+    await reactToCmd(args.conn, args.mek, args.name);
+    try { await fn(args); }
+    catch (e) {
+      console.log('[POUNDZ] cmd failed:', e.message);
+      try { await args.reply('❌ Command failed, please try again' + FOOTER); } catch {}
+    }
+  };
+}
+async function safeSend(conn, jid, content, quoted) {
+  try { return await conn.sendMessage(jid, content, { quoted }); }
+  catch (e) {
+    try { return await conn.sendMessage(jid, content); } catch { return null; }
+  }
+}
+function getHarareTime() { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Harare' }); }
+function getHarareDate() { return new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Harare' }); }
+
+function unwrap(msg) {
+  if (!msg) return null;
+  if (msg.ephemeralMessage) return unwrap(msg.ephemeralMessage.message);
+  if (msg.viewOnceMessage) return msg.viewOnceMessage.message;
+  if (msg.viewOnceMessageV2) return msg.viewOnceMessageV2.message;
+  if (msg.viewOnceMessageV2Extension) return msg.viewOnceMessageV2Extension.message;
+  return msg;
+}
+function isViewOnce(msg) {
+  if (!msg) return false;
+  if (msg.viewOnceMessage || msg.viewOnceMessageV2 || msg.viewOnceMessageV2Extension) return true;
+  if (msg.ephemeralMessage) return isViewOnce(msg.ephemeralMessage.message);
+  return false;
+}
+async function downloadBuffer(conn, msgObj, type) {
+  const stream = await downloadContentFromMessage(msgObj, type);
+  let buf = Buffer.from([]);
+  for await (const chunk of stream) buf = Buffer.concat([buf, chunk]);
+  return buf;
+}
+async function revealVV(conn, jid, mek, fullMsg) {
+  let inner = fullMsg;
+  if (inner?.message) inner = inner.message;
+  if (inner?.ephemeralMessage) inner = inner.ephemeralMessage.message;
+  inner = unwrap(inner);
+  if (inner?.viewOnceMessage || inner?.viewOnceMessageV2) inner = unwrap(inner);
+  if (!inner) return false;
+  const caption = `👁️ VIEW ONCE REVEALED 👁️\n🦋 POUNDZ-MD\n📱 Bot: +${getBotNum(conn)}` + FOOTER;
+  try {
+    if (inner.imageMessage) {
+      const b = await downloadBuffer(conn, inner.imageMessage, 'image');
+      await conn.sendMessage(jid, { image: b, caption }, { quoted: mek });
+      return true;
+    }
+    if (inner.videoMessage) {
+      const b = await downloadBuffer(conn, inner.videoMessage, 'video');
+      await conn.sendMessage(jid, { video: b, caption }, { quoted: mek });
+      return true;
+    }
+    if (inner.audioMessage) {
+      const b = await downloadBuffer(conn, inner.audioMessage, 'audio');
+      await conn.sendMessage(jid, { audio: b, mimetype: 'audio/mpeg' }, { quoted: mek });
+      await conn.sendMessage(jid, { text: caption }, { quoted: mek });
+      return true;
+    }
+    console.log('[POUNDZ] VV unknown type:', Object.keys(inner || {}));
+  } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
+  return false;
+}
+async function onConnected(conn) {
   const botNum = getBotNum(conn);
-  if (!botNum) return false;
-  return (participants || []).some(p => {
-    if (!p.admin) return false;
-    return [p.id, p.lid, p.phoneNumber].map(x => num(x || '')).includes(botNum);
-  });
+  console.log(`[POUNDZ] CONNECTED - Bot: +${botNum} | Owner: +${botNum} | Host: ${HOST}`);
+  console.log(`[POUNDZ] CONNECTED DM skipped - Bot = Owner, bot cannot DM itself ✅`);
+  return;
 }
-async function needBotAdmin(conn, from, participants, reply) {
-  let list = participants || [];
-  if (!isBotAdminHere(conn, list)) {
-    const meta = await conn.groupMetadata(from).catch(() => null);
-    if (meta?.participants) list = meta.participants;
-  }
-  if (!isBotAdminHere(conn, list)) {
-    await reply(`⚠️ Make me a group admin first.\n📱 Bot Number: +${getBotNum(conn)}${FOOT}`);
-    return false;
-  }
-  return true;
-}
-function targets({ message, quoted }) {
-  const ctx = message?.extendedTextMessage?.contextInfo;
-  const mentioned = ctx?.mentionedJid || [];
-  if (mentioned.length) return mentioned;
-  return quoted?.sender ? [quoted.sender] : [];
-}
-function targetOne(ctx) {
-  const list = targets(ctx);
-  if (list.length) return list[0];
-  if (ctx.text) return ctx.text.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
-  return null;
-}
-async function sendTag(ctx, text, t) {
-  await ctx.conn.sendMessage(ctx.from, { text, mentions: [t] }, { quoted: ctx.mek }).catch(() => ctx.reply(text));
-}
-
-cmd({ pattern: 'botnumber', alias: ['botnum', 'mynumber', 'myid'], desc: 'Show bot number', category: 'group', group: true },
-  async ({ conn, reply }) => {
-    const botNum = getBotNum(conn);
-    const ownerNum = getOwnerNum(conn);
-    reply(`🤖 *BOT NUMBER*\n\n📱 Bot Number: +${botNum}\n👑 Owner Number: +${ownerNum}\n🆔 JID: ${conn.user.id}\n🆔 LID: ${conn.user.lid || 'none'}\n\nBot is connected ✅${FOOT}`);
-  });
-
-cmd({ pattern: 'checkadmin', desc: 'Check if bot is admin (LID debug)', category: 'group', group: true },
-  async ({ conn, from, participants, reply }) => {
-    const meta = await conn.groupMetadata(from).catch(() => null);
-    const list = meta?.participants || participants || [];
-    const botNum = getBotNum(conn);
-    const botEntry = list.find(p => [p.id, p.lid, p.phoneNumber].map(x => num(x || '')).includes(botNum));
-    reply(`🤖 BOT ADMIN CHECK\n\n📱 Bot Number: +${botNum} (auto-detected)\n👑 Owner Number: +${getOwnerNum(conn)} (auto-detected)\n🆔 JID: ${conn.user.id}\n🆔 LID: ${conn.user.lid || 'none'}\nFound in group: ${botEntry ? 'YES' : 'NO'}\nAdmin: ${botEntry?.admin ? 'YES ✅' : 'NO ❌'}${FOOT}`);
-  });
-
-cmd({ pattern: 'tagall', desc: 'Mention everyone', category: 'group', group: true, admin: true },
-  async ({ conn, from, mek, participants, text }) => {
-    const ids = participants.map((p) => p.id);
-    const lines = ids.map((id) => `› @${num(id)}`).join('\n');
-    await conn.sendMessage(from, { text: `📣 *${text || 'Attention everyone'}*\n\n${lines}${FOOT}`, mentions: ids }, { quoted: mek });
-  });
-
-cmd({ pattern: 'hidetag', desc: 'Send a message that silently tags all', category: 'group', group: true, admin: true },
-  async ({ conn, from, mek, participants, text }) => {
-    if (!text) return;
-    await conn.sendMessage(from, { text: text + FOOT, mentions: participants.map((p) => p.id) }, { quoted: mek });
-  });
-
-cmd({ pattern: 'tagadmins', desc: 'Mention the group admins', category: 'group', group: true },
-  async ({ conn, from, mek, participants, text }) => {
-    const admins = participants.filter((p) => p.admin).map((p) => p.id);
-    const lines = admins.map((id) => `› @${num(id)}`).join('\n');
-    await conn.sendMessage(from, { text: `🛡 *${text || 'Admins'}*\n\n${lines}${FOOT}`, mentions: admins }, { quoted: mek });
-  });
-
-for (const [pattern, action, verb] of [
-  ['kick', 'remove', 'removed'],
-  ['promote', 'promote', 'promoted'],
-  ['demote', 'demote', 'demoted'],
-]) {
-  cmd({ pattern, desc: `${pattern} a member (mention or reply)`, category: 'group', group: true, admin: true },
-    async (ctx) => {
-      if (!await needBotAdmin(ctx.conn, ctx.from, ctx.participants, ctx.reply)) return;
-      const list = targets(ctx);
-      if (!list.length) return ctx.reply(`Please mention or reply to someone to ${pattern}.${FOOT}`);
-      if (pattern === 'remove' && list.some(id => num(id) === getOwnerNum(ctx.conn))) return ctx.reply(`❌ The owner cannot be removed${FOOT}`);
-      await ctx.conn.groupParticipantsUpdate(ctx.from, list, action);
-      ctx.reply(`✅ ${list.length} member(s) ${verb}.${FOOT}`);
-    });
-}
-
-cmd({ pattern: 'add', desc: 'Add member by number', category: 'group', group: true, admin: true },
-  async ({ conn, from, text, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    const n = text?.replace(/[^0-9]/g, '');
-    if (!n) return reply(`Usage: .add <number with country code>${FOOT}`);
-    try { await conn.groupParticipantsUpdate(from, [n + '@s.whatsapp.net'], 'add'); reply(`✅ Added @${n}${FOOT}`); }
-    catch { reply(`❌ Failed. The number may have privacy settings or may not be on WhatsApp${FOOT}`); }
-  });
-
-cmd({ pattern: 'addmetaai', alias: ['addai', 'metaai'], desc: 'Add Meta AI to group', category: 'group', group: true, admin: true },
-  async ({ conn, from, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    const META_AI_JIDS = ['13135550002@s.whatsapp.net', '13135550002@lid'];
-    let added = false;
-    for (const jid of META_AI_JIDS) {
+async function onDisconnected(conn, reason) { return; }
+async function onReconnecting(conn) { return; }
+let _bioTimer = null;
+async function initAutobio(conn) {
+  try {
+    if (!isOn(settings.get('autobio'))) return;
+    if (_bioTimer) return;
+    const updateBio = async () => {
       try {
-        const res = await conn.groupParticipantsUpdate(from, [jid], 'add');
-        const status = res?.[0]?.status || res?.[jid]?.status || '';
-        if (status === '200' || status === 200) { added = true; break; }
+        const bio = `🦋 POUNDZ-MD Online ✅ | ⏱ ${runtime(process.uptime())} | 🕑 ${getHarareTime()} | 📅 ${getHarareDate()}`;
+        await conn.updateProfileStatus(bio).catch(() => {});
       } catch {}
-    }
-    if (added) return reply(`✅ Meta AI has been added to the group\nType @Meta AI to chat with it${FOOT}`);
-    const code = await conn.groupInviteCode(from).catch(() => null);
-    return reply(`🤖 ADD META AI MANUALLY\n\nWhatsApp does not allow bots to add Meta AI directly.\n\nSteps:\n1. Open group info\n2. Tap Add participant\n3. Search for Meta AI\n4. Tap Add\n\nOr share the link:\n🔗 https://chat.whatsapp.com/${code || ''}${FOOT}`);
-  });
+    };
+    await updateBio();
+    _bioTimer = setInterval(updateBio, 60 * 1000);
+  } catch {}
+}
+async function antiBanRejoin(conn, updates) { return; }
+async function handleHidden(conn, mek) { return false; }
+async function handleAntiVV(conn, mek) {
+  try {
+    if (!isOn(settings.get('antivv'))) return false;
+    if (!mek?.message) return false;
+    if (!isViewOnce(mek.message)) return false;
+    const jid = mek.key.remoteJid;
+    const ok = await revealVV(conn, jid, mek, mek.message);
+    return ok;
+  } catch { return false; }
+}
+async function handleChatbot(conn, mek) { return false; }
 
-cmd({ pattern: 'removemetaai', alias: ['removeai'], desc: 'Remove Meta AI from group', category: 'group', group: true, admin: true },
-  async ({ conn, from, participants, reply }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    const meta = participants.find(p => p.id.includes('13135550002') || p.id.includes('meta'));
-    if (!meta) return reply(`Meta AI is not in this group${FOOT}`);
-    await conn.groupParticipantsUpdate(from, [meta.id], 'remove');
-    reply(`✅ Meta AI has been removed${FOOT}`);
-  });
-
-cmd({ pattern: 'remove', alias: ['kick2'], desc: 'Remove member', category: 'group', group: true, admin: true },
-  async (ctx) => {
-    if (!await needBotAdmin(ctx.conn, ctx.from, ctx.participants, ctx.reply)) return;
-    const t = targetOne(ctx);
-    if (!t) return ctx.reply(`Please mention, reply, or send a number to remove. Usage: .remove @user${FOOT}`);
-    if (num(t) === getOwnerNum(ctx.conn)) return ctx.reply(`❌ The owner cannot be removed${FOOT}`);
-    await ctx.conn.groupParticipantsUpdate(ctx.from, [t], 'remove');
-    await sendTag(ctx, `✅ Removed @${num(t)}${FOOT}`, t);
-  });
-
-cmd({ pattern: 'kickall', desc: 'Remove all non-admins (owner only)', category: 'group', group: true, owner: true },
-  async ({ conn, from, participants, reply }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    const ownerNum = getOwnerNum(conn);
-    const victims = participants.filter(p => !p.admin && num(p.id) !== ownerNum).map(p => p.id);
-    if (!victims.length) return reply(`There are no non-admin members to remove${FOOT}`);
-    for (const id of victims) { await conn.groupParticipantsUpdate(from, [id], 'remove').catch(() => {}); await new Promise(r => setTimeout(r, 500)); }
-    reply(`✅ Removed ${victims.length} members${FOOT}`);
-  });
-
-cmd({ pattern: 'glink', alias: ['grouplink2', 'getlink'], desc: 'Get the group invite link', category: 'group', group: true, admin: true },
-  async ({ conn, from, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    const code = await conn.groupInviteCode(from);
-    reply(`🔗 https://chat.whatsapp.com/${code}${FOOT}`);
-  });
-
-cmd({ pattern: 'revoke', desc: 'Revoke invite link', category: 'group', group: true, admin: true },
-  async ({ conn, from, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    const code = await conn.groupRevokeInvite(from);
-    reply(`🔗 New link: https://chat.whatsapp.com/${code}${FOOT}`);
-  });
-
-cmd({ pattern: 'mute', desc: 'Only admins can send messages', category: 'group', group: true, admin: true },
-  async ({ conn, from, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    await conn.groupSettingUpdate(from, 'announcement');
-    reply(`🔇 The group has been muted. Only admins can send messages.${FOOT}`);
-  });
-
-cmd({ pattern: 'unmute', desc: 'Let everyone send messages', category: 'group', group: true, admin: true },
-  async ({ conn, from, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    await conn.groupSettingUpdate(from, 'not_announcement');
-    reply(`🔊 The group has been unmuted.${FOOT}`);
-  });
-
-cmd({ pattern: 'open', desc: 'Open group', category: 'group', group: true, admin: true },
-  async ({ conn, from, reply, participants }) => { if (!await needBotAdmin(conn, from, participants, reply)) return; await conn.groupSettingUpdate(from, 'not_announcement'); reply(`🔊 The group has been opened${FOOT}`); });
-
-cmd({ pattern: 'close', desc: 'Close group', category: 'group', group: true, admin: true },
-  async ({ conn, from, reply, participants }) => { if (!await needBotAdmin(conn, from, participants, reply)) return; await conn.groupSettingUpdate(from, 'announcement'); reply(`🔇 The group has been closed${FOOT}`); });
-
-cmd({ pattern: 'setname', alias: ['groupname'], desc: 'Change group name', category: 'group', group: true, admin: true },
-  async ({ conn, from, text, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    if (!text) return reply(`Usage: .setname POUNDZ GROUP${FOOT}`);
-    await conn.groupUpdateSubject(from, text); reply(`✅ Group name changed to *${text}*${FOOT}`);
-  });
-
-cmd({ pattern: 'setdesc', alias: ['groupdesc'], desc: 'Change group description', category: 'group', group: true, admin: true },
-  async ({ conn, from, text, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    if (!text) return reply(`Usage: .setdesc Welcome to POUNDZ${FOOT}`);
-    await conn.groupUpdateDescription(from, text); reply(`✅ The group description has been updated${FOOT}`);
-  });
-
-cmd({ pattern: 'setgpp', alias: ['grouppp', 'setgrouppp'], desc: 'Change group picture - reply to image', category: 'group', group: true, admin: true },
-  async ({ conn, from, quoted, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    if (!quoted?.message?.imageMessage) return reply(`Please reply to an image with .setgpp${FOOT}`);
+// ✅ MENU V3 - WITH IMAGE
+cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show menu', category: 'general' },
+  safe(async ({ conn, from, mek, reply }) => {
     try {
-      const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-      const stream = await downloadContentFromMessage(quoted.message.imageMessage, 'image');
-      let b = Buffer.alloc(0); for await (const c of stream) b = Buffer.concat([b, c]);
-      await conn.updateProfilePicture(from, b); reply(`✅ The group picture has been updated${FOOT}`);
-    } catch { reply(`❌ Failed to update the group picture${FOOT}`); }
-  });
-
-cmd({ pattern: 'ginvite', alias: ['gadd'], desc: 'Invite user by number', category: 'group', group: true, admin: true },
-  async ({ conn, from, text, reply, participants }) => {
-    if (!await needBotAdmin(conn, from, participants, reply)) return;
-    const n = text?.replace(/[^0-9]/g, '');
-    if (!n) return reply(`Usage: .ginvite <number with country code>${FOOT}`);
-    try { await conn.groupParticipantsUpdate(from, [n + '@s.whatsapp.net'], 'add'); reply(`✅ Invited @${n}${FOOT}`); }
-    catch { const code = await conn.groupInviteCode(from); reply(`🔗 Please send this link: https://chat.whatsapp.com/${code}${FOOT}`); }
-  });
-
-cmd({ pattern: 'groupinfo', alias: ['ginfo'], desc: 'Group info', category: 'group', group: true },
-  async ({ conn, from, reply, participants }) => {
-    const meta = await conn.groupMetadata(from).catch(() => null);
-    if (!meta) return reply(`❌ Failed to load group info${FOOT}`);
-    const admins = participants.filter(p => p.admin).length;
-    reply(`GROUP INFO\n\n📛 Name: ${meta.subject}\n🆔 ID: ${meta.id}\n👥 Members: ${participants.length}\n🛡 Admins: ${admins}\n👑 Owner: ${meta.owner ? '@' + num(meta.owner) : 'Unknown'}\n📝 Description: ${meta.desc || 'No description'}${FOOT}`);
-  });
-
-cmd({ pattern: 'antilink', desc: 'Antilink on, off, kick', category: 'group', group: true, admin: true },
-  async ({ from, args, reply }) => {
-    const v = args[0]?.toLowerCase();
-    if (!['on', 'off', 'kick', 'delete', 'warn'].includes(v)) return reply(`Usage: .antilink on / off / kick / delete / warn\nCurrent: ${gget(from, 'antilink') || 'off'}${FOOT}`);
-    gset(from, 'antilink', v); reply(`✅ Antilink is now set to *${v}* for THIS group${FOOT}`);
-  });
-
-cmd({ pattern: 'welcome', desc: 'Welcome on, off', category: 'group', group: true, admin: true },
-  async ({ from, args, reply }) => {
-    const v = args[0]?.toLowerCase();
-    if (!['on', 'off'].includes(v)) return reply(`Usage: .welcome on / off\nCurrent: ${gget(from, 'welcome') || 'off'}${FOOT}`);
-    gset(from, 'welcome', v); reply(`✅ Welcome is now set to *${v}* for THIS group${FOOT}`);
-  });
-
-cmd({ pattern: 'goodbye', desc: 'Goodbye on, off', category: 'group', group: true, admin: true },
-  async ({ from, args, reply }) => {
-    const v = args[0]?.toLowerCase();
-    if (!['on', 'off'].includes(v)) return reply(`Usage: .goodbye on / off\nCurrent: ${gget(from, 'goodbye') || 'off'}${FOOT}`);
-    gset(from, 'goodbye', v); reply(`✅ Goodbye is now set to *${v}* for THIS group${FOOT}`);
-  });
-
-cmd({ pattern: 'warn', desc: 'Warn user - 3 warns means removal', category: 'group', group: true, admin: true },
-  async (ctx) => {
-    const t = targetOne(ctx);
-    if (!t) return ctx.reply(`Please mention or reply to warn a user${FOOT}`);
-    let warns = {};
-    try { warns = JSON.parse(fs.readFileSync(WARNS_FILE)); } catch { warns = {}; }
-    warns[t] = (warns[t] || 0) + 1;
-    fs.writeFileSync(WARNS_FILE, JSON.stringify(warns, null, 2));
-    if (warns[t] >= 3) {
-      delete warns[t]; fs.writeFileSync(WARNS_FILE, JSON.stringify(warns, null, 2));
-      await ctx.conn.groupParticipantsUpdate(ctx.from, [t], 'remove').catch(() => {});
-      return sendTag(ctx, `🚫 @${num(t)} has been removed - 3 warnings reached${FOOT}`, t);
+      const botNum = getBotNum(conn);
+      const byCat = {};
+      for (const c of commands) {
+        const cat = (c.category || 'general').toLowerCase();
+        if (!byCat[cat]) byCat[cat] = [];
+        byCat[cat].push(c.pattern);
+      }
+      const emojis = { general: '🏠', main: '👑', download: '📥', owner: '🔐', group: '👥', fun: '🎮', tools: '🛠️', ai: '🤖', sticker: '🎨', search: '🔍', settings: '⚙️', anime: '🎌', game: '🎯', music: '🎵' };
+      const getEmoji = (cat) => emojis[cat] || '✨';
+      let text = `╭━━━〔 🦋 *POUNDZ-MD* 🦋 〕━━━┈⊷\n`;
+      text += `┃ 🤖 *BOT:* POUNDZ-MD ${ver()}\n`;
+      text += `┃ 📱 *BOT:* +${botNum}\n`;
+      text += `┃ 👑 *OWNER:* ${getOwnerName()} +${getOwnerNum(conn)}\n`;
+      text += `┃ ⚙️ *MODE:* ${getMode().toUpperCase()}\n`;
+      text += `┃ 🖥️ *HOST:* ${HOST}\n`;
+      text += `┃ ⏱ *UPTIME:* ${runtime(process.uptime())}\n`;
+      text += `┃ 🕑 *TIME:* ${getHarareTime()} | 📅 ${getHarareDate()}\n`;
+      text += `┃ 📜 *COMMANDS:* ${commands.length}\n`;
+      text += `╰━━━━━━━━━━━━━━━━━━┈⊷\n\n`;
+      const order = ['general', 'main', 'download', 'group', 'fun', 'tools', 'ai', 'sticker', 'search', 'settings', 'anime', 'game', 'music', 'owner'];
+      const sortedCats = Object.keys(byCat).sort((a, b) => {
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        if (ia === -1 && ib === -1) return a.localeCompare(b);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+      for (const cat of sortedCats) {
+        text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`;
+        for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`;
+        text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`;
+      }
+      text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n`;
+      text += `┃ ➤ Type .<command>\n`;
+      text += `┃ ➤ Example: *.ping*  *.play faded*\n`;
+      text += `┃ ➤ *.apk whatsapp*  *.menu*\n`;
+      text += `╰━━━━━━━━━━━━━━━┈⊷\n`;
+      text += `╭━━━〔 📢 *LINKS* 〕━━━┈⊷\n`;
+      text += `┃ 📢 Channel: ${CHANNEL}\n`;
+      text += `┃ 👥 Group: ${GROUP_LINK}\n`;
+      text += `╰━━━━━━━━━━━━━━━┈⊷`;
+      text += FOOTER;
+      let imgUrl = 'https://i.ibb.co/5g8K6zJ/poundz.jpg';
+      try {
+        const botJid = conn.user.id.split(':')[0] + '@s.whatsapp.net';
+        const pfp = await conn.profilePictureUrl(botJid, 'image').catch(() => null);
+        if (pfp) imgUrl = pfp;
+      } catch {}
+      try {
+        await conn.sendMessage(from, { image: { url: imgUrl }, caption: text }, { quoted: mek });
+      } catch {
+        await reply(text);
+      }
+    } catch (e) {
+      console.log('[POUNDZ] MENU ERROR:', e.message);
+      await reply(`🦋 *POUNDZ-MD MENU*\n\n📱 Bot: +${getBotNum(conn)}\n\n.ping - speed\n.alive - alive\n.owner - owner\n.play <song> - song\n.video <name> - video\n.apk <app> - apk\n.vv - view once (reply)\n.kick - kick\n.tagall - tag all\n.menu - this menu` + FOOTER);
     }
-    await sendTag(ctx, `⚠️ Warning ${warns[t]}/3 - @${num(t)}${FOOT}`, t);
-  });
+  }));
 
-cmd({ pattern: 'unwarn', desc: 'Remove warn', category: 'group', group: true, admin: true },
-  async (ctx) => {
-    const t = targetOne(ctx);
-    if (!t) return ctx.reply(`Please mention or reply to remove a warning${FOOT}`);
-    let warns = {};
-    try { warns = JSON.parse(fs.readFileSync(WARNS_FILE)); } catch { warns = {}; }
-    delete warns[t]; fs.writeFileSync(WARNS_FILE, JSON.stringify(warns, null, 2));
-    await sendTag(ctx, `✅ Warning removed for @${num(t)}${FOOT}`, t);
-  });
-
-cmd({ pattern: 'poll', desc: 'Create poll', category: 'group', group: true, admin: true },
-  async ({ conn, from, text, reply, mek }) => {
-    if (!text) return reply(`Usage: .poll Question | Option1 | Option2${FOOT}`);
-    const parts = text.split('|').map(s => s.trim()).filter(Boolean);
-    if (parts.length < 3) return reply(`Usage: .poll Question | Yes | No${FOOT}`);
-    await conn.sendMessage(from, { poll: { name: parts[0], values: parts.slice(1), selectableCount: 1 } }, { quoted: mek });
-  });
-
-cmd({ pattern: 'delete', alias: ['del'], desc: 'Delete bot or quoted message', category: 'group', group: true, admin: true },
-  async ({ conn, mek, reply }) => {
-    const ctx = mek.message?.extendedTextMessage?.contextInfo;
-    if (!ctx?.stanzaId) return reply(`Please reply to a message with .delete${FOOT}`);
-    const isBotMsg = ctx.participant ? num(ctx.participant) === getBotNum(conn) : false;
-    try {
-      await conn.sendMessage(mek.key.remoteJid, { delete: { remoteJid: mek.key.remoteJid, fromMe: isBotMsg, id: ctx.stanzaId, participant: ctx.participant } });
-    } catch {
-      await conn.sendMessage(mek.key.remoteJid, { delete: { remoteJid: mek.key.remoteJid, fromMe: false, id: ctx.stanzaId, participant: ctx.participant } }).catch(() => reply(`❌ Could not delete - bot must be admin${FOOT}`));
+cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'open', 'reveal'], desc: 'Retrieve view-once media (Owner only)', category: 'owner' },
+  safe(async ({ conn, from, mek, reply, quoted, isOwner }) => {
+    if (!isOwner && !mek?.key?.fromMe) return reply(`*THIS COMMAND IS ONLY FOR BOT OWNER 😎*\n📱 Bot / Owner: +${getOwnerNum(conn)}` + FOOTER);
+    const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
+    const quotedMsg = quoted?.message || quoted || ctxInfo?.quotedMessage || null;
+    if (!quotedMsg || typeof quotedMsg !== 'object') {
+      return reply(`*🥺 REPLY TO A VIEW ONCE PHOTO / VIDEO / AUDIO*\n\n*Then type:* \`.vv\`\n\n*Then see magic 😎*` + FOOTER);
     }
-  });
+    await reply('👁️ Revealing View Once...' + FOOTER);
+    const ok = await revealVV(conn, from, mek, quotedMsg);
+    if (ok) return reply('✅ Revealed successfully' + FOOTER);
+    return reply('*❌ ERROR OPENING VIEW ONCE 🥺*\n\nReply to a PHOTO / VIDEO / AUDIO, not text' + FOOTER);
+  }));
 
-onGroupUpdate(async (conn, { id, participants, action }) => {
-  if (action === 'add') {
-    const botNum = getBotNum(conn);
-    const botJoined = (participants || []).some(p => num(typeof p === 'string' ? p : (p.id || p.lid || '')) === botNum);
-    if (botJoined) {
-      const meta = await conn.groupMetadata(id).catch(() => null);
-      await conn.sendMessage(id, { text: `✅ *POUNDZ-MD CONNECTED!*\n\n🤖 Bot: POUNDZ-MD\n📱 *Bot Number: +${botNum}*\n👑 Owner Number: +${getOwnerNum(conn)}\n👥 Group: ${meta?.subject || 'this group'}\n\nType .menu to see commands\nType .botnumber to see my number again${FOOT}` }).catch(() => {});
-      return;
+cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' },
+  safe(async ({ conn, from, mek }) => {
+    const t = Date.now();
+    const m = await safeSend(conn, from, { text: '🏓 Pinging...' }, mek);
+    const ms = Date.now() - t;
+    const speed = ms < 200 ? '⚡ ULTRA FAST' : ms < 500 ? '🔥 FAST' : ms < 1000 ? '✅ NORMAL' : '🐢 SLOW';
+    const text = `🏓 *PONG!*\n\n⚡ Speed: ${ms}ms\n🚀 Status: ${speed}\n🦋 POUNDZ-MD - Fastest in Zim, No Debate\n⏱ Uptime: ${runtime(process.uptime())}` + FOOTER;
+    if (m) await conn.sendMessage(from, { text, edit: m.key }).catch(() => safeSend(conn, from, { text }, mek));
+    else await safeSend(conn, from, { text }, mek);
+  }));
+
+cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' },
+  safe(async ({ conn, from, mek }) => {
+    const t1 = Date.now();
+    const m = await safeSend(conn, from, { text: '⚡ Testing speed...' }, mek);
+    const pingMs = Date.now() - t1;
+    const t2 = Date.now();
+    await fetch('https://api.github.com').catch(() => {});
+    const netMs = Date.now() - t2;
+    const text = `⚡ *SPEED TEST*\n\n🏓 Ping: ${pingMs}ms\n🌐 Network: ${netMs}ms\n📊 Total: ${pingMs + netMs}ms\n🦋 POUNDZ-MD\n⏱ Uptime: ${runtime(process.uptime())}` + FOOTER;
+    if (m) await conn.sendMessage(from, { text, edit: m.key }).catch(() => safeSend(conn, from, { text }, mek));
+    else await safeSend(conn, from, { text }, mek);
+  }));
+
+cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' },
+  safe(async ({ conn, reply }) => reply(`✅ *${getBotName()}* ${ver()} is alive\n📱 Bot: +${getBotNum(conn)}\n👑 Owner: +${getOwnerNum(conn)}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n⚙️ Mode: ${getMode()}\n👑 Owner Name: ${getOwnerName()}` + FOOTER)));
+
+cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' },
+  safe(async ({ conn, reply }) => reply(`🦋 POUNDZ-MD IS ONLINE ✅\n\n📱 Bot: +${getBotNum(conn)}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n🤖 Bot: ${getBotName()}` + FOOTER)));
+
+cmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show the bot owner', category: 'main' },
+  safe(async ({ conn, from, mek, reply }) => {
+    const n = getOwnerNum(conn);
+    const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nTEL;type=CELL;waid=${n}:+${n}\nEND:VCARD`;
+    await safeSend(conn, from, { contacts: { displayName: getOwnerName(), contacts: [{ vcard }] } }, mek);
+    await reply(`👑 *My Boss:* ${getOwnerName()}\n📱 Owner: +${n}\n🤖 Bot: +${getBotNum(conn)}` + FOOTER);
+  }));
+
+cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' },
+  safe(async ({ conn, reply }) => reply(`✅ *CONNECTION STATUS*\n\n🤖 Bot: ${getBotName()}\n📱 Bot Number: +${getBotNum(conn)}\n👑 Owner Number: +${getOwnerNum(conn)}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n📜 Commands: ${commands.length}\n👑 Owner Name: ${getOwnerName()}\n\nStatus: Online ✅` + FOOTER)));
+
+cmd({ pattern: 'channel', desc: 'WhatsApp channel', category: 'general' },
+  safe(async ({ reply }) => reply(`📢 *POUNDZ-MD CHANNEL*\n\n🔗 ${CHANNEL}` + FOOTER)));
+cmd({ pattern: 'follow', alias: ['followme'], desc: 'Follow channel', category: 'general' },
+  safe(async ({ conn, reply }) => {
+    try { await conn.newsletterFollow('0029VbEMhNYDOQITJQow2r2t@newsletter').catch(() => {}); } catch {}
+    await reply(`📢 *FOLLOW POUNDZ-MD CHANNEL* 📢\n\n🔗 ${CHANNEL}\n\nBot already followed ✅\nTap link to follow too 👆${FOOTER}`);
+  }));
+cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' },
+  safe(async ({ reply }) => reply(`👥 *SUPPORT GROUP*\n\n🔗 ${GROUP_LINK}` + FOOTER)));
+cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' },
+  safe(async ({ reply }) => reply(`📦 *REPO*\n\n🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork\n\n⭐ Fork it!` + FOOTER)));
+
+// ✅ AUTOREACT ON/OFF - for normal messages (commands ALWAYS react)
+cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/off', category: 'settings' },
+  safe(async ({ reply, text, isOwner }) => {
+    if (!isOwner) return reply(`⛔ Owner only${FOOTER}`);
+    const v = (text || '').toLowerCase().trim();
+    if (v === 'on' || v === 'off') {
+      settings.set('autoreact', v);
+      return reply(`❤️ *AUTOREACT ${v.toUpperCase()}*\n\nNormal messages will ${v === 'on' ? 'get random reactions ✅' : 'NOT get reactions ❌'}\nCommands ALWAYS react 🔥${FOOTER}`);
     }
-  }
-  const welcomeOn = gget(id, 'welcome') === 'on' || gget(id, 'welcome') === true;
-  const goodbyeOn = gget(id, 'goodbye') === 'on' || gget(id, 'goodbye') === true;
-  if (action === 'add' && !welcomeOn) return;
-  if (action === 'remove' && !goodbyeOn) return;
-  if (action !== 'add' && action !== 'remove') return;
-  const meta = await conn.groupMetadata(id).catch(() => null);
-  const name = meta?.subject || 'the group';
-  for (const p of participants) {
-    const jid = typeof p === 'string' ? p : p.id;
-    const text = action === 'add'
-      ? `👋 Welcome @${num(jid)} to *${name}*!\n📜 Please read the rules and respect the admins\n🦋 POUNDZ MD${FOOT}`
-      : `👋 @${num(jid)} has left *${name}*.${FOOT}`;
-    await conn.sendMessage(id, { text, mentions: [jid] }).catch(() => {});
-  }
-});
+    return reply(`❤️ *AUTOREACT: ${isOn(settings.get('autoreact')) ? 'ON ✅' : 'OFF ❌'}*\n\nUsage: .autoreact on\n.autoreact off\n\nCommands ALWAYS react, this is only for normal chat${FOOTER}`);
+  }));
 
-console.log('[POUNDZ] plugins/group.js loaded - FINAL FIXED - Bot=Owner=Connected Number - NO 0 - NO HARDCODED');
+cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' },
+  safe(async ({ reply }) => {
+    const sha = updater?.currentSha?.();
+    reply(`📦 *${getBotName()}* ${ver()}${sha ? `\n🔖 ${sha.slice(0, 7)}` : ''}` + FOOTER);
+  }));
+
+cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => {
+  const s = Date.now();
+  await fetch('https://api.github.com').catch(() => {});
+  reply(`🏓 Latency: ${Date.now()-s}ms` + FOOTER);
+}));
+
+module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum };
+console.log(`[POUNDZ] plugins/main.js loaded - MENU V3 + EVERY CMD REACTS + AUTOREACT - NO SELF DM`);
