@@ -2,11 +2,8 @@ const axios = require('axios');
 const { cmd } = require('../lib/registry');
 const { num } = require('../lib/utils');
 const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
-
-// ✅ AUTO-DETECT - Bot = Owner = Connected number
 const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerNum = (conn) => getBotNum(conn);
-
 const clean = (s) => String(s || 'file').replace(/[\\/:*?"<>|]/g, '').slice(0, 60) || 'file';
 const fmtSize = (b) => !b ? 'N/A' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(0) + ' KB';
 const fmtDur = (s) => { if (!s) return 'N/A'; s = Number(s); if (isNaN(s)) return String(s); const m = Math.floor(s / 60), sec = Math.floor(s % 60); return `${m}:${String(sec).padStart(2, '0')}`; };
@@ -20,38 +17,90 @@ async function getJson(u, timeout = 15000) { try { const { data } = await axios.
 function cleanFb(url) {
   try { const u = new URL(url); if (u.hostname.includes('facebook.com')) return `https://www.facebook.com${u.pathname}`; if (u.hostname.includes('fb.watch')) return url.split('?')[0]; return url.split('?')[0]; } catch { return url.split('?')[0]; }
 }
+
+// ✅ YT SEARCH - 7 FALLBACKS - old vreden/davidcyril/invidious are dead
 async function getYt(q) {
-  let d = await getJson(`https://api.vreden.my.id/api/ytsearch?query=${encodeURIComponent(q)}`);
-  let v = d?.result?.[0] || d?.data?.[0] || null;
-  if (v?.url || v?.link) return { title: v.title, url: v.url || v.link, channel: v.channel || v.author?.name || v.author || 'Unknown', duration: v.duration?.timestamp || v.duration || '', views: v.views || v.viewCount || '', thumbnail: v.thumbnail || v.thumb || v.image };
-  d = await getJson(`https://apis.davidcyriltech.my.id/search/youtube?query=${encodeURIComponent(q)}`);
-  v = d?.result?.[0] || null;
-  if (v?.url) return { title: v.title, url: v.url, channel: v.author || 'Unknown', duration: v.duration, views: v.views || '', thumbnail: v.thumbnail };
-  try {
-    d = await getJson(`https://inv.nadeko.net/api/v1/search?q=${encodeURIComponent(q)}&type=video`);
-    v = Array.isArray(d) ? d[0] : null;
-    if (v?.videoId) return { title: v.title, url: `https://youtu.be/${v.videoId}`, channel: v.author || 'Unknown', duration: v.lengthSeconds, views: v.viewCount || '', thumbnail: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` };
-  } catch {}
+  const tries = [
+    async () => {
+      const d = await getJson(`https://api.siputzx.my.id/api/search/youtube?query=${encodeURIComponent(q)}`);
+      const v = d?.data?.[0] || d?.result?.[0];
+      if (v?.url) return { title: v.title, url: v.url, channel: v.author?.name || v.author || 'Unknown', duration: v.duration || '', views: v.views || '', thumbnail: v.thumbnail };
+      return null;
+    },
+    async () => {
+      const d = await getJson(`https://api.agatz.xyz/api/ytsearch?message=${encodeURIComponent(q)}`);
+      const v = d?.data?.[0];
+      if (v?.url) return { title: v.title, url: v.url, channel: v.channel || 'Unknown', duration: v.duration || '', views: v.views || '', thumbnail: v.thumbnail };
+      return null;
+    },
+    async () => {
+      const d = await getJson(`https://api.ryzendesu.vip/api/search/youtube?query=${encodeURIComponent(q)}`);
+      const v = d?.result?.[0];
+      if (v?.url) return { title: v.title, url: v.url, channel: v.author || 'Unknown', duration: v.duration || '', views: v.views || '', thumbnail: v.thumbnail };
+      return null;
+    },
+    async () => {
+      const d = await getJson(`https://api.vreden.my.id/api/ytsearch?query=${encodeURIComponent(q)}`);
+      const v = d?.result?.[0] || d?.data?.[0];
+      if (v?.url || v?.link) return { title: v.title, url: v.url || v.link, channel: v.channel || v.author?.name || v.author || 'Unknown', duration: v.duration?.timestamp || v.duration || '', views: v.views || v.viewCount || '', thumbnail: v.thumbnail || v.thumb || v.image };
+      return null;
+    },
+    async () => {
+      const d = await getJson(`https://apis.davidcyriltech.my.id/search/youtube?query=${encodeURIComponent(q)}`);
+      const v = d?.result?.[0];
+      if (v?.url) return { title: v.title, url: v.url, channel: v.author || 'Unknown', duration: v.duration, views: v.views || '', thumbnail: v.thumbnail };
+      return null;
+    },
+    async () => {
+      const d = await getJson(`https://piped.video/api/v1/search?q=${encodeURIComponent(q)}&filter=videos`);
+      const v = Array.isArray(d) ? d[0] : null;
+      if (v?.url) return { title: v.title, url: `https://youtu.be/${v.url.split('/watch?v=')[1] || v.url}`, channel: v.uploaderName || 'Unknown', duration: v.duration || '', views: v.views || '', thumbnail: v.thumbnail };
+      return null;
+    },
+    async () => {
+      const d = await getJson(`https://iv.datura.network/api/v1/search?q=${encodeURIComponent(q)}&type=video`);
+      const v = Array.isArray(d) ? d[0] : null;
+      if (v?.videoId) return { title: v.title, url: `https://youtu.be/${v.videoId}`, channel: v.author || 'Unknown', duration: v.lengthSeconds, views: v.viewCount || '', thumbnail: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg` };
+      return null;
+    },
+  ];
+  for (const fn of tries) {
+    try { const r = await fn(); if (r?.url && !r.url.includes('results?search_query')) return r; } catch {}
+  }
   return { title: q, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, channel: 'YouTube Search', duration: '', views: '', thumbnail: null, isSearchOnly: true };
 }
 async function getYtMp3(url) {
   if (!url.includes('youtu')) return { dl: null };
-  let d = await getJson(`https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(url)}`, 30000);
-  let dl = d?.result?.download?.url || d?.result?.url || d?.result?.downloadUrl || null;
-  if (dl) return { dl };
-  d = await getJson(`https://apis.davidcyriltech.my.id/download/ytmp3?url=${encodeURIComponent(url)}`, 30000);
-  dl = d?.result?.download_url || d?.result?.url || null;
-  if (dl) return { dl };
+  const tries = [
+    `https://api.siputzx.my.id/api/dl/youtube/mp3?url=${encodeURIComponent(url)}`,
+    `https://api.agatz.xyz/api/ytmp3?url=${encodeURIComponent(url)}`,
+    `https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(url)}`,
+    `https://apis.davidcyriltech.my.id/download/ytmp3?url=${encodeURIComponent(url)}`,
+  ];
+  for (const u of tries) {
+    try {
+      const d = await getJson(u, 30000);
+      const dl = d?.data?.download || d?.data?.url || d?.result?.download?.url || d?.result?.url || d?.result?.download_url || d?.download || d?.url;
+      if (dl) return { dl };
+    } catch {}
+  }
   return { dl: null };
 }
 async function getYtMp4(url) {
   if (!url.includes('youtu')) return { dl: null };
-  let d = await getJson(`https://api.vreden.my.id/api/ytmp4?url=${encodeURIComponent(url)}`, 30000);
-  let dl = d?.result?.download?.url || d?.result?.url || d?.result?.downloadUrl || null;
-  if (dl) return { dl };
-  d = await getJson(`https://apis.davidcyriltech.my.id/download/ytmp4?url=${encodeURIComponent(url)}`, 30000);
-  dl = d?.result?.download_url || d?.result?.url || null;
-  if (dl) return { dl };
+  const tries = [
+    `https://api.siputzx.my.id/api/dl/youtube/mp4?url=${encodeURIComponent(url)}`,
+    `https://api.agatz.xyz/api/ytmp4?url=${encodeURIComponent(url)}`,
+    `https://api.vreden.my.id/api/ytmp4?url=${encodeURIComponent(url)}`,
+    `https://apis.davidcyriltech.my.id/download/ytmp4?url=${encodeURIComponent(url)}`,
+  ];
+  for (const u of tries) {
+    try {
+      const d = await getJson(u, 30000);
+      const dl = d?.data?.download || d?.data?.url || d?.result?.download?.url || d?.result?.url || d?.result?.download_url || d?.download || d?.url;
+      if (dl) return { dl };
+    } catch {}
+  }
   return { dl: null };
 }
 async function dlTikTok(url) {
@@ -228,8 +277,6 @@ cmd({ pattern: 'insta', desc: 'Instagram video', category: 'download' }, async (
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-// ✅ APK FROM apk.js - ADDED IN download.js - Aptoide - sends file, not just link
-// ✅ Replaces old vreden .apk + .apkdl
 cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc: 'Download APK via Aptoide', category: 'download' }, async (ctx) => {
   const { conn, mek, from, reply, text } = ctx;
   try {
@@ -237,18 +284,12 @@ cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc:
     if (!q) return reply(`*POUNDZ-MD* ✨\n\nWhich APK do you want, bro? 🤔\n\nUsage:\n.apk WhatsApp\n.apk TikTok\n.apk CapCut${FOOT}`);
     const apiUrl = `http://ws75.aptoide.com/api/7/apps/search/query=${encodeURIComponent(q)}/limit=1`;
     const { data } = await axios.get(apiUrl, { timeout: 20000 });
-    if (!data || !data.datalist || !data.datalist.list.length) {
-      return reply(`*POUNDZ-MD* 😔\n\nAPK not found for *${q}*, bro. Try another name.${FOOT}`);
-    }
+    if (!data || !data.datalist || !data.datalist.list.length) return reply(`*POUNDZ-MD* 😔\n\nAPK not found for *${q}*, bro. Try another name.${FOOT}`);
     const app = data.datalist.list[0];
     const appSize = (app.size / 1048576).toFixed(2);
     let caption = `*╭━━━〔 🦋 APK INFO 🦋 〕━━━┈⊷*\n*┃ 🦋 NAME: ${app.name.toUpperCase()}*\n*┃ 📦 SIZE : ${appSize} MB*\n*┃ 📦 PACK : ${app.package.toUpperCase()}*\n*┃ 📦 VER : ${app.file.vername}*\n*┃ 📱 BOT : +${getBotNum(conn)}*\n*┃ 👑 OWNER : +${getOwnerNum(conn)}*\n*╰━━━━━━━━━━━━━━━┈⊷*${FOOT}`;
     await conn.sendMessage(from, { image: { url: app.icon }, caption }, { quoted: mek });
-    await conn.sendMessage(from, {
-      document: { url: app.file.path || app.file.path_alt },
-      mimetype: 'application/vnd.android.package-archive',
-      fileName: `${app.name.toUpperCase()}.apk`
-    }, { quoted: mek });
+    await conn.sendMessage(from, { document: { url: app.file.path || app.file.path_alt }, mimetype: 'application/vnd.android.package-archive', fileName: `${app.name.toUpperCase()}.apk` }, { quoted: mek });
     try { await conn.sendMessage(from, { react: { text: '😍', key: mek.key } }); } catch {}
   } catch (err) {
     console.log('[POUNDZ] APK ERROR:', err.message);
@@ -280,4 +321,4 @@ cmd({ pattern: 'gitclone', desc: 'Github zip', category: 'download' }, async (ct
   } catch { reply(`*POUNDZ-MD* 😭\n\nGomen, it failed${FOOT}`); }
 });
 
-console.log('[POUNDZ] plugins/download.js loaded - TIMEOUTS - 4 YT FALLBACKS - APTOIDE APK IN - AUTO-DETECT BOT=OWNER');
+console.log('[POUNDZ] plugins/download.js loaded - 7 YT FALLBACKS - APTOIDE APK - AUTO-DETECT');
