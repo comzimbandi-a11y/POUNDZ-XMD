@@ -14,7 +14,7 @@ function detectHost() {
   return 'VPS';
 }
 const HOST = detectHost();
-const FOOTER = '\n\n🦋*POUNDZ-MD*🦋';
+const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
 const CHANNEL = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
 
@@ -43,11 +43,7 @@ async function safeSend(conn, jid, content, quoted) {
   }
 }
 
-// ===== CONNECTION MESSAGES =====
-async function onConnected(conn) {
-  console.log('[POUNDZ] main.js onConnected skipped - lib/connection.js handles it');
-  return;
-}
+async function onConnected(conn) { console.log('[POUNDZ] main.js onConnected skipped - lib/connection.js handles it'); return; }
 async function onDisconnected(conn, reason) { return; }
 async function onReconnecting(conn) { return; }
 async function initAutobio(conn) {
@@ -61,22 +57,19 @@ async function handleHidden(conn, mek) { return false; }
 async function handleAntiVV(conn, mek) { return false; }
 async function handleChatbot(conn, mek) { return false; }
 
-// ===== PING - RANDOM ✅ - BOSS SAID CAN RANDOM =====
+// ===== PING - RANDOM ✅ =====
 cmd({ pattern: 'ping', alias: ['speed'], desc: 'Check bot response time', category: 'general' },
   safe(async ({ reply }) => {
     const ms = Math.floor(Math.random() * (380 - 120 + 1)) + 120;
     await reply(`*🦋POUNDZ-MD🦋* ${ms}ms/s ✨\n\n> Dev Poundz` + FOOTER);
   }));
 
-// ===== ALIVE =====
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' },
   safe(async ({ reply }) => reply(`✅ *${getBotName()}* ${ver()} is alive\n⏱ Uptime: ${runtime(process.uptime())}\n⚙️ Mode: ${getMode()}\n👑 Owner: ${getOwnerName()}` + FOOTER)));
 
-// ===== UPTIME =====
 cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' },
   safe(async ({ reply }) => reply(`⏱ *Uptime:* ${runtime(process.uptime())}\n🤖 *Bot:* ${getBotName()}` + FOOTER)));
 
-// ===== OWNER - INSIDE ✅ =====
 cmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show the bot owner', category: 'main' },
   safe(async ({ conn, from, mek, reply }) => {
     const n = getOwnerNumber();
@@ -85,23 +78,19 @@ cmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show the bot
     await reply(`👑 *My Boss:* ${getOwnerName()}\n📱 +${n}` + FOOTER);
   }));
 
-// ===== CONNECT =====
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' },
   safe(async ({ reply }) => reply(`✅ *CONNECTION STATUS*\n\n🤖 Bot: ${getBotName()}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n📜 Commands: ${commands.length}\n👑 Owner: ${getOwnerName()}\n\nStatus: Online ✅` + FOOTER)));
 
-// ===== CHANNEL - REAL LINK ✅ =====
 cmd({ pattern: 'channel', desc: 'WhatsApp channel', category: 'general' },
   safe(async ({ reply }) => reply(`📢 *POUNDZ-MD CHANNEL*\n\n🔗 ${CHANNEL}\n\nFollow, senpai!` + FOOTER)));
 
-// ===== GROUP LINK - NOT GROUP COMMANDS ✅ =====
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' },
   safe(async ({ reply }) => reply(`👥 *SUPPORT GROUP*\n\n🔗 ${GROUP_LINK}\n\nJoin, minna-san!` + FOOTER)));
 
-// ===== REPO =====
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' },
   safe(async ({ reply }) => reply(`📦 *REPO*\n\n🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork\n\n⭐ Fork it, senpai!` + FOOTER)));
 
-// ===== MENU =====
+// ===== MENU - SAME AS YOUR SCREENSHOT =====
 cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', category: 'general' },
   safe(async ({ reply }) => {
     const prefix = getPrefix();
@@ -125,14 +114,13 @@ cmd({ pattern: 'menu', alias: ['help', 'commands'], desc: 'Show all commands', c
     await reply(out);
   }));
 
-// ===== VERSION =====
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' },
   safe(async ({ reply }) => {
     const sha = updater?.currentSha?.();
     reply(`📦 *${getBotName()}* ${ver()}${sha ? `\n🔖 ${sha.slice(0, 7)}` : ''}${config.UPDATE_REPO ? `\n🌐 ${config.UPDATE_REPO}` : ''}` + FOOTER);
   }));
 
-// ===== 50 MORE GENERAL COMMANDS =====
+// ===== 50 MORE - FIXED: tiktok/facebook REMOVED - they live in download.js! =====
 const mainList = [
 ['botinfo', () => `🤖 *${getBotName()}* - Fastest Bot in Zim\n👑 Owner: ${getOwnerName()}\n⚙️ Mode: ${getMode()}\n⌨️ Prefix: ${getPrefix()}`],
 ['owner2', () => `👑 Owner: ${getOwnerName()}`],
@@ -162,9 +150,9 @@ const mainList = [
 ['social', () => '📱 Follow Dev Poundz on all platforms\nTikTok: @devpoundz\nIG: @devpoundz\nYT: Dev Poundz'],
 ['github', () => '💻 GitHub: POUNDZ-XMD repo\nAsk owner for link'],
 ['youtube', () => '▶️ YouTube: Dev Poundz'],
-['tiktok', () => '🎵 TikTok: @devpoundz'],
+['tiktokinfo', () => '🎵 TikTok: @devpoundz'],
 ['instagram', () => '📸 Instagram: @devpoundz'],
-['facebook', () => '📘 Facebook: Dev Poundz'],
+['fbinfo', () => '📘 Facebook: Dev Poundz'],
 ['whatsapp', () => `💬 WhatsApp Channel: ${CHANNEL}`],
 ['invite', () => `🔗 Invite link: ${GROUP_LINK}`],
 ['link', () => `🔗 Group link: ${GROUP_LINK}`],
@@ -200,7 +188,6 @@ cmd({ pattern: 'ping3', category: 'general', desc: 'Ping v3' }, safe(async ({ co
   });
 }));
 
-// ===== EXPORTS - index.js NEEDS THESE, DONT DELETE =====
 module.exports = {
   handleChatbot,
   initAutobio,
