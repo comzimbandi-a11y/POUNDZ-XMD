@@ -1,6 +1,6 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FIXED: VV called + autobio single timer + autostatus + bot off + HOST auto
+ * FINAL: VV + autobio + autostatus + bot off + antilink + antidelete + autoreact + typing + chatbot
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +23,6 @@ const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
 const { onConnected } = require('./lib/connection');
 
-// ✅ HOST AUTO-DETECT - was hardcoded 'Panel'
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
   if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
@@ -34,6 +33,7 @@ function detectHost() {
 }
 const HOST = detectHost();
 const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
+const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
 
 function runtime(s) {
   s = Math.floor(s);
@@ -46,15 +46,11 @@ function runtime(s) {
 process.on('uncaughtException', (e) => console.error('Uncaught exception:', e.message));
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e.message));
 
-// ---- load plugins RECURSIVELY ----
 const pluginDir = path.join(__dirname, 'plugins');
 function loadPlugins(dir) {
   for (const file of fs.readdirSync(dir)) {
     const full = path.join(dir, file);
-    if (fs.statSync(full).isDirectory()) {
-      loadPlugins(full);
-      continue;
-    }
+    if (fs.statSync(full).isDirectory()) { loadPlugins(full); continue; }
     if (!file.endsWith('.js')) continue;
     try { require(full); }
     catch (e) { console.error(`Failed to load plugin ${full}:`, e.message); }
@@ -75,19 +71,22 @@ async function getGroupMeta(conn, jid) {
   if (data) metaCache.set(jid, { t: Date.now(), data });
   return data;
 }
-
 function sameUser(p, jid) {
   const n = num(jid);
   return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n);
 }
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
+// Per-group key - matches group.js ✅
+const gget = (from, k) => settings.get(`${k}_${from}`);
+// Cache for antidelete
+const msgCache = new Map();
+const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
   const from = mek.key.remoteJid;
   if (!from) return;
 
-  // ✅ FIXED: autostatus - was checking 'autoreadstatus' which settings.js never sets
   if (from === 'status@broadcast') {
     if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') {
       await conn.readMessages([mek.key]).catch(() => {});
@@ -95,20 +94,15 @@ async function handleMessage(conn, mek) {
     return;
   }
 
-  // ✅ FIXED: VV auto-reveal - was NEVER called before!
+  // Save for antidelete BEFORE anything deletes it
+  try { msgCache.set(mek.key.id, { from, mek, at: Date.now() }); if (msgCache.size > 500) { const k = msgCache.keys().next().value; msgCache.delete(k); } } catch {}
+
+  // VV auto-reveal
   try {
     if (mainHandler?.handleAntiVV) {
       const revealed = await mainHandler.handleAntiVV(conn, mek);
-      if (revealed) return; // VV already handled, don't run as command
+      if (revealed) return;
     }
-  } catch {}
-
-  // ✅ FIXED: hidden / chatbot hooks from main.js
-  try {
-    if (mainHandler?.handleHidden && await mainHandler.handleHidden(conn, mek)) return;
-  } catch {}
-  try {
-    if (mainHandler?.handleChatbot && await mainHandler.handleChatbot(conn, mek)) return;
   } catch {}
 
   const message = unwrap(mek.message);
@@ -118,7 +112,7 @@ async function handleMessage(conn, mek) {
     ? conn.user.id
     : (isGroup ? (mek.key.participant || mek.key.participantAlt) : (mek.key.remoteJidAlt || from));
   const senderNum = num(senderJid);
-  const isOwner = mek.key.fromMe || (config.OWNER_NUMBERS || []).includes(senderNum);
+  const isOwner = mek.key.fromMe || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
 
   const reply = (text, extra = {}) =>
     conn.sendMessage(from, { text, ...extra }, { quoted: mek }).catch(() => {});
@@ -132,6 +126,35 @@ async function handleMessage(conn, mek) {
     const admins = participants.filter((p) => p.admin);
     isAdmin = admins.some((p) => sameUser(p, senderJid));
     isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid));
+  }
+
+  // ✅ ANTILINK - per-group, admin/owner exempt
+  if (isGroup && !isAdmin && !isOwner && !mek.key.fromMe) {
+    const mode = gget(from, 'antilink') || settings.get('antilink');
+    const hasLink = /https?:\/\/|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|discord\.gg/i.test(body);
+    if (mode && mode !== 'off' && hasLink) {
+      try { await conn.sendMessage(from, { delete: mek.key }).catch(() => {}); } catch {}
+      if (mode === 'kick' && isBotAdmin) {
+        await conn.groupParticipantsUpdate(from, [senderJid], 'remove').catch(() => {});
+        await conn.sendMessage(from, { text: `🚫 @${senderNum} removed for sending link${FOOTER}`, mentions: [senderJid] }).catch(() => {});
+      } else if (mode === 'warn') {
+        await conn.sendMessage(from, { text: `⚠️ @${senderNum} no links allowed here!${FOOTER}`, mentions: [senderJid] }).catch(() => {});
+      } else if (mode === 'delete' || mode === 'on') {
+        await conn.sendMessage(from, { text: `🚫 @${senderNum} link deleted - antilink is ON${FOOTER}`, mentions: [senderJid] }).catch(() => {});
+      }
+      return;
+    }
+  }
+
+  // ✅ AUTOREACT + TYPING / RECORDING presence
+  if (!mek.key.fromMe) {
+    try {
+      if (isOn(settings.get('autoreact'))) {
+        await conn.sendMessage(from, { react: { text: REACTS[Math.floor(Math.random() * REACTS.length)], key: mek.key } }).catch(() => {});
+      }
+      if (isOn(settings.get('autotyping'))) await conn.sendPresenceUpdate('composing', from).catch(() => {});
+      else if (isOn(settings.get('autorecord'))) await conn.sendPresenceUpdate('recording', from).catch(() => {});
+    } catch {}
   }
 
   const prefix = settings.get('prefix') || '.';
@@ -152,12 +175,20 @@ async function handleMessage(conn, mek) {
     try { await hook(ctx); } catch (e) { console.error('Hook error:', e.message); }
   }
 
-  if (!isCmd || !name) return;
+  if (!isCmd || !name) {
+    // ✅ CHATBOT - only when no command, not in group unless mentioned, chatbot ON
+    if (isOn(settings.get('chatbot')) && body && !isGroup) {
+      try {
+        const res = await fetch(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(body)}`).then(r => r.json()).catch(() => null);
+        const ans = res?.result?.answer || res?.result || res?.answer;
+        if (ans) await reply(String(ans) + FOOTER);
+      } catch {}
+    }
+    return;
+  }
 
-  // ✅ FIXED: .bot off - was ignored, bot stayed awake
-  if (isOn(settings.get('botOff')) && !isOwner) return;
-  if (isOn(settings.get('botOff')) && isOwner && name !== 'bot') {
-    // Owner can still wake it with .bot on, other cmds stay asleep
+  if (isOn(settings.get('botOff'))) {
+    if (!isOwner) return;
     if (name !== 'bot') return;
   }
 
@@ -219,12 +250,7 @@ async function start() {
       console.log(`💬 QUOTE: ${BOT_QUOTE}`);
 
       setTimeout(async () => {
-        try {
-          await onConnected(conn, settings, runtime);
-        } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
-
-        // ✅ FIXED: autobio ONLY here - main.js owns the timer, index does NOT set BOT_QUOTE after it
-        // If autobio is OFF, use static quote. If ON, initAutobio() will update every 60s itself.
+        try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
         try {
           if (mainHandler && typeof mainHandler.initAutobio === 'function') {
             await mainHandler.initAutobio(conn);
@@ -236,10 +262,9 @@ async function start() {
         } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
 
-      if (settings.get('alwaysOnline') === 'on' || isOn(settings.get('alwaysOnline'))) {
+      if (isOn(settings.get('alwaysOnline'))) {
         conn.sendPresenceUpdate('available').catch(()=>{});
       }
-      // ✅ REMOVED: old 60s interval that called initAutobio() again - main.js already has its own timer
     }
 
     if (connection === 'close') {
@@ -266,6 +291,23 @@ async function start() {
     }
   });
 
+  // ✅ ANTIDELETE - resend deleted message to owner / chat
+  conn.ev.on('messages.update', async (updates) => {
+    try {
+      if (!isOn(settings.get('antidelete')) && settings.get('antidelete') !== 'chat' && settings.get('antidelete') !== 'dm') return;
+      for (const u of updates) {
+        if (u.update?.message === null) {
+          const saved = msgCache.get(u.key.id);
+          if (!saved) continue;
+          const target = settings.get('antidelete') === 'dm' ? `${config.OWNER_NUMBERS?.[0]}@s.whatsapp.net` : saved.from;
+          const sender = saved.mek.key.participant || saved.mek.key.remoteJid;
+          await conn.sendMessage(target, { text: `👁️ *ANTIDELETE CAUGHT!*\n@${num(sender)} deleted a message in ${saved.from === target ? 'DM' : saved.from}${FOOTER}`, mentions: [sender] }).catch(() => {});
+          await conn.forwardMessage(target, saved.mek, false).catch(() => {});
+        }
+      }
+    } catch {}
+  });
+
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
     try {
@@ -279,7 +321,7 @@ async function start() {
   });
 
   conn.ev.on('call', async (calls) => {
-    if (settings.get('anticall') !== 'on' && !isOn(settings.get('anticall'))) return;
+    if (!isOn(settings.get('anticall'))) return;
     for (const call of calls) {
       if (call.status !== 'offer') continue;
       await conn.rejectCall(call.id, call.from).catch(() => {});
