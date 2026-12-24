@@ -1,6 +1,6 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FIXED: VV quoted + Owner = Connected number + Antidelete DM
+ * FIXED: SAME-NUMBER TEST - append + VV quoted + Owner = Connected number
  */
 const fs = require('fs');
 const path = require('path');
@@ -80,14 +80,12 @@ const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const gget = (from, k) => settings.get(`${k}_${from}`);
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
+const seenIds = new Set();
 
-// ✅ FIXED: normalize quoted - main.js expects quoted.message
-// getQuoted can return {imageMessage} OR {message:{imageMessage}} - make both work
 function normalizeQuoted(mek, message) {
   const q = getQuoted(mek, message);
   if (!q) return null;
   if (q.message) return q;
-  // ✅ q is already the message content - wrap it
   return { message: q };
 }
 
@@ -95,6 +93,11 @@ async function handleMessage(conn, mek) {
   if (!mek.message) return;
   const from = mek.key.remoteJid;
   if (!from) return;
+
+  // ✅ LOOP-GUARD: don't reply to bot's own replies (they come back as 'append')
+  // Bot replies contain FOOTER, your .ping does not
+  const _earlyBody = getBody(unwrap(mek.message)) || '';
+  if (mek.key.fromMe && _earlyBody.includes('Powered by') && _earlyBody.includes('POUNDZ-MD')) return;
 
   if (from === 'status@broadcast') {
     if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') {
@@ -119,8 +122,6 @@ async function handleMessage(conn, mek) {
     ? conn.user.id
     : (isGroup ? (mek.key.participant || mek.key.participantAlt) : (mek.key.remoteJidAlt || from));
   const senderNum = num(senderJid);
-  // ✅ FIXED: Owner = Connected number = Bot number - NO hardcoded config
-  // fromMe = you sent from bot number, senderNum === botNum = owner, config as fallback
   const botNum = getBotNum(conn);
   const isOwner = mek.key.fromMe || senderNum === botNum || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
 
@@ -232,7 +233,7 @@ async function start() {
       creds: state.creds,
       keys: makeCacheableSignalKeyStore(state.keys, logger),
     },
-    markOnlineOnConnect: false,
+    markOnlineOnConnect: true,
   });
 
   if (!state.creds.registered && config.PAIR_NUMBER) {
@@ -291,9 +292,13 @@ async function start() {
     }
   });
 
+  // ✅ FIXED SAME-NUMBER: accept 'notify' (others) + 'append' (your own Message-yourself)
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+    if (type !== 'notify' && type !== 'append') return;
     for (const mek of messages) {
+      if (seenIds.has(mek.key.id)) continue;
+      seenIds.add(mek.key.id);
+      if (seenIds.size > 1000) seenIds.clear();
       try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
     }
   });
@@ -305,7 +310,6 @@ async function start() {
         if (u.update?.message === null) {
           const saved = msgCache.get(u.key.id);
           if (!saved) continue;
-          // ✅ FIXED: DM target = bot number, not config[0] (was undefined@...)
           const botNum = getBotNum(conn);
           const target = settings.get('antidelete') === 'dm' ? `${botNum}@s.whatsapp.net` : saved.from;
           const sender = saved.mek.key.participant || saved.mek.key.remoteJid;
