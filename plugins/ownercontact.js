@@ -1,12 +1,23 @@
+// plugins/owner.js - STRONG - OWNS .owner, no duplicate in main.js
 const { cmd } = require('../lib/registry');
+const settings = require('../lib/settings');
+const { num } = require('../lib/utils');
+const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
 
-cmd({ pattern: 'owner', alias: ['creator','boss'], desc: 'Owner contact', category: 'main' },
+cmd({ pattern: 'owner', alias: ['creator', 'boss', 'poundz', 'dev'], desc: 'Owner contact', category: 'main' },
 async ({ conn, mek, reply }) => {
-  const number = '263776196948';
-  const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:POUNDZ 🦋\nTEL;type=CELL;type=VOICE;waid=${number}:+${number}\nEND:VCARD`;
+  // ✅ STRONG: bot number is ALWAYS owner + setowner number if set
+  const botNum = num(conn?.user?.id || '') || '263776196948';
+  const extra = settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : '';
+  const number = botNum; // POUNDZ = bot number
+  const name = settings.get('ownerName') || 'POUNDZ 🦋';
+  const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${name}\nTEL;type=CELL;type=VOICE;waid=${number}:+${number}\nEND:VCARD`;
   await conn.sendMessage(mek.key.remoteJid, {
-    contacts: { displayName: 'POUNDZ 🦋', contacts: [{ vcard }] }
+    contacts: { displayName: name, contacts: [{ vcard }] }
   }, { quoted: mek });
-  await reply(`👑 *Owner:* POUNDZ 🦋\n📞 +${number}`);
+  let text = `👑 *Owner:* ${name}\n📞 +${number}\n🤖 *Bot:* +${botNum}`;
+  if (extra && extra !== number) text += `\n📞 *Extra Owner:* +${extra}`;
+  text += `\n\n💬 Text him for bot help, don't spam ❤️`;
+  await reply(text + FOOT);
 });
-console.log('[POUNDZ] ownerContact.js loaded');
+console.log('[POUNDZ] plugins/owner.js loaded - OWNS .owner - no duplicate');
