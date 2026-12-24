@@ -1,6 +1,6 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FIXED: SAME-NUMBER TEST - append + VV quoted + Owner = Connected number
+ * FIXED: EVERY CMD REACTS + AUTOREACT + SAME-NUMBER append
  */
 const fs = require('fs');
 const path = require('path');
@@ -81,6 +81,19 @@ const gget = (from, k) => settings.get(`${k}_${from}`);
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
+// ✅ EVERY COMMAND REACTION - covers ALL plugins (download.js, group.js, etc)
+const CMD_REACTS = {
+  ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋',
+  alive: '✅', uptime: '⏱️', owner: '👑', poundz: '👑', dev: '👑', creator: '👑',
+  play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬',
+  apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦',
+  vv: '👁️', viewonce: '👁️', view: '👁️', open: '👁️', reveal: '👁️',
+  dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵',
+  fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦',
+  sticker: '🎨', s: '🎨', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️',
+  group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', botnumber: '📱', botnum: '📱',
+  channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦',
+};
 
 function normalizeQuoted(mek, message) {
   const q = getQuoted(mek, message);
@@ -94,8 +107,6 @@ async function handleMessage(conn, mek) {
   const from = mek.key.remoteJid;
   if (!from) return;
 
-  // ✅ LOOP-GUARD: don't reply to bot's own replies (they come back as 'append')
-  // Bot replies contain FOOTER, your .ping does not
   const _earlyBody = getBody(unwrap(mek.message)) || '';
   if (mek.key.fromMe && _earlyBody.includes('Powered by') && _earlyBody.includes('POUNDZ-MD')) return;
 
@@ -156,15 +167,24 @@ async function handleMessage(conn, mek) {
     }
   }
 
-  if (!mek.key.fromMe) {
-    try {
-      if (isOn(settings.get('autoreact'))) {
-        await conn.sendMessage(from, { react: { text: REACTS[Math.floor(Math.random() * REACTS.length)], key: mek.key } }).catch(() => {});
-      }
+  // ✅ EVERY COMMAND REACTS + AUTOREACT - FIXED - works for same-number (fromMe) too
+  const _prefixEarly = settings.get('prefix') || '.';
+  const _isCmdEarly = body.startsWith(_prefixEarly);
+  try {
+    if (_isCmdEarly) {
+      // ✅ Commands ALWAYS react, even if autoreact OFF, even if fromMe
+      const _cmdName = body.slice(_prefixEarly.length).trim().split(/\s+/)[0]?.toLowerCase() || '';
+      const emoji = CMD_REACTS[_cmdName] || '🔥';
+      await conn.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
+    } else if (isOn(settings.get('autoreact'))) {
+      // ✅ Normal messages - only if autoreact ON
+      await conn.sendMessage(from, { react: { text: REACTS[Math.floor(Math.random() * REACTS.length)], key: mek.key } }).catch(() => {});
+    }
+    if (!mek.key.fromMe) {
       if (isOn(settings.get('autotyping'))) await conn.sendPresenceUpdate('composing', from).catch(() => {});
       else if (isOn(settings.get('autorecord'))) await conn.sendPresenceUpdate('recording', from).catch(() => {});
-    } catch {}
-  }
+    }
+  } catch {}
 
   const prefix = settings.get('prefix') || '.';
   const isCmd = body.startsWith(prefix);
@@ -292,7 +312,6 @@ async function start() {
     }
   });
 
-  // ✅ FIXED SAME-NUMBER: accept 'notify' (others) + 'append' (your own Message-yourself)
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify' && type !== 'append') return;
     for (const mek of messages) {
