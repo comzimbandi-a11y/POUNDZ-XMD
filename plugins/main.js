@@ -67,7 +67,6 @@ async function downloadBuffer(conn, msgObj, type) {
   for await (const chunk of stream) buf = Buffer.concat([buf, chunk]);
   return buf;
 }
-// ✅ FIXED revealVV - handles View Once AND normal photo/video/audio
 async function revealVV(conn, jid, mek, fullMsg) {
   let inner = fullMsg;
   if (inner?.message) inner = inner.message;
@@ -137,30 +136,69 @@ async function handleAntiVV(conn, mek) {
 }
 async function handleChatbot(conn, mek) { return false; }
 
+// ✅ MENU V3 - WITH IMAGE - FIXED
 cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show menu', category: 'general' },
-  safe(async ({ conn, reply }) => {
+  safe(async ({ conn, from, mek, reply }) => {
     try {
+      const botNum = getBotNum(conn);
       const byCat = {};
       for (const c of commands) {
         const cat = (c.category || 'general').toLowerCase();
         if (!byCat[cat]) byCat[cat] = [];
         byCat[cat].push(c.pattern);
       }
-      let text = `🦋 *POUNDZ-MD MENU* 🦋\n\n📱 Bot: +${getBotNum(conn)}\n👑 Owner: +${getOwnerNum(conn)}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n📜 Total: ${commands.length} commands\n\n`;
-      for (const [cat, list] of Object.entries(byCat)) {
-        text += `*╭── ${cat.toUpperCase()} ──*\n`;
-        for (const p of list) text += `│ • .${p}\n`;
-        text += `*╰──────────────*\n\n`;
+      const emojis = { general: '🏠', main: '👑', download: '📥', owner: '🔐', group: '👥', fun: '🎮', tools: '🛠️', ai: '🤖', sticker: '🎨', search: '🔍', settings: '⚙️', anime: '🎌', game: '🎯', music: '🎵' };
+      const getEmoji = (cat) => emojis[cat] || '✨';
+      let text = `╭━━━〔 🦋 *POUNDZ-MD* 🦋 〕━━━┈⊷\n`;
+      text += `┃ 🤖 *BOT:* POUNDZ-MD ${ver()}\n`;
+      text += `┃ 📱 *BOT:* +${botNum}\n`;
+      text += `┃ 👑 *OWNER:* ${getOwnerName()} +${getOwnerNum(conn)}\n`;
+      text += `┃ ⚙️ *MODE:* ${getMode().toUpperCase()}\n`;
+      text += `┃ 🖥️ *HOST:* ${HOST}\n`;
+      text += `┃ ⏱ *UPTIME:* ${runtime(process.uptime())}\n`;
+      text += `┃ 🕑 *TIME:* ${getHarareTime()} | 📅 ${getHarareDate()}\n`;
+      text += `┃ 📜 *COMMANDS:* ${commands.length}\n`;
+      text += `╰━━━━━━━━━━━━━━━━━━┈⊷\n\n`;
+      const order = ['general', 'main', 'download', 'group', 'fun', 'tools', 'ai', 'sticker', 'search', 'settings', 'anime', 'game', 'music', 'owner'];
+      const sortedCats = Object.keys(byCat).sort((a, b) => {
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        if (ia === -1 && ib === -1) return a.localeCompare(b);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+      for (const cat of sortedCats) {
+        text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`;
+        for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`;
+        text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`;
       }
-      text += `Type .<command> to use, e.g. .ping`;
-      await reply(text + FOOTER);
+      text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n`;
+      text += `┃ ➤ Type .<command>\n`;
+      text += `┃ ➤ Example: *.ping*  *.play faded*\n`;
+      text += `┃ ➤ *.apk whatsapp*  *.menu*\n`;
+      text += `╰━━━━━━━━━━━━━━━┈⊷\n`;
+      text += `╭━━━〔 📢 *LINKS* 〕━━━┈⊷\n`;
+      text += `┃ 📢 Channel: ${CHANNEL}\n`;
+      text += `┃ 👥 Group: ${GROUP_LINK}\n`;
+      text += `╰━━━━━━━━━━━━━━━┈⊷`;
+      text += FOOTER;
+      let imgUrl = 'https://i.ibb.co/5g8K6zJ/poundz.jpg';
+      try {
+        const botJid = conn.user.id.split(':')[0] + '@s.whatsapp.net';
+        const pfp = await conn.profilePictureUrl(botJid, 'image').catch(() => null);
+        if (pfp) imgUrl = pfp;
+      } catch {}
+      try {
+        await conn.sendMessage(from, { image: { url: imgUrl }, caption: text }, { quoted: mek });
+      } catch {
+        await reply(text);
+      }
     } catch (e) {
       console.log('[POUNDZ] MENU ERROR:', e.message);
-      await reply(`🦋 *POUNDZ-MD MENU*\n\n📱 Bot: +${getBotNum(conn)}\n\n.ping - speed\n.alive - alive\n.owner - owner\n.botnumber - bot number\n.play <song> - song\n.video <name> - video\n.apk <app> - apk\n.vv - view once (reply)\n.kick - kick (group admin)\n.tagall - tag all\n.menu - this menu` + FOOTER);
+      await reply(`🦋 *POUNDZ-MD MENU*\n\n📱 Bot: +${getBotNum(conn)}\n\n.ping - speed\n.alive - alive\n.owner - owner\n.play <song> - song\n.video <name> - video\n.apk <app> - apk\n.vv - view once (reply)\n.kick - kick\n.tagall - tag all\n.menu - this menu` + FOOTER);
     }
   }));
 
-// ✅ VV FIXED - tries quoted.message OR quoted OR contextInfo
 cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'open', 'reveal'], desc: 'Retrieve view-once media (Owner only)', category: 'owner' },
   safe(async ({ conn, from, mek, reply, quoted, isOwner }) => {
     try { await conn.sendMessage(from, { react: { text: '🥺', key: mek.key } }).catch(() => {}); } catch {}
@@ -237,4 +275,4 @@ cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ 
 }));
 
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum };
-console.log(`[POUNDZ] plugins/main.js loaded - SLIM - HOST:${HOST} - MENU IN MAIN - VV FIXED ANY PHOTO - AUTO-DETECT`);
+console.log(`[POUNDZ] plugins/main.js loaded - MENU V3 WITH IMAGE - VV FIXED - AUTO-DETECT`);
