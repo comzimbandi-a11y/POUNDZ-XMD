@@ -1,6 +1,7 @@
 /**
  * POUNDZ-XD - WhatsApp bot (Baileys)
- * FINAL: EVERY CMD REACTS + AUTOREACT + BANNED + AUTOREAD + ANTICALL BLOCK
+ * FINAL STRONG: NO DUPLICATES - protection.js owns antilink/antibadword/antidelete
+ * STRONG APIs: main.js getAiReply chain
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,8 +35,8 @@ const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Pou
 const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
 const getBotNum = (conn) => num(conn?.user?.id || '');
 function runtime(s) { s = Math.floor(s); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return `${h}h ${m}m ${sec}s`; }
-process.on('uncaughtException', (e) => console.error('Uncaught exception:', e.message));
-process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e.message));
+process.on('uncaughtException', (e) => console.log('[POUNDZ] Uncaught (bot stays online):', e.message));
+process.on('unhandledRejection', (e) => console.log('[POUNDZ] Unhandled rejection (bot stays online):', e?.message || e));
 const pluginDir = path.join(__dirname, 'plugins');
 function loadPlugins(dir) {
   for (const file of fs.readdirSync(dir)) {
@@ -54,11 +55,9 @@ const metaCache = new Map();
 async function getGroupMeta(conn, jid) { const hit = metaCache.get(jid); if (hit && Date.now() - hit.t < 60_000) return hit.data; const data = await conn.groupMetadata(jid).catch(() => null); if (data) metaCache.set(jid, { t: Date.now(), data }); return data; }
 function sameUser(p, jid) { const n = num(jid); return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n); }
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
-const gget = (from, k) => settings.get(`${k}_${from}`);
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
-// ✅ FIXED: removed open:'👁️' - .open is group open, not view-once
 const CMD_REACTS = {
   ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋',
   alive: '✅', uptime: '⏱️', owner: '👑', poundz: '👑', dev: '👑', creator: '👑',
@@ -71,6 +70,7 @@ const CMD_REACTS = {
   group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', botnumber: '📱', botnum: '📱',
   channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦',
   hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦',
+  apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬',
 };
 function normalizeQuoted(mek, message) { const q = getQuoted(mek, message); if (!q) return null; if (q.message) return q; return { message: q }; }
 async function handleMessage(conn, mek) {
@@ -83,6 +83,7 @@ async function handleMessage(conn, mek) {
     if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') { await conn.readMessages([mek.key]).catch(() => {}); }
     return;
   }
+  // ✅ msgCache ONLY for protection.js antidelete - index.js does NOT also send antidelete (no double)
   try { msgCache.set(mek.key.id, { from, mek, at: Date.now() }); if (msgCache.size > 500) { const k = msgCache.keys().next().value; msgCache.delete(k); } } catch {}
   try { if (mainHandler?.handleAntiVV) { const revealed = await mainHandler.handleAntiVV(conn, mek); if (revealed) return; } } catch {}
   const message = unwrap(mek.message);
@@ -91,13 +92,13 @@ async function handleMessage(conn, mek) {
   const senderJid = mek.key.fromMe ? conn.user.id : (isGroup ? (mek.key.participant || mek.key.participantAlt) : (mek.key.remoteJidAlt || from));
   const senderNum = num(senderJid);
   const botNum = getBotNum(conn);
-  const isOwner = mek.key.fromMe || senderNum === botNum || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
-  // ✅ FIXED: BANNED check - .ban in owner.js now actually works
+  // ✅ STRONG OWNER - bot + setowner + config
+  const extraOwner = settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : '';
+  const isOwner = mek.key.fromMe || senderNum === botNum || senderNum === extraOwner || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
   if (!isOwner && !mek.key.fromMe) {
     const banned = settings.get('banned') || [];
     if (banned.includes(senderJid) || banned.includes(senderNum + '@s.whatsapp.net') || banned.includes(senderNum)) return;
   }
-  // ✅ FIXED: AUTOREAD - .autoread on now actually marks read
   if (isOn(settings.get('autoread')) && !mek.key.fromMe) { await conn.readMessages([mek.key]).catch(() => {}); }
   const reply = (text, extra = {}) => conn.sendMessage(from, { text, ...extra }, { quoted: mek }).catch(() => {});
   let participants = []; let isAdmin = false; let isBotAdmin = false;
@@ -108,26 +109,7 @@ async function handleMessage(conn, mek) {
     isAdmin = admins.some((p) => sameUser(p, senderJid));
     isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid));
   }
-  if (isGroup && !isAdmin && !isOwner && !mek.key.fromMe) {
-    const mode = gget(from, 'antilink') || settings.get('antilink');
-    const hasLink = /https?:\/\/|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|discord\.gg/i.test(body);
-    if (mode && mode !== 'off' && hasLink) {
-      try { await conn.sendMessage(from, { delete: mek.key }).catch(() => {}); } catch {}
-      if (mode === 'kick' && isBotAdmin) { await conn.groupParticipantsUpdate(from, [senderJid], 'remove').catch(() => {}); await conn.sendMessage(from, { text: `🚫 @${senderNum} removed for sending link${FOOTER}`, mentions: [senderJid] }).catch(() => {}); }
-      else if (mode === 'warn') { await conn.sendMessage(from, { text: `⚠️ @${senderNum} no links allowed here!${FOOTER}`, mentions: [senderJid] }).catch(() => {}); }
-      else if (mode === 'delete' || mode === 'on') { await conn.sendMessage(from, { text: `🚫 @${senderNum} link deleted - antilink is ON${FOOTER}`, mentions: [senderJid] }).catch(() => {}); }
-      return;
-    }
-    // ✅ ANTIBADWORD - per-group, real delete (group.js hook also does this, this is backup)
-    const bw = gget(from, 'antibadword');
-    const BAD = ['fuck', 'shit', 'bitch', 'porn', 'xxx', 'dick', 'pussy'];
-    if (bw && bw !== 'off' && BAD.some(w => body.toLowerCase().includes(w))) {
-      await conn.sendMessage(from, { delete: mek.key }).catch(() => {});
-      if (bw === 'kick' && isBotAdmin) await conn.groupParticipantsUpdate(from, [senderJid], 'remove').catch(() => {});
-      else await conn.sendMessage(from, { text: `🚫 @${senderNum} bad word deleted!${FOOTER}`, mentions: [senderJid] }).catch(() => {});
-      return;
-    }
-  }
+  // ✅ NO antilink / antibadword here - protection.js owns them, no double-delete
   const _prefixEarly = settings.get('prefix') || '.';
   const _isCmdEarly = body.startsWith(_prefixEarly);
   try {
@@ -151,8 +133,12 @@ async function handleMessage(conn, mek) {
   const ctx = { conn, mek, message, from, body, args, text, name, prefix, isGroup, isOwner, isAdmin, isBotAdmin, participants, sender: senderJid, senderNum, pushName: mek.pushName || 'User', reply, quoted: normalizeQuoted(mek, message), getGroupMeta: () => getGroupMeta(conn, from) };
   for (const hook of registry.messageHooks) { try { await hook(ctx); } catch (e) { console.error('Hook error:', e.message); } }
   if (!isCmd || !name) {
+    // ✅ STRONG chatbot - uses main.js getAiReply chain, not just vreden
     if (isOn(settings.get('chatbot')) && body && !isGroup) {
-      try { const res = await fetch(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(body)}`).then(r => r.json()).catch(() => null); const ans = res?.result?.answer || res?.result || res?.answer; if (ans) await reply(String(ans) + FOOTER); } catch {}
+      try {
+        const ans = mainHandler?.getAiReply ? await mainHandler.getAiReply(body) : null;
+        if (ans) await reply(String(ans) + FOOTER);
+      } catch {}
     }
     return;
   }
@@ -167,6 +153,7 @@ async function handleMessage(conn, mek) {
   try { await command.run(ctx); } catch (e) { console.error(`Command ${name} failed:`, e.message); reply('❌ Something went wrong running that command.').catch(() => {}); }
 }
 let reconnects = 0;
+let _onlineTimer = null;
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, 'sessions'));
   const { version } = await fetchLatestBaileysVersion();
@@ -186,7 +173,10 @@ async function start() {
         try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
         try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } if (!isOn(settings.get('autobio'))) { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
-      if (isOn(settings.get('alwaysOnline'))) { conn.sendPresenceUpdate('available').catch(() => {}); }
+      // ✅ STRONG alwaysOnline - interval, not once
+      if (isOn(settings.get('alwaysOnline')) && !_onlineTimer) {
+        _onlineTimer = setInterval(() => conn.sendPresenceUpdate('available').catch(() => {}), 30000);
+      }
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
@@ -207,26 +197,13 @@ async function start() {
       try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
     }
   });
-  conn.ev.on('messages.update', async (updates) => {
-    try {
-      if (!isOn(settings.get('antidelete')) && settings.get('antidelete') !== 'chat' && settings.get('antidelete') !== 'dm') return;
-      for (const u of updates) {
-        if (u.update?.message === null) {
-          const saved = msgCache.get(u.key.id); if (!saved) continue;
-          const botNum = getBotNum(conn); const target = settings.get('antidelete') === 'dm' ? `${botNum}@s.whatsapp.net` : saved.from;
-          const sender = saved.mek.key.participant || saved.mek.key.remoteJid;
-          await conn.sendMessage(target, { text: `👁️ *ANTIDELETE CAUGHT!*\n@${num(sender)} deleted a message in ${saved.from === target ? 'DM' : saved.from}${FOOTER}`, mentions: [sender] }).catch(() => {});
-          await conn.forwardMessage(target, saved.mek, false).catch(() => {});
-        }
-      }
-    } catch {}
-  });
+  // ✅ NO messages.update antidelete here - protection.js owns antidelete, no double-send
+  // messages.update is now empty on purpose - see protection.js
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
     try { if (mainHandler && typeof mainHandler.antiBanRejoin === 'function') { await mainHandler.antiBanRejoin(conn, [update]); } } catch {}
     for (const h of registry.groupHandlers) { try { await h(conn, update); } catch (e) { console.error('Group handler error:', e.message); } }
   });
-  // ✅ FIXED anticall + autoblock
   conn.ev.on('call', async (calls) => {
     if (!isOn(settings.get('anticall'))) return;
     for (const call of calls) {
