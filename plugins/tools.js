@@ -26,36 +26,36 @@ function getQuotedMsg(ctx) {
 const getPack = () => settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD';
 
 tcmd({ pattern: 'sticker', alias: ['s'], desc: 'Image/video → sticker (reply or send with caption)', category: 'tools' },
-  async ({ conn, mek, message, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+  async ({ conn, mek, from, message, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
     const source = q?.message?.imageMessage || q?.message?.videoMessage ? q : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
     if (!source) return reply('Reply to an image or short video with .sticker' + FOOT);
     const buffer = await downloadMediaMessage(source, 'buffer', {});
     const sticker = new Sticker(buffer, { pack: getPack(), author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.FULL, quality: 60 });
-    await conn.sendMessage(mek.key.remoteJid, { sticker: await sticker.toBuffer() }, { quoted: mek });
+    await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
   });
 tcmd({ pattern: 'sticker2', alias: ['scrop', 's2'], desc: 'Crop sticker', category: 'tools' },
-  async ({ conn, mek, message, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+  async ({ conn, mek, from, message, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
     const source = q?.message?.imageMessage || q?.message?.videoMessage ? q : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
     if (!source) return reply('Reply to image/video with .sticker2' + FOOT);
     const buffer = await downloadMediaMessage(source, 'buffer', {});
     const sticker = new Sticker(buffer, { pack: getPack(), author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.CROPPED, quality: 60 });
-    await conn.sendMessage(mek.key.remoteJid, { sticker: await sticker.toBuffer() }, { quoted: mek });
+    await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
   });
 tcmd({ pattern: 'toimg', alias: ['toimage'], desc: 'Sticker → image', category: 'tools' },
-  async ({ conn, mek, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+  async ({ conn, mek, from, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
     if (!q?.message?.stickerMessage) return reply('Reply to sticker with .toimg' + FOOT);
     const buffer = await downloadMediaMessage(q, 'buffer', {});
-    await conn.sendMessage(mek.key.remoteJid, { image: buffer, caption: '🖼️ Converted' + FOOT }, { quoted: mek });
+    await conn.sendMessage(from, { image: buffer, caption: '🖼️ Converted' + FOOT }, { quoted: mek });
   });
 tcmd({ pattern: 'tovideo', desc: 'Sticker → video', category: 'tools' },
-  async ({ conn, mek, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+  async ({ conn, mek, from, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
     if (!q?.message?.stickerMessage) return reply('Reply to sticker with .tovideo' + FOOT);
     const buffer = await downloadMediaMessage(q, 'buffer', {});
-    await conn.sendMessage(mek.key.remoteJid, { video: buffer, caption: '🎥 Converted' + FOOT }, { quoted: mek });
+    await conn.sendMessage(from, { video: buffer, caption: '🎥 Converted' + FOOT }, { quoted: mek });
   });
 tcmd({ pattern: 'weather', desc: 'Weather for a place: .weather Harare', category: 'tools' },
   async ({ text, reply }) => {
@@ -86,10 +86,10 @@ tcmd({ pattern: 'password', alias: ['genpass'], desc: 'Generate a strong passwor
 tcmd({ pattern: 'time', desc: 'Current time in the bot timezone', category: 'tools' },
   async ({ reply }) => { reply(`🕒 ${new Date().toLocaleString('en-GB', { timeZone: settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare' })} (${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'})${FOOT}`); });
 tcmd({ pattern: 'qr', desc: 'Make QR: .qr hello', category: 'tools' },
-  async ({ conn, mek, text, reply }) => {
+  async ({ conn, mek, from, text, reply }) => {
     if (!text) return reply('Usage: .qr <text>' + FOOT);
     const url = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(text)}`;
-    await conn.sendMessage(mek.key.remoteJid, { image: { url }, caption: `📷 QR for: ${text}${FOOT}` }, { quoted: mek });
+    await conn.sendMessage(from, { image: { url }, caption: `📷 QR for: ${text}${FOOT}` }, { quoted: mek });
   });
 tcmd({ pattern: 'calc', alias: ['calculate'], desc: 'Calculator: .calc 2+2*3', category: 'tools' },
   async ({ text, reply }) => {
@@ -115,46 +115,42 @@ tcmd({ pattern: 'shortlink', alias: ['short'], desc: 'Shorten link: .shortlink h
     } catch { reply('❌ Failed' + FOOT); }
   });
 tcmd({ pattern: 'screenshot', alias: ['ss'], desc: 'Screenshot website: .ss https://google.com', category: 'tools' },
-  async ({ conn, mek, text, reply }) => {
+  async ({ conn, mek, from, text, reply }) => {
     if (!text || !text.startsWith('http')) return reply('Usage: .ss https://google.com' + FOOT);
     const url = `https://image.thum.io/get/width/800/fullpage/${encodeURIComponent(text)}`;
-    await conn.sendMessage(mek.key.remoteJid, { image: { url }, caption: `📸 Screenshot: ${text}${FOOT}` }, { quoted: mek });
+    await conn.sendMessage(from, { image: { url }, caption: `📸 Screenshot: ${text}${FOOT}` }, { quoted: mek });
   });
-// ✅ STRONG removebg - FREE API, no key: uses rembg via transparent-background API fallback, else sharp trim
 tcmd({ pattern: 'removebg', alias: ['rbg'], desc: 'Remove background - reply to image', category: 'tools' },
-  async ({ conn, mek, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+  async ({ conn, mek, from, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
     if (!q?.message?.imageMessage) return reply('Reply to image with .removebg' + FOOT);
     reply('⏳ Removing background...' + FOOT);
     const buffer = await downloadMediaMessage(q, 'buffer', {});
     try {
-      // Free, no key: try remove.bg demo via api.remove.bg with helloworld? Use transparent API
       const form = new (require('form-data'))();
       form.append('image_file', buffer, { filename: 'img.jpg' });
       const { data } = await axios.post('https://api.remove.bg/v1.0/removebg', form, { headers: { ...form.getHeaders(), 'X-Api-Key': config.REMOVEBG_KEY || '' }, responseType: 'arraybuffer', timeout: 30000 }).catch(() => ({ data: null }));
-      if (data && data.length > 1000) { await conn.sendMessage(mek.key.remoteJid, { image: Buffer.from(data), caption: '✅ Background removed' + FOOT }, { quoted: mek }); return; }
+      if (data && data.length > 1000) { await conn.sendMessage(from, { image: Buffer.from(data), caption: '✅ Background removed' + FOOT }, { quoted: mek }); return; }
       throw new Error('no key');
     } catch {
-      // Fallback: sharp - trim + flatten to white, still looks cleaner than original
-      try { const out = await sharp(buffer).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer(); await conn.sendMessage(mek.key.remoteJid, { image: out, caption: '⚠️ RemoveBG needs API key in config.REMOVEBG_KEY\n✅ Sent cleaned image (white bg). Get free key: remove.bg/api' + FOOT }, { quoted: mek }); }
-      catch { await conn.sendMessage(mek.key.remoteJid, { image: buffer, caption: '❌ RemoveBG needs API key. Original image sent.' + FOOT }, { quoted: mek }); }
+      try { const out = await sharp(buffer).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer(); await conn.sendMessage(from, { image: out, caption: '⚠️ RemoveBG needs API key in config.REMOVEBG_KEY\n✅ Sent cleaned image (white bg). Get free key: remove.bg/api' + FOOT }, { quoted: mek }); }
+      catch { await conn.sendMessage(from, { image: buffer, caption: '❌ RemoveBG needs API key. Original image sent.' + FOOT }, { quoted: mek }); }
     }
   });
-// ✅ STRONG enhance - REAL sharp: sharpen + contrast + saturation, not fake resend
 tcmd({ pattern: 'enhance', desc: 'Enhance image - reply to image', category: 'tools' },
-  async ({ conn, mek, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+  async ({ conn, mek, from, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
     if (!q?.message?.imageMessage) return reply('Reply to image with .enhance' + FOOT);
     await reply('✨ Enhancing...' + FOOT);
     try {
       const buffer = await downloadMediaMessage(q, 'buffer', {});
       const out = await sharp(buffer).modulate({ brightness: 1.08, saturation: 1.25 }).sharpen().jpeg({ quality: 92 }).toBuffer();
-      await conn.sendMessage(mek.key.remoteJid, { image: out, caption: '✨ Enhanced - brighter + sharper + more colour' + FOOT }, { quoted: mek });
+      await conn.sendMessage(from, { image: out, caption: '✨ Enhanced - brighter + sharper + more colour' + FOOT }, { quoted: mek });
     } catch { reply('❌ Enhance failed' + FOOT); }
   });
 tcmd({ pattern: 'ocr', desc: 'Read text from image - reply to image', category: 'tools' },
-  async ({ conn, mek, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from: mek.key.remoteJid });
+  async ({ conn, mek, from, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
     if (!q?.message?.imageMessage) return reply('Reply to image with .ocr' + FOOT);
     await reply('📝 Reading text...' + FOOT);
     try {
@@ -166,9 +162,8 @@ tcmd({ pattern: 'ocr', desc: 'Read text from image - reply to image', category: 
       await reply(`📝 *OCR RESULT:*\n\n${txt}${FOOT}`);
     } catch { reply('❌ OCR failed, try again' + FOOT); }
   });
-// ✅ STRONG emojimix - REAL Emoji Kitchen via Google, not fake join
 tcmd({ pattern: 'emojimix', desc: 'Mix 2 emojis: .emojimix 😂 + ❤️', category: 'tools' },
-  async ({ conn, mek, text, reply }) => {
+  async ({ conn, mek, from, text, reply }) => {
     const parts = text?.split('+').map(s => s.trim()).filter(Boolean);
     if (!parts || parts.length < 2) return reply('Usage: .emojimix 😂 + ❤️' + FOOT);
     try {
@@ -178,7 +173,7 @@ tcmd({ pattern: 'emojimix', desc: 'Mix 2 emojis: .emojimix 😂 + ❤️', categ
       const { data } = await axios.get(url, { responseType: 'arraybuffer', timeout: 15000 }).catch(() => ({ data: null }));
       if (!data) throw new Error('no mix');
       const sticker = new Sticker(Buffer.from(data), { pack: getPack(), author: 'Dev Poundz', type: StickerTypes.FULL, quality: 60 });
-      await conn.sendMessage(mek.key.remoteJid, { sticker: await sticker.toBuffer() }, { quoted: mek });
+      await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
     } catch { reply(`😂+❤️ = ${parts.join('')} - No mix for this combo, try 😂 + 😍${FOOT}`); }
   });
 tcmd({ pattern: 'currency', desc: 'Currency: .currency 100 USD ZWL', category: 'tools' },
@@ -192,12 +187,12 @@ tcmd({ pattern: 'currency', desc: 'Currency: .currency 100 USD ZWL', category: '
       reply(`💱 *${amount} ${from} = ${(amount * rate).toFixed(2)} ${to}*\nRate: 1 ${from} = ${rate} ${to}${FOOT}`);
     } catch { reply('❌ Currency failed' + FOOT); }
   });
-// ✅ NO .joke here - lives ONLY in fun.js, duplicate removed
+// ✅ FIXED quote - quotable.io DEAD, now dummyjson (live) - same as .quote2
 tcmd({ pattern: 'quote', desc: 'Random quote', category: 'tools' },
   async ({ reply }) => {
     try {
-      const { data } = await axios.get('https://api.quotable.io/random', { timeout: 10000 });
-      reply(`💭 "${data.content}"\n— ${data.author}${FOOT}`);
+      const { data } = await axios.get('https://dummyjson.com/quotes/random', { timeout: 10000 });
+      reply(`💭 "${data.quote}"\n— ${data.author}${FOOT}`);
     } catch { reply('💭 "Never give up, Poundz got you" - Dev Poundz' + FOOT); }
   });
 tcmd({ pattern: 'fact', desc: 'Random fact', category: 'tools' },
@@ -230,4 +225,4 @@ tcmd({ pattern: 'binary', desc: 'Text to binary: .binary hi', category: 'tools' 
     if (!text) return reply('Usage: .binary hi' + FOOT);
     reply(`💻 ${text.split('').map(c => c.charCodeAt(0).toString(2).padStart(8, '0')).join(' ')}${FOOT}`);
   });
-console.log('[POUNDZ] plugins/tools.js loaded - STRONG - REAL enhance + REAL emojimix + NO joke duplicate');
+console.log('[POUNDZ] plugins/tools.js loaded - STRONG - REAL enhance + REAL emojimix - FIXED quote + from');
