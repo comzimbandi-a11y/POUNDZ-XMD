@@ -1,21 +1,8 @@
-/**
-    * POUNDZ-MD - WhatsApp bot (Baileys)
-    * FINAL: connection.js owns Connected Msg + Photo + Newsletter Auto-Follow ALWAYS ON
-    * index.js does NOT send Connected Msg - NO double, NO bad-request
-    * protection.js owns antilink etc | main.js owns menu | download.js owns .play .apk
- */
 const fs = require('fs');
 const path = require('path');
 const P = require('pino');
 const qrcode = require('qrcode-terminal');
-const {
-  default: makeWASocket,
-  useMultiFileAuthState,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-  Browsers,
-  makeCacheableSignalKeyStore,
-} = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys');
 const config = require('./config');
 const settings = require('./lib/settings');
 const registry = require('./lib/registry');
@@ -32,7 +19,7 @@ function detectHost() {
   return 'VPS';
 }
 const HOST = detectHost();
-const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
+// ✅ FINAL - NO BOT_QUOTE - No "Fastest in Zim" anywhere - Bio ONLY from autobio in main.js
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
@@ -45,8 +32,7 @@ function loadPlugins(dir) {
     const full = path.join(dir, file);
     if (fs.statSync(full).isDirectory()) { loadPlugins(full); continue; }
     if (!file.endsWith('.js')) continue;
-    try { require(full); }
-    catch (e) { console.error(`Failed to load plugin ${full}:`, e.message); }
+    try { require(full); } catch (e) { console.error(`Failed to load plugin ${full}:`, e.message); }
   }
 }
 loadPlugins(pluginDir);
@@ -60,20 +46,7 @@ const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
-const CMD_REACTS = {
-  ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋',
-  alive: '✅', uptime: '⏱️',
-  play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬',
-  apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦',
-  vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️',
-  dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵',
-  fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦',
-  sticker: '🎨', s: '🎨', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️',
-  group: '👥', link: '🔗', autoreact: '❤️', react: '❤️',
-  channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦',
-  hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦',
-  apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖',
-};
+const CMD_REACTS = { ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋', alive: '✅', uptime: '⏱️', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵', fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦', sticker: '🎨', s: '🎨', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️', group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦', hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦', apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖' };
 function normalizeQuoted(mek, message) { const q = getQuoted(mek, message); if (!q) return null; if (q.message) return q; return { message: q }; }
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
@@ -81,10 +54,7 @@ async function handleMessage(conn, mek) {
   if (!from) return;
   const _earlyBody = getBody(unwrap(mek.message)) || '';
   if (mek.key.fromMe && _earlyBody.includes('𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃')) return;
-  if (from === 'status@broadcast') {
-    if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') { await conn.readMessages([mek.key]).catch(() => {}); }
-    return;
-  }
+  if (from === 'status@broadcast') { if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') { await conn.readMessages([mek.key]).catch(() => {}); } return; }
   try { msgCache.set(mek.key.id, { from, mek, at: Date.now() }); if (msgCache.size > 500) { const k = msgCache.keys().next().value; msgCache.delete(k); } } catch {}
   try { if (mainHandler?.handleAntiVV) { const revealed = await mainHandler.handleAntiVV(conn, mek); if (revealed) return; } } catch {}
   const message = unwrap(mek.message);
@@ -95,34 +65,17 @@ async function handleMessage(conn, mek) {
   const botNum = getBotNum(conn);
   const extraOwner = settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : '';
   const isOwner = mek.key.fromMe || senderNum === botNum || senderNum === extraOwner || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
-  if (!isOwner && !mek.key.fromMe) {
-    const banned = settings.get('banned') || [];
-    if (banned.includes(senderJid) || banned.includes(senderNum + '@s.whatsapp.net') || banned.includes(senderNum)) return;
-  }
+  if (!isOwner && !mek.key.fromMe) { const banned = settings.get('banned') || []; if (banned.includes(senderJid) || banned.includes(senderNum + '@s.whatsapp.net') || banned.includes(senderNum)) return; }
   if (isOn(settings.get('autoread')) && !mek.key.fromMe) { await conn.readMessages([mek.key]).catch(() => {}); }
   const reply = (text, extra = {}) => conn.sendMessage(from, { text, ...extra }, { quoted: mek }).catch(() => {});
   let participants = []; let isAdmin = false; let isBotAdmin = false;
-  if (isGroup) {
-    const meta = await getGroupMeta(conn, from);
-    participants = meta?.participants || [];
-    const admins = participants.filter((p) => p.admin);
-    isAdmin = admins.some((p) => sameUser(p, senderJid));
-    isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid));
-  }
+  if (isGroup) { const meta = await getGroupMeta(conn, from); participants = meta?.participants || []; const admins = participants.filter((p) => p.admin); isAdmin = admins.some((p) => sameUser(p, senderJid)); isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid)); }
   const _prefixEarly = settings.get('prefix') || '.';
   const _isCmdEarly = body.startsWith(_prefixEarly);
   try {
-    if (_isCmdEarly) {
-      const _cmdName = body.slice(_prefixEarly.length).trim().split(/\s+/)[0]?.toLowerCase() || '';
-      const emoji = CMD_REACTS[_cmdName] || '🔥';
-      await conn.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {});
-    } else if (isOn(settings.get('autoreact'))) {
-      await conn.sendMessage(from, { react: { text: REACTS[Math.floor(Math.random() * REACTS.length)], key: mek.key } }).catch(() => {});
-    }
-    if (!mek.key.fromMe) {
-      if (isOn(settings.get('autotyping'))) await conn.sendPresenceUpdate('composing', from).catch(() => {});
-      else if (isOn(settings.get('autorecord'))) await conn.sendPresenceUpdate('recording', from).catch(() => {});
-    }
+    if (_isCmdEarly) { const _cmdName = body.slice(_prefixEarly.length).trim().split(/\s+/)[0]?.toLowerCase() || ''; const emoji = CMD_REACTS[_cmdName] || '🔥'; await conn.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {}); }
+    else if (isOn(settings.get('autoreact'))) { await conn.sendMessage(from, { react: { text: REACTS[Math.floor(Math.random() * REACTS.length)], key: mek.key } }).catch(() => {}); }
+    if (!mek.key.fromMe) { if (isOn(settings.get('autotyping'))) await conn.sendPresenceUpdate('composing', from).catch(() => {}); else if (isOn(settings.get('autorecord'))) await conn.sendPresenceUpdate('recording', from).catch(() => {}); }
   } catch {}
   const prefix = settings.get('prefix') || '.';
   const isCmd = body.startsWith(prefix);
@@ -131,16 +84,7 @@ async function handleMessage(conn, mek) {
   const text = args.join(' ');
   const ctx = { conn, mek, message, from, body, args, text, name, prefix, isGroup, isOwner, isAdmin, isBotAdmin, participants, sender: senderJid, senderNum, pushName: mek.pushName || 'User', reply, quoted: normalizeQuoted(mek, message), getGroupMeta: () => getGroupMeta(conn, from) };
   for (const hook of registry.messageHooks) { try { await hook(ctx); } catch (e) { console.error('Hook error:', e.message); } }
-  if (!isCmd || !name) {
-    if (mek._chatbotReplied) return;
-    if (isOn(settings.get('chatbot')) && body && !isGroup) {
-      try {
-        const ans = mainHandler?.getAiReply ? await mainHandler.getAiReply(body) : null;
-        if (ans) await reply(detailsBox('🤖 POUNDZ AI', [`${ans}`]));
-      } catch {}
-    }
-    return;
-  }
+  if (!isCmd || !name) { if (mek._chatbotReplied) return; if (isOn(settings.get('chatbot')) && body && !isGroup) { try { const ans = mainHandler?.getAiReply ? await mainHandler.getAiReply(body) : null; if (ans) await reply(detailsBox('🤖 POUNDZ AI', [`${ans}`])); } catch {} } return; }
   if (isOn(settings.get('botOff'))) { if (!isOwner) return; if (name !== 'bot') return; }
   if (settings.get('mode') === 'private' && !isOwner) return;
   const command = registry.find(name);
@@ -158,23 +102,19 @@ async function start() {
   const { version } = await fetchLatestBaileysVersion();
   const logger = P({ level: 'silent' });
   const conn = makeWASocket({ version, logger, browser: Browsers.ubuntu('Chrome'), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) }, markOnlineOnConnect: true });
-  if (!state.creds.registered && config.PAIR_NUMBER) {
-    setTimeout(async () => { try { const code = await conn.requestPairingCode(config.PAIR_NUMBER); console.log(`\n🔗 Pairing code: ${code}\nWhatsApp > Linked devices > Link with phone number\n`); } catch (e) { console.error('Could not request pairing code:', e.message); } }, 3000);
-  }
+  if (!state.creds.registered && config.PAIR_NUMBER) { setTimeout(async () => { try { const code = await conn.requestPairingCode(config.PAIR_NUMBER); console.log(`\n🔗 Pairing code: ${code}\nWhatsApp > Linked devices > Link with phone number\n`); } catch (e) { console.error('Could not request pairing code:', e.message); } }, 3000); }
   conn.ev.on('creds.update', saveCreds);
   conn.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr && !config.PAIR_NUMBER) qrcode.generate(qr, { small: true });
     if (connection === 'open') {
       reconnects = 0;
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
-      console.log(`💬 QUOTE: ${BOT_QUOTE}`);
+      // ✅ FINAL - No QUOTE log, No BOT_QUOTE
       setTimeout(async () => {
         try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
-        try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } if (!isOn(settings.get('autobio'))) { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
+        try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
-      if (isOn(settings.get('alwaysOnline')) && !_onlineTimer) {
-        _onlineTimer = setInterval(() => conn.sendPresenceUpdate('available').catch(() => {}), 30000);
-      }
+      if (isOn(settings.get('alwaysOnline')) && !_onlineTimer) { _onlineTimer = setInterval(() => conn.sendPresenceUpdate('available').catch(() => {}), 30000); }
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
@@ -188,12 +128,7 @@ async function start() {
   });
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify' && type !== 'append') return;
-    for (const mek of messages) {
-      if (seenIds.has(mek.key.id)) continue;
-      seenIds.add(mek.key.id);
-      if (seenIds.size > 1000) seenIds.clear();
-      try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
-    }
+    for (const mek of messages) { if (seenIds.has(mek.key.id)) continue; seenIds.add(mek.key.id); if (seenIds.size > 1000) seenIds.clear(); try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); } }
   });
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
@@ -202,12 +137,7 @@ async function start() {
   });
   conn.ev.on('call', async (calls) => {
     if (!isOn(settings.get('anticall'))) return;
-    for (const call of calls) {
-      if (call.status !== 'offer') continue;
-      await conn.rejectCall(call.id, call.from).catch(() => {});
-      await conn.sendMessage(call.from, { text: detailsBox('📵 CALL REJECTED', [`📵 ${config.BOT_NAME} can't take calls. Please send a text.`, `👑 Owner: Dev Poundz`]) }).catch(() => {});
-      if (isOn(settings.get('autoblock'))) { await conn.updateBlockStatus(call.from, 'block').catch(() => {}); console.log(`[POUNDZ] Autoblocked caller ${call.from}`); }
-    }
+    for (const call of calls) { if (call.status !== 'offer') continue; await conn.rejectCall(call.id, call.from).catch(() => {}); await conn.sendMessage(call.from, { text: detailsBox('📵 CALL REJECTED', [`📵 ${config.BOT_NAME} can't take calls. Please send a text.`, `👑 Owner: Dev Poundz`]) }).catch(() => {}); if (isOn(settings.get('autoblock'))) { await conn.updateBlockStatus(call.from, 'block').catch(() => {}); console.log(`[POUNDZ] Autoblocked caller ${call.from}`); } }
   });
 }
 startServer(config.BOT_NAME);
