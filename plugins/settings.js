@@ -15,30 +15,31 @@ function detectHost() {
   return 'VPS';
 }
 const HOST = detectHost();
-const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
+const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
+const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const getOwnerNum = (ctx) => num(ctx.conn?.user?.id || '') || settings.get('ownerNumber') || '';
 const getAllOwners = (ctx) => [num(ctx.conn?.user?.id || ''), settings.get('ownerNumber')].filter(Boolean).map(n => num(n));
-const OWNER_REPLY = fx('📛 OWNER ONLY', 'I only listen to my Boss - Dev Poundz 🦋') + FOOTER;
+const OWNER_REPLY = detailsBox('📛 OWNER ONLY', [`📛 I only listen to my Boss - Dev Poundz 🦋`, `🤖 Bot: POUNDZ-MD`, `👑 Owner Only Command`]);
 const isOwner = (ctx) => { if (ctx.isOwner === true) return true; if (ctx.mek?.key?.fromMe) return true; const sender = num(ctx.sender || ctx.mek?.key?.participant || ctx.mek?.key?.remoteJid || ''); return sender && getAllOwners(ctx).includes(sender); };
 const SET_REACTS = { setpp: '📸', setbotname: '🤖', bot: '🤖', setprefix: '⌨️', mode: '⚙️', autobio: '📝', antivv: '👁️', antidelete: '👁️', antidel: '👁️', autostatus: '📱', autotyping: '⌨️', autorecord: '🎙️', autorecording: '🎙️', chatbot: '🤖', setowner: '👑', setstatus: '📝', clearsession: '🧹', restart: '🔄', shutdown: '💤', update: '🔄', settings: '⚙️', anticall: '📵', alwaysonline: '🟢', autoread: '👁️', autoreadstatus: '👁️', antispam: '🛡️', welcome: '👋', goodbye: '👋', autoblock: '🚫', antitag: '🏷️', antibadword: '🤬', setstickerpack: '🎨', setsticker: '🎨', settimezone: '🕑', setfooter: '✍️', apistatus: '📡', apitest: '📡' };
 function safe(fn) {
   return async (args) => {
     try { const emoji = SET_REACTS[(args.name || '').toLowerCase()] || '⚙️'; await args.conn.sendMessage(args.from, { react: { text: emoji, key: args.mek.key } }).catch(() => {}); } catch {}
-    try { await fn(args); } catch (e) { console.log('[POUNDZ] settings failed:', e.message); try { await args.reply(fx('😭 FAILED', 'Gomen, bro... failed. Try again') + FOOTER); } catch {} }
+    try { await fn(args); } catch (e) { console.log('[POUNDZ] settings failed:', e.message); try { await args.reply(detailsBox('😭 FAILED', [`😭 Gomen, bro... failed. Try again`, `❌ Error: ${e.message}`])); } catch {} }
   };
 }
 const getArg = (ctx) => (ctx.text || (ctx.args ? ctx.args.join(' ').trim() : '') || '').trim();
 const getArgLow = (ctx) => getArg(ctx).toLowerCase();
 const isOnArg = (a) => a === 'on' || a === 'true' || a === '1' || a === 'yes';
 const isOffArg = (a) => a === 'off' || a === 'false' || a === '0' || a === 'no';
-const toggleReply = (name, emoji, on, onText, offText) => fx(`${emoji} ${name} ${on ? 'ON ✅' : 'OFF ❌'}`, on ? onText : offText) + FOOTER;
+const toggleReply = (name, emoji, on, onText, offText) => detailsBox(`${emoji} ${name} ${on ? 'ON ✅' : 'OFF ❌'}`, [onText, `📊 Status: ${on ? 'ON ✅' : 'OFF ❌'}`, `⚙️ Setting: ${name}`]);
 async function downloadBuf(msgObj, type) { const stream = await downloadContentFromMessage(msgObj, type); let buf = Buffer.from([]); for await (const chunk of stream) buf = Buffer.concat([buf, chunk]); return buf; }
 const checkOwner = (ctx) => { if (!isOwner(ctx)) { ctx.reply(OWNER_REPLY); return false; } return true; };
 function toggleCmd(pattern, key, emoji, title, onText, offText, aliases = []) {
   cmd({ pattern, alias: aliases, desc: `${title} on/off`, category: 'settings' }, safe(async (ctx) => {
     const { reply } = ctx; if (!checkOwner(ctx)) return;
     const a = getArgLow(ctx);
-    if (!isOnArg(a) && !isOffArg(a)) return reply(fx(`${emoji} ${title}`, `Current: ${settings.get(key) ? 'ON ✅' : 'OFF ❌'}\n\nUsage: .${pattern} on / off`) + FOOTER);
+    if (!isOnArg(a) && !isOffArg(a)) return reply(detailsBox(`${emoji} ${title}`, [`📊 Current: ${settings.get(key) ? 'ON ✅' : 'OFF ❌'}`, `⌨️ Usage: .${pattern} on / off`]));
     settings.set(key, isOnArg(a));
     return reply(toggleReply(title, emoji, isOnArg(a), onText, offText));
   }));
@@ -48,47 +49,47 @@ cmd({ pattern: 'setpp', desc: 'Set bot profile pic - reply to image', category: 
   const qMsg = quoted?.message || null;
   const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
   const imgMsg = qMsg?.imageMessage || ctxInfo?.quotedMessage?.imageMessage || mek?.message?.imageMessage;
-  if (!imgMsg) return reply(fx('📸 SETPP', 'Baka! Reply to an image, bro\n\n1. Send / reply to image\n2. Type .setpp') + FOOTER);
-  await reply(fx('👀 SETPP', 'Chotto matte... changing my pic, bro 🔥') + FOOTER);
+  if (!imgMsg) return reply(detailsBox('📸 SETPP', [`❌ Baka! Reply to an image, bro`, `1. Send / reply to image`, `2. Type .setpp`]));
+  await reply(detailsBox('👀 SETPP', [`⏳ Chotto matte... changing my pic, bro 🔥`, `📸 Uploading...`]));
   const buf = await downloadBuf(imgMsg, 'image');
   await conn.updateProfilePicture(conn.user.id, buf);
-  return reply(fx('📸 PROFILE PIC CHANGED', 'Kawaii new look, ne? 😤') + FOOTER);
+  return reply(detailsBox('📸 PROFILE PIC CHANGED', [`✅ Profile Pic Changed ✅`, `🤖 Bot: +${getOwnerNum(ctx)}`, `📸 New Look: Kawaii 😤`]));
 }));
 cmd({ pattern: 'setbotname', desc: 'Change bot name', category: 'settings' }, safe(async (ctx) => {
   const { conn, reply } = ctx; if (!checkOwner(ctx)) return;
-  const name = getArg(ctx); if (!name) return reply(fx('🤖 SETBOTNAME', `Usage: .setbotname POUNDZ-MD\nCurrent: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`) + FOOTER);
+  const name = getArg(ctx); if (!name) return reply(detailsBox('🤖 SETBOTNAME', [`⌨️ Usage: .setbotname POUNDZ-MD`, `📊 Current: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`]));
   settings.set('botName', name); config.BOT_NAME = name;
   try { await conn.updateProfileName(name); } catch {}
-  return reply(fx('🤖 BOT NAME CHANGED', `New name: ${name}\n\nSugoi, bro!`) + FOOTER);
+  return reply(detailsBox('🤖 BOT NAME CHANGED', [`✅ New Name: ${name}`, `📊 Old Name: ${settings.get('botName')}`, `🤖 Bot Updated ✅`]));
 }));
 cmd({ pattern: 'bot', desc: 'Bot on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
-  if (!isOnArg(a) && !isOffArg(a)) return reply(fx('🤖 BOT', `Current: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}\n\nUsage:\n.bot on - wake me up\n.bot off - make me sleep`) + FOOTER);
+  if (!isOnArg(a) && !isOffArg(a)) return reply(detailsBox('🤖 BOT', [`📊 Current: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Usage:`, `.bot on - wake me up`, `.bot off - make me sleep`]));
   settings.set('botOff', isOffArg(a));
   return reply(toggleReply('BOT', '🤖', isOnArg(a), 'I am awake, bro! Dattebayo! 😤', 'Oyasumi... I am sleeping now, bro 💤'));
 }));
 cmd({ pattern: 'setprefix', desc: 'Change prefix', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const p = getArg(ctx); if (!p) return reply(fx('⌨️ SETPREFIX', `Usage: .setprefix .\nCurrent: ${settings.get('prefix') || '.'}`) + FOOTER);
+  const p = getArg(ctx); if (!p) return reply(detailsBox('⌨️ SETPREFIX', [`⌨️ Usage: .setprefix .`, `📊 Current: ${settings.get('prefix') || '.'}`]));
   settings.set('prefix', p);
-  return reply(fx('⌨️ PREFIX CHANGED', `New prefix: ${p}\nExample: ${p}ping`) + FOOTER);
+  return reply(detailsBox('⌨️ PREFIX CHANGED', [`✅ New Prefix: ${p}`, `💡 Example: ${p}ping`, `📊 Old Prefix: .`]));
 }));
 cmd({ pattern: 'mode', desc: 'Mode public/private', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
-  if (a !== 'public' && a !== 'private') return reply(fx('⚙️ MODE', `Current: ${settings.get('mode') || 'public'}\n\nUsage:\n.mode public - everyone can use me\n.mode private - only Boss can use me`) + FOOTER);
+  if (a !== 'public' && a !== 'private') return reply(detailsBox('⚙️ MODE', [`📊 Current: ${settings.get('mode') || 'public'}`, `⌨️ Usage:`, `.mode public - everyone can use me`, `.mode private - only Boss can use me`]));
   settings.set('mode', a);
-  return reply(fx('⚙️ MODE CHANGED', `MODE: ${a.toUpperCase()}\n\nSugoi, bro!`) + FOOTER);
+  return reply(detailsBox('⚙️ MODE CHANGED', [`✅ MODE: ${a.toUpperCase()}`, `📊 Changed by: Owner`, `🦋 Sugoi, bro!`]));
 }));
 toggleCmd('autobio', 'autobio', '📝', 'AUTOBIO', 'My bio will update with time, sugoi!', 'Bio will stay same, bro.');
 toggleCmd('antivv', 'antivv', '👁️', 'ANTIVV', 'NANI?! No VV can hide now 😤', 'VV will stay hidden, bro.');
 cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/dm/chat/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
-  if (a === 'dm') { settings.set('antidelete', 'dm'); return reply(fx('👁️ ANTIDELETE DM ✅', 'Deleted msgs will go to YOUR DM ✅') + FOOTER); }
-  if (a === 'chat') { settings.set('antidelete', 'chat'); return reply(fx('👁️ ANTIDELETE CHAT ✅', 'Deleted msgs will resend in same chat ✅') + FOOTER); }
-  if (!isOnArg(a) && !isOffArg(a)) return reply(fx('👁️ ANTIDELETE', `Current: ${settings.get('antidelete') || 'OFF ❌'}\n\nUsage:\n.antidelete on\n.antidelete dm\n.antidelete chat\n.antidelete off`) + FOOTER);
+  if (a === 'dm') { settings.set('antidelete', 'dm'); return reply(detailsBox('👁️ ANTIDELETE DM ✅', [`✅ Mode: DM`, `📩 Deleted msgs will go to YOUR DM ✅`])); }
+  if (a === 'chat') { settings.set('antidelete', 'chat'); return reply(detailsBox('👁️ ANTIDELETE CHAT ✅', [`✅ Mode: CHAT`, `📩 Deleted msgs will resend in same chat ✅`])); }
+  if (!isOnArg(a) && !isOffArg(a)) return reply(detailsBox('👁️ ANTIDELETE', [`📊 Current: ${settings.get('antidelete') || 'OFF ❌'}`, `⌨️ Usage:`, `.antidelete on`, `.antidelete dm`, `.antidelete chat`, `.antidelete off`]));
   settings.set('antidelete', isOnArg(a) ? 'chat' : false);
   return reply(toggleReply('ANTIDELETE', '👁️', isOnArg(a), 'NANI?! No one can delete now 😤', 'Antidelete is off, bro.'));
 }));
@@ -108,40 +109,38 @@ toggleCmd('antitag', 'antitag', '🏷️', 'ANTITAG', 'Mass-tag / hidetag will b
 toggleCmd('antibadword', 'antibadword', '🤬', 'ANTIBADWORD', 'Bad words deleted in groups ✅', 'Antibadword off.');
 cmd({ pattern: 'setowner', desc: 'Change owner number', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const n = getArg(ctx).replace(/[^0-9]/g, ''); if (!n) return reply(fx('👑 SETOWNER', `Usage: .setowner 263776196948\nCurrent Boss: +${getOwnerNum(ctx)}\nExtra Owner: +${settings.get('ownerNumber') || 'none'}`) + FOOTER);
+  const n = getArg(ctx).replace(/[^0-9]/g, ''); if (!n) return reply(detailsBox('👑 SETOWNER', [`⌨️ Usage: .setowner 263776196948`, `📊 Current Boss: +${getOwnerNum(ctx)}`, `📊 Extra Owner: +${settings.get('ownerNumber') || 'none'}`]));
   settings.set('ownerNumber', n);
-  return reply(fx('👑 BOSS CHANGED', `New Extra Boss: +${n}\n\nBot number is ALWAYS owner too ✅\nNow BOTH numbers can use owner cmds.`) + FOOTER);
+  return reply(detailsBox('👑 BOSS CHANGED', [`✅ New Extra Boss: +${n}`, `👑 Bot number is ALWAYS owner too ✅`, `📊 Now BOTH numbers can use owner cmds.`]));
 }));
 cmd({ pattern: 'setstatus', desc: 'Set bot bio', category: 'settings' }, safe(async (ctx) => {
   const { conn, reply } = ctx; if (!checkOwner(ctx)) return;
-  const bio = getArg(ctx); if (!bio) return reply(fx('📝 SETSTATUS', 'Usage: .setstatus I am POUNDZ-MD, fastest in Zim') + FOOTER);
+  const bio = getArg(ctx); if (!bio) return reply(detailsBox('📝 SETSTATUS', [`⌨️ Usage: .setstatus I am POUNDZ-MD, fastest in Zim`])); 
   await conn.updateProfileStatus(bio).catch(() => {});
   settings.set('bio', bio);
-  return reply(fx('📝 BIO CHANGED', `New bio: ${bio}`) + FOOTER);
+  return reply(detailsBox('📝 BIO CHANGED', [`✅ New Bio: ${bio}`, `🤖 Bot: POUNDZ-MD`])); 
 }));
 cmd({ pattern: 'setstickerpack', alias: ['setsticker'], desc: 'Set sticker pack name', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const v = getArg(ctx); if (!v) return reply(fx('🎨 STICKER PACK', `Current: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}\nUsage: .setstickerpack POUNDZ`) + FOOTER);
+  const v = getArg(ctx); if (!v) return reply(detailsBox('🎨 STICKER PACK', [`📊 Current: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `⌨️ Usage: .setstickerpack POUNDZ`]));
   settings.set('stickerPack', v); config.STICKER_PACK = v;
-  return reply(fx('🎨 STICKER PACK CHANGED', `New pack: ${v}`) + FOOTER);
+  return reply(detailsBox('🎨 STICKER PACK CHANGED', [`✅ New Pack: ${v}`, `🎨 All new stickers use this pack`])); 
 }));
 cmd({ pattern: 'settimezone', desc: 'Set timezone', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const v = getArg(ctx); if (!v) return reply(fx('🕑 TIMEZONE', `Current: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}\nUsage: .settimezone Africa/Harare`) + FOOTER);
+  const v = getArg(ctx); if (!v) return reply(detailsBox('🕑 TIMEZONE', [`📊 Current: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `⌨️ Usage: .settimezone Africa/Harare`]));
   settings.set('timezone', v); config.TIME_ZONE = v;
-  return reply(fx('🕑 TIMEZONE CHANGED', `New timezone: ${v}`) + FOOTER);
+  return reply(detailsBox('🕑 TIMEZONE CHANGED', [`✅ New Timezone: ${v}`, `🕑 Time now: ${new Date().toLocaleString('en-GB', { timeZone: v })}`])); 
 }));
 cmd({ pattern: 'setfooter', desc: 'Set custom footer', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const v = getArg(ctx); if (!v) return reply(fx('✍️ FOOTER', `Current: ${settings.get('footer') || 'Default POUNDZ footer'}\nUsage: .setfooter Powered by Poundz`) + FOOTER);
+  const v = getArg(ctx); if (!v) return reply(detailsBox('✍️ FOOTER', [`📊 Current: ${settings.get('footer') || 'Default POUNDZ footer'}`, `⌨️ Usage: .setfooter Powered by Poundz`]));
   settings.set('footer', v);
-  return reply(fx('✍️ FOOTER CHANGED', `New footer: ${v}`) + FOOTER);
+  return reply(detailsBox('✍️ FOOTER CHANGED', [`✅ New Footer: ${v}`, `✍️ Applied to new messages`])); 
 }));
-// ✅ FIXED apistatus - ONE API ONLY - .apk API name.ng - NO my.id (dead), NO NexusBot, NO TikWM
-// ✅ KEEP apistatus ONLY here - DELETE it from main.js
 cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test .apk API live', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  await reply(fx('📡 API STATUS', 'Testing .apk API... wait 5s 🔥') + FOOTER);
+  await reply(detailsBox('📡 API STATUS', [`⏳ Testing .apk API... wait 5s 🔥`, `📡 API: https://apis.davidcyril.name.ng`]));
   const API = 'https://apis.davidcyril.name.ng';
   const tests = [
     ['YT Search', `${API}/search/youtube?query=faded`],
@@ -151,39 +150,39 @@ cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test .apk API live', cate
     ['Facebook', `${API}/download/facebook?url=https://www.facebook.com/reel/1`],
     ['Instagram', `${API}/download/instagram?url=https://www.instagram.com/reel/1`],
   ];
-  let out = `📡 *POUNDZ-MD API HEALTH - ONE API*\n\nAPI: ${API}\n\n`;
+  let lines = [`📡 API: ${API}`, ``];
   for (const [name, url] of tests) {
     const t = Date.now();
-    try { await axios.get(url, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } }); out += `✅ ${name} - ${Date.now() - t}ms\n`; }
-    catch (e) { out += `❌ ${name} - ${e?.response?.status || 'timeout'}\n`; }
+    try { await axios.get(url, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } }); lines.push(`✅ ${name} - ${Date.now() - t}ms`); }
+    catch (e) { lines.push(`❌ ${name} - ${e?.response?.status || 'timeout'}`); }
   }
-  out += `\nIf 1 endpoint is ❌, that download will fail - API is down, not bot.`;
-  return reply(out + FOOTER);
+  lines.push(``, `⚠️ If 1 endpoint is ❌, that download will fail - API is down, not bot.`);
+  return reply(detailsBox('📡 API HEALTH - ONE API', lines));
 }));
 cmd({ pattern: 'clearsession', desc: 'Clear session', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const how = HOST === 'Render' ? 'Render Dashboard > Service > Shell > rm -rf session, then Manual Deploy' : HOST === 'Panel' ? 'Panel > File Manager > delete session folder, then Restart' : 'Delete session folder and restart';
-  return reply(fx('🧹 CLEARSESSION', `Host detected: ${HOST} ✅\n\n${how}\n\nDo not do this unless bot is stuck, bro.`) + FOOTER);
+  return reply(detailsBox('🧹 CLEARSESSION', [`🖥️ Host detected: ${HOST} ✅`, `📋 Steps: ${how}`, `⚠️ Do not do this unless bot is stuck, bro.`]));
 }));
 cmd({ pattern: 'restart', desc: 'Restart bot', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  await reply(fx('🔄 RESTARTING', `Host: ${HOST}\nMatte, bro... I will be back in seconds! 😤`) + FOOTER);
+  await reply(detailsBox('🔄 RESTARTING', [`🖥️ Host: ${HOST}`, `⏳ Matte, bro... I will be back in seconds! 😤`, `🤖 Bot: POUNDZ-MD`]));
   setTimeout(() => { process.exit(0); }, 1000);
 }));
 cmd({ pattern: 'shutdown', desc: 'Shutdown bot', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  await reply(fx('💤 SHUTTING DOWN', 'Oyasumi, bro...') + FOOTER);
+  await reply(detailsBox('💤 SHUTTING DOWN', [`💤 Oyasumi, bro...`, `🖥️ Host: ${HOST}`]));
   setTimeout(() => { process.exit(0); }, 1000);
 }));
 cmd({ pattern: 'update', desc: 'Update bot', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const how = HOST === 'Render' ? 'Render will auto-pull from GitHub on Manual Deploy' : HOST === 'Panel' ? 'Panel: Pull / Git Pull, or Auto Update ON will pull from GitHub' : 'git pull + restart';
-  await reply(fx('🔄 UPDATE', `Host: ${HOST} ✅\n\n${how}\nRepo: https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`) + FOOTER);
+  await reply(detailsBox('🔄 UPDATE', [`🖥️ Host: ${HOST} ✅`, `📋 Steps: ${how}`, `🔗 Repo: https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`]));
 }));
 cmd({ pattern: 'settings', desc: 'Show all settings - REAL values', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const s = (k) => settings.get(k) ? 'ON ✅' : 'OFF ❌';
   const all = settings.all ? settings.all() : {};
-  return reply(fx('⚙️ SETTINGS, BRO!', `📸 Setpp: reply to image + .setpp\n🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}\n🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}\n⌨️ Prefix: ${settings.get('prefix') || '.'}\n⚙️ Mode: ${settings.get('mode') || 'public'}\n🖥️ Host: ${HOST} - Auto Detected ✅\n📡 API: DavidCyril name.ng (apk API) | Use .apistatus to test\n📝 Autobio: ${s('autobio')}\n👁️ Antivv: ${s('antivv')}\n👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}\n📱 Autostatus: ${s('autostatus')}\n⌨️ Autotyping: ${s('autotyping')}\n🎙️ Autorecord: ${s('autorecord')}\n🤖 Chatbot: ${s('chatbot')}\n📵 Anticall: ${s('anticall')}\n🟢 AlwaysOnline: ${s('alwaysOnline')}\n👁️ Autoread: ${s('autoread')}\n👁️ AutoreadStatus: ${s('autoreadstatus')}\n🛡️ Antispam: ${s('antispam')}\n🔗 Antilink: use .antilink in group\n👋 Welcome (global): ${s('welcome')}\n👋 Goodbye (global): ${s('goodbye')}\n🚫 Autoblock: ${s('autoblock')}\n🏷️ Antitag: ${s('antitag')}\n🤬 Antibadword: ${s('antibadword')}\n🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}\n🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}\n👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}\n\nTotal stored keys: ${Object.keys(all).length}`) + FOOTER);
+  return reply(detailsBox('⚙️ SETTINGS, BRO!', [`🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`, `🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Prefix: ${settings.get('prefix') || '.'}`, `⚙️ Mode: ${settings.get('mode') || 'public'}`, `🖥️ Host: ${HOST} - Auto Detected ✅`, `📡 API: DavidCyril name.ng (apk API) | Use .apistatus to test`, `📝 Autobio: ${s('autobio')}`, `👁️ Antivv: ${s('antivv')}`, `👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}`, `📱 Autostatus: ${s('autostatus')}`, `⌨️ Autotyping: ${s('autotyping')}`, `🎙️ Autorecord: ${s('autorecord')}`, `🤖 Chatbot: ${s('chatbot')}`, `📵 Anticall: ${s('anticall')}`, `🟢 AlwaysOnline: ${s('alwaysOnline')}`, `👁️ Autoread: ${s('autoread')}`, `👁️ AutoreadStatus: ${s('autoreadstatus')}`, `🛡️ Antispam: ${s('antispam')}`, `👋 Welcome (global): ${s('welcome')}`, `👋 Goodbye (global): ${s('goodbye')}`, `🚫 Autoblock: ${s('autoblock')}`, `🏷️ Antitag: ${s('antitag')}`, `🤬 Antibadword: ${s('antibadword')}`, `🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}`, `📦 Total stored keys: ${Object.keys(all).length}`]));
 }));
-console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH ONE API - Host: ${HOST} - NO DUPLICATES`);
+console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH ONE API - Host: ${HOST} - NO DUPLICATES - NEW Footer + MORE DETAILS`);
