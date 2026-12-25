@@ -13,12 +13,17 @@ body::before{content:'';position:absolute;inset:0;background:linear-gradient(180
 h1{font-size:28px;margin:8px 0 4px}
 h1 span{color:#ff2d95}
 p.sub{opacity:.85;font-size:14px;margin-bottom:20px}
+.tabs{display:flex;background:rgba(0,0,0,.35);border-radius:14px;padding:5px;margin-bottom:16px}
+.tab{flex:1;padding:12px;border-radius:10px;cursor:pointer;font-weight:700;font-size:14px;color:#ccc}
+.tab.active{background:#fff;color:#000}
 input{width:100%;padding:15px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font-size:16px;outline:none;margin-bottom:14px}
 input::placeholder{color:#ddd}
 button{width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(90deg,#ff2d95,#7c3aed);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 button:disabled{opacity:.6}
 .code-box{display:none;margin-top:20px;background:rgba(0,0,0,.45);border-radius:16px;padding:18px}
 .code{font-size:36px;letter-spacing:8px;font-weight:800;color:#00ff9d;margin:10px 0}
+.qr-box{display:none;margin-top:20px;background:rgba(0,0,0,.45);border-radius:16px;padding:18px}
+.qr-box img{width:230px;height:230px;background:#fff;border-radius:12px;margin:10px auto}
 .session-box{display:none;margin-top:20px;background:rgba(0,255,157,.12);border:1px solid #00ff9d;border-radius:16px;padding:16px;text-align:left}
 .session-box textarea{width:100%;height:110px;background:#000;color:#00ff9d;border:none;border-radius:10px;padding:10px;font-size:11px;word-break:break-all;resize:none}
 .copy{margin-top:10px;background:#00ff9d;color:#000}
@@ -32,14 +37,35 @@ button:disabled{opacity:.6}
 <div class="logo">🦋</div>
 <h1>POUNDZ<span>-MD</span></h1>
 <p class="sub">Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz</p>
+
+<div class="tabs">
+<div class="tab active" id="tabPair" onclick="setMode('pair')">🔗 Pairing Code</div>
+<div class="tab" id="tabQR" onclick="setMode('qr')">📷 QR Code</div>
+</div>
+
+<div id="pairArea">
 <input id="number" placeholder="Enter bot number e.g. 263776196948" inputmode="numeric">
 <button id="pairBtn" onclick="pair()">🔗 GET PAIRING CODE</button>
+</div>
+
+<div id="qrArea" style="display:none">
+<button id="qrBtn" onclick="getQR()">📷 GENERATE QR CODE</button>
+</div>
+
 <div class="code-box" id="codeBox">
 <div>Your Pairing Code:</div>
 <div class="code" id="codeText">--------</div>
 <div style="font-size:13px;opacity:.9">WhatsApp > Linked Devices > Link with phone number<br>Enter this code, boss!</div>
 <div style="margin-top:10px;font-size:13px;color:#ffcc00" id="waiting">⏳ Waiting for you to pair... do not close this page</div>
 </div>
+
+<div class="qr-box" id="qrBox">
+<div>Scan with WhatsApp:</div>
+<img id="qrImg">
+<div style="font-size:13px;opacity:.9">WhatsApp > Linked Devices > Link a device > Scan</div>
+<div style="margin-top:10px;font-size:13px;color:#ffcc00" id="waitingQR">⏳ Waiting for scan... do not close</div>
+</div>
+
 <div class="session-box" id="sessionBox">
 <div style="font-weight:700">✅ DONE! SESSION READY!</div>
 <div style="font-size:12px;margin:8px 0">Copy this and put in .env as SESSION_ID</div>
@@ -47,47 +73,77 @@ button:disabled{opacity:.6}
 <button class="copy" onclick="copySession()">📋 COPY SESSION ID</button>
 <div style="font-size:12px;margin-top:10px">Bot will read it as <b>POUNDZ~...</b></div>
 </div>
+
 <div class="steps">
 <b>How to pair:</b><br>
-1. Put bot number above<br>
-2. Tap GET PAIRING CODE<br>
+1. Put bot number above (Pairing) OR tap QR<br>
+2. Tap GET PAIRING CODE / GENERATE QR<br>
 3. Open WhatsApp on bot phone<br>
-4. Linked Devices > Link with phone number<br>
-5. Enter code above<br>
+4. Linked Devices > Link with phone number / Scan<br>
+5. Enter code / Scan QR<br>
 6. Copy POUNDZ~ session below
 </div>
 <div class="footer">🦋 POUNDZ-MD Pairing Website | Dev Poundz</div>
 </div>
 <script>
+let mode='pair', currentNum='', pollTimer=null;
+function setMode(m){
+  mode=m;
+  document.getElementById('tabPair').classList.toggle('active',m==='pair');
+  document.getElementById('tabQR').classList.toggle('active',m==='qr');
+  document.getElementById('pairArea').style.display=m==='pair'?'block':'none';
+  document.getElementById('qrArea').style.display=m==='qr'?'block':'none';
+  document.getElementById('codeBox').style.display='none';
+  document.getElementById('qrBox').style.display='none';
+  document.getElementById('sessionBox').style.display='none';
+  if(pollTimer) clearInterval(pollTimer);
+}
 async function pair(){
   const num=document.getElementById('number').value.replace(/\D/g,'');
   if(!num||num.length<10){alert('Put full number e.g. 263776196948');return;}
+  currentNum=num;
   const btn=document.getElementById('pairBtn'); btn.disabled=true; btn.textContent='⏳ Generating...';
   try{
     const res=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});
     const data=await res.json();
-    if(!data.success){alert(data.message||'Failed to get code');btn.disabled=false;btn.textContent='🔗 GET PAIRING CODE';return;}
+    if(!data.success){alert(data.message||'Failed');btn.disabled=false;btn.textContent='🔗 GET PAIRING CODE';return;}
     document.getElementById('codeBox').style.display='block';
     document.getElementById('codeText').textContent=data.code;
     btn.textContent='✅ Code Ready - Waiting...';
-    const poll=setInterval(async()=>{
-      try{
-        const r=await fetch('/session/'+num); const d=await r.json();
-        if(d.ready){
-          clearInterval(poll);
-          document.getElementById('waiting').textContent='✅ Paired!';
-          document.getElementById('sessionBox').style.display='block';
-          document.getElementById('sessionText').value=d.sessionId;
-          btn.textContent='✅ DONE - Copy Session Below';
-        }
-      }catch{}
-    },3000);
-  }catch(e){alert('Server error, try again');btn.disabled=false;btn.textContent='🔗 GET PAIRING CODE';}
+    startPoll(num);
+  }catch(e){alert('Server error');btn.disabled=false;btn.textContent='🔗 GET PAIRING CODE';}
+}
+async function getQR(){
+  const btn=document.getElementById('qrBtn'); btn.disabled=true; btn.textContent='⏳ Generating QR...';
+  try{
+    const res=await fetch('/qr'); const data=await res.json();
+    if(!data.success){alert(data.message);btn.disabled=false;btn.textContent='📷 GENERATE QR CODE';return;}
+    currentNum=data.id;
+    document.getElementById('qrBox').style.display='block';
+    document.getElementById('qrImg').src=data.qr;
+    btn.textContent='✅ QR Ready - Waiting...';
+    startPoll(data.id);
+  }catch(e){alert('Server error');btn.disabled=false;btn.textContent='📷 GENERATE QR CODE';}
+}
+function startPoll(id){
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer=setInterval(async()=>{
+    try{
+      const r=await fetch('/session/'+id); const d=await r.json();
+      if(d.ready){
+        clearInterval(pollTimer);
+        const w=document.getElementById('waiting'); if(w) w.textContent='✅ Paired!';
+        const wq=document.getElementById('waitingQR'); if(wq) wq.textContent='✅ Paired!';
+        document.getElementById('sessionBox').style.display='block';
+        document.getElementById('sessionText').value=d.sessionId;
+      }
+    }catch{}
+  },3000);
 }
 async function copySession(){
   const t=document.getElementById('sessionText');
   try{ await navigator.clipboard.writeText(t.value); alert('Copied! Paste in .env as SESSION_ID=POUNDZ~...'); }
-  catch{ t.select(); document.execCommand('copy'); alert('Copied! Paste in .env as SESSION_ID=POUNDZ~...'); }
+  catch{ t.select(); document.execCommand('copy'); alert('Copied!'); }
 }
 </script>
 </body>
