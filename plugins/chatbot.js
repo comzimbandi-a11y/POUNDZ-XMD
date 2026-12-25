@@ -1,87 +1,77 @@
-// plugins/chatbot.js - PANEL FIXED - STANDALONE - STRONG + MORE
+// plugins/chatbot.js - FIXED - SAME API (getAiReply from main.js) - NO QUESTION LOOP - Meta AI style
 const { cmd, onMessage } = require('../lib/registry');
 const settings = require('../lib/settings');
+const axios = require('axios');
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const chatbotMemory = {};
 const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
+// ✅ SONG uses SAME .apk API - DavidCyril name.ng - ONLY when user asks for song, never auto
+const API = 'https://apis.davidcyril.name.ng';
 
 cmd({ pattern: 'chatbot', desc: 'Chatbot like AI', category: 'ai' }, async ({ text, reply, mek }) => {
   const t = (text || '').toLowerCase().trim();
-  if (t === 'on') { settings.set('chatbot', 'on'); return reply(`✅ *CHATBOT ON* 🤖\nI'm now like Meta AI. Just chat, no dot needed.\nAsk me anything - school, love, business, code, life${FOOT}`); }
+  if (t === 'on') { settings.set('chatbot', 'on'); return reply(`✅ *CHATBOT ON* 🤖\nI'm now like Meta AI. Just chat, no dot needed.${FOOT}`); }
   if (t === 'off') { settings.set('chatbot', 'off'); return reply(`❌ *CHATBOT OFF*${FOOT}`); }
-  if (t) return reply((await chatbotReply(text, mek?.key?.remoteJid)) + FOOT);
+  if (t) { const r = await chatbotReply(text, mek?.key?.remoteJid); return reply(r.text + FOOT); }
   return reply(`🤖 *CHATBOT:* ${isOn(settings.get('chatbot')) ? 'ON ✅' : 'OFF ❌'}\nUse .chatbot on / off${FOOT}`);
 });
 
+// ✅ SONG ONLY IF ASKED - direct, no "what song are you listening to?"
+async function getSong(name) {
+  try {
+    const s = await axios.get(`${API}/search/youtube?query=${encodeURIComponent(name)}`, { timeout: 20000 }).then(r => r.data).catch(() => null);
+    const v = s?.result?.[0] || s?.data?.[0];
+    if (!v?.url) return null;
+    const d = await axios.get(`${API}/download/ytmp3?url=${encodeURIComponent(v.url)}`, { timeout: 60000 }).then(r => r.data).catch(() => null);
+    const dl = d?.result?.download_url || d?.result?.download || d?.result?.url || d?.download_url || null;
+    if (!dl) return null;
+    const buf = await axios.get(dl, { responseType: 'arraybuffer', timeout: 60000 }).then(r => Buffer.from(r.data)).catch(() => null);
+    if (!buf || buf.length < 1000) return { link: dl, title: v.title };
+    return { audio: buf, title: v.title, link: dl };
+  } catch { return null; }
+}
+
 async function chatbotReply(text, jid = 'user') {
   const t = String(text || '').toLowerCase().trim();
-  if (!chatbotMemory[jid]) chatbotMemory[jid] = { name: '', last: '' };
+  if (!chatbotMemory[jid]) chatbotMemory[jid] = { name: '', lastAsked: '' };
   const m = chatbotMemory[jid];
+
+  // ✅ SONG: ONLY if user asks - "give me song faded" / "play faded" / "send me song"
+  const songM = t.match(/(?:give me|send me|play|i want).*(?:song|music)\s+(.+)/) || t.match(/^(?:song|play)\s+(.+)/);
+  if (songM && songM[1] && songM[1].length > 1) {
+    const songName = songM[1].replace(/please/g, '').trim();
+    return { text: `🎵 Getting "${songName}" for you...`, song: songName };
+  }
+
   if (t.startsWith('my name is ') || t.startsWith('i am ') || t.startsWith("i'm ")) {
     const name = text.split(/my name is |i am |i'm /i)[1]?.trim().split(' ')[0];
-    if (name) { m.name = name; return `Nice to meet you ${name} ❤️ I'm POUNDZ AI, your friend. What do you want to talk about?`; }
+    if (name) { m.name = name; return { text: `Nice to meet you ${name} ❤️ I'm POUNDZ AI.` }; }
   }
-  if (t.includes('my name') && m.name) return `Your name is ${m.name}, I remember you ❤️`;
-  if (/^(hi|hello|hie|hey|sup|yo|mhoro|makadii)$/.test(t)) return `👋 Hey ${m.name || 'bro'}! What's up? How are you feeling today?`;
-  if (t.includes('how are you')) return `😊 I'm good, running fast on POUNDZ MD ⚡ But more important - how are YOU? Tell me what's on your mind.`;
-  if (t.includes('who are you')) return `🤖 I'm POUNDZ AI - like Meta AI but for WhatsApp, made by Dev Poundz 👑 I can chat, help with school, business, love advice, code, jokes, anything. Ask me.`;
-  if (t.includes('who made you') || t.includes('who created you')) return `👑 Dev Poundz made me - 263776196948. Fastest bot maker in Zim 🔥`;
-  if (t.includes('bye') || t.includes('good night')) return `👋 Bye ${m.name || 'bro'}, sleep well. Come back tomorrow, I'll be here ❤️`;
-  if (t.includes('thank')) return `😊 Anytime, that's what I'm here for. Anything else?`;
-  if (t.includes('help')) return `🆘 I got you. Tell me what you need:\n1. School / homework\n2. Business ideas\n3. Love advice\n4. Code / bot help\n5. Just chat`;
-  // ✅ MORE: maths solver - not just 2+2
+  if (t.includes('my name') && m.name) return { text: `Your name is ${m.name}, I remember you ❤️` };
+  if (/^(hi|hello|hie|hey|sup|yo|mhoro|makadii)$/.test(t)) return { text: `👋 Hey ${m.name || 'bro'}! I'm good, how can I help you today?` };
+  if (t.includes('how are you')) return { text: `😊 I'm good, running fast on POUNDZ MD ⚡ Hope you're good too.` };
+  if (t.includes('who are you')) return { text: `🤖 I'm POUNDZ AI - like Meta AI but for WhatsApp, made by Dev Poundz 👑 Ask me anything.` };
+  if (t.includes('who made you') || t.includes('who created you')) return { text: `👑 Dev Poundz made me - 263776196948. Fastest bot maker in Zim 🔥` };
+  if (t.includes('bye') || t.includes('good night')) return { text: `👋 Bye ${m.name || 'bro'}, take care. I'll be here when you come back ❤️` };
+  if (t.includes('thank')) return { text: `😊 Anytime bro.` };
+  if (t.includes('help')) return { text: `🆘 I got you. I can help with school, business, love advice, code, jokes, or just chat. Tell me what you need.` };
+  if (t.includes('shona') || t.includes('mhoro') || t.includes('makadii')) return { text: `🇿🇼 Mhoro ${m.name || 'bro'}! Ndiri bho, iwe? Taura Shona, I understand 😊` };
+  if (t.includes('joke') || t.includes('funny')) { const j = [`😂 Why did chicken cross road? To see POUNDZ MD 😂`, `😂 What do you call a fake noodle? An impasta! 😂`, `😂 Why did phone go to school? To get smarter, like you 😂`]; return { text: j[Math.floor(Math.random() * j.length)] }; }
+  if (t.includes('time')) return { text: `🕑 Harare time now: ${new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Harare', hour: '2-digit', minute: '2-digit' })}` };
+  if (t.includes('date') || t.includes('today')) return { text: `📅 Today: ${new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Harare', day: '2-digit', month: 'long', year: 'numeric' })}` };
+  if (t.includes('owner') || t.includes('poundz')) return { text: `👑 My Boss is Dev Poundz - 263776196948. Type .owner to get his contact.` };
+  if (t.includes('menu') || t.includes('command')) return { text: `📜 Type .menu to see all commands.` };
+
+  // ✅ MATH - direct answer, no "give me harder"
   const mathM = t.match(/(\d+)\s*([+\-*/x])\s*(\d+)/);
-  if (mathM) { const a = Number(mathM[1]), b = Number(mathM[3]); const op = mathM[2]; const ans = op === '+' ? a + b : op === '-' ? a - b : op === '*' || op === 'x' ? a * b : b !== 0 ? (a / b).toFixed(2) : 'infinity'; return `🧮 ${a} ${op} ${b} = ${ans} ✅ Easy, give me harder.`; }
-  if (t.includes('maths') || t.includes('math') || t.includes('homework') || t.includes('school') || t.includes('exam') || t.includes('study')) return `📚 School? Let's go. Send me the question exactly, I will explain in simple words, not big teacher words. What subject?`;
-  // ✅ MORE: Shona
-  if (t.includes('shona') || t.includes('mhoro') || t.includes('makadii')) return `🇿🇼 Mhoro ${m.name || 'bro'}! Ndiri bho, iwe? Taura Shona, I understand 😊 Unoda kutaura nezvei?`;
-  if (t.includes('what is') || t.includes('who is') || t.includes('why') || t.includes('explain')) {
-    try { const { getAiReply } = require('./main'); const ai = await getAiReply(text); if (ai) return `🤖 ${ai}`; } catch {}
-    return `🤔 Good question. "${text}" - In simple words: It's important, and if you give me more detail I will explain it step by step. What part do you not understand?`;
-  }
-  if (t.includes('love') || t.includes('crush') || t.includes('girlfriend') || t.includes('boyfriend')) return `❤️ Love matter? Real talk: If they like you, they will reply, they will make time. Don't chase too much. Focus on yourself, be kind, be funny. Want me to help you write a message to your crush?`;
-  if (t.includes('sad') || t.includes('depress') || t.includes('tired') || t.includes('lonely') || t.includes('stressed')) return `❤️ Hey, I hear you. It's ok to feel like that. Don't keep it inside. Drink water, rest, go outside small. Tomorrow will be better. Want to talk about what's making you sad? I'm listening.`;
-  if (t.includes('money') || t.includes('rich') || t.includes('business') || t.includes('hustle')) return `💰 Money talk? Real talk: Start small. In Zim, sell what people need daily - airtime, food, clothes, bot services. Don't wait for big capital. What skill do you have? I can give you a business idea.`;
-  if (t.includes('bot') || t.includes('code') || t.includes('how to make bot')) return `💻 Bot? You want to make your own bot like POUNDZ? Type .menu to see commands, or ask "how to make bot" and I will guide you step by step.`;
-  if (t.includes('joke') || t.includes('funny')) { const j = [`😂 Why did chicken cross road? To see POUNDZ MD 😂`, `😂 What do you call a fake noodle? An impasta! 😂`, `😂 Why did phone go to school? To get smarter, like you 😂`, `😂 What did 0 say to 8? Nice belt! 😂`]; return j[Math.floor(Math.random() * j.length)]; }
-  if (t.includes('zimbabwe') || t.includes('zim') || t.includes('harare') || t.includes('bulawayo')) return `🇿🇼 Zim to the world! Harare, Bulawayo, Mutare - we everywhere 🔥 Where are you from in Zim?`;
-  if (t.includes('football') || t.includes('soccer')) return `⚽ Football! Who is your team? Mine is POUNDZ FC - we never lose 😂`;
-  if (t.includes('music') || t.includes('song')) return `🎵 Music? Jah Prayzah, Winky D, Holy Ten - Zim got talent 🔥 What song are you listening to now? Type .play <song> and I'll send it.`;
-  // ✅ MORE: time / date / owner / menu
-  if (t.includes('time') || t.includes('what time')) return `🕑 Harare time now: ${new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Harare', hour: '2-digit', minute: '2-digit' })}`;
-  if (t.includes('date') || t.includes('today')) return `📅 Today: ${new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Harare', day: '2-digit', month: 'long', year: 'numeric' })}`;
-  if (t.includes('owner') || t.includes('poundz')) return `👑 My Boss is Dev Poundz - 263776196948. Type .owner to get his contact.`;
-  if (t.includes('menu') || t.includes('command')) return `📜 Type .menu to see all commands, bro. Or .menudownload for downloads, .menufun for fun.`;
-  // ✅ STRONG fallback: real AI, not "tell me more"
-  try { const { getAiReply } = require('./main'); const ai = await getAiReply(text); if (ai) return `🤖 ${ai}`; } catch {}
-  const f = [`🤔 Hmm interesting... "${text}" - Tell me more? What do you mean exactly?`, `👀 Ohh, I see. So you mean "${text}"? Explain a bit more, I want to understand you properly.`, `🤖 That's a good point. What do you think about it yourself first?`, `😊 I hear you. Is it about school, love, money, or just chatting?`];
-  m.last = text; return f[Math.floor(Math.random() * f.length)];
+  if (mathM) { const a = Number(mathM[1]), b = Number(mathM[3]); const op = mathM[2]; const ans = op === '+' ? a + b : op === '-' ? a - b : op === '*' || op === 'x' ? a * b : b !== 0 ? (a / b).toFixed(2) : 'infinity'; return { text: `🧮 ${a} ${op} ${b} = ${ans} ✅` }; }
+
+  // ✅ EVERYTHING ELSE - SAME API AS BEFORE, direct answer, NEVER ask "tell me more"
+  try { const { getAiReply } = require('./main'); const ai = await getAiReply(text); if (ai) return { text: `🤖 ${ai}` }; } catch {}
+  // ✅ Last fallback - ONE direct answer, NOT a question, NOT repeated
+  return { text: `🤖 Got it. "${text}" - that's interesting, and I hear you. If you want, I can explain it, give you ideas, or just chat about it.` };
 }
 
-async function handleChatbot(conn, mek) {
-  try {
-    if (!isOn(settings.get('chatbot'))) return false;
-    const text = mek.message?.conversation || mek.message?.extendedTextMessage?.text || '';
-    if (!text) return false;
-    if (text.startsWith('.') || text.startsWith('!')) return false;
-    if (mek.key.fromMe) return false;
-    if (mek.key.remoteJid.endsWith('@g.us')) {
-      const ctx = mek.message?.extendedTextMessage?.contextInfo;
-      const mentioned = ctx?.mentionedJid || [];
-      const botJid = conn.user?.id;
-      const botLid = conn.user?.lid;
-      if (botJid && mentioned.length && !mentioned.includes(botJid) && !mentioned.includes(botLid)) return false;
-      if (!mentioned.length) return false;
-    }
-    await conn.sendPresenceUpdate('composing', mek.key.remoteJid).catch(() => {});
-    await new Promise(r => setTimeout(r, 800));
-    const ans = await chatbotReply(text, mek.key.remoteJid);
-    await conn.sendMessage(mek.key.remoteJid, { text: ans + FOOT }, { quoted: mek });
-    return true;
-  } catch (e) { console.error('[POUNDZ] chatbot error:', e.message); return false; }
-}
-
-// ✅ STRONG: auto-hook - index.js does NOT need to call this
 onMessage(async (ctx) => {
   if (!isOn(settings.get('chatbot'))) return;
   const { conn, mek, body, isGroup, from } = ctx;
@@ -97,9 +87,18 @@ onMessage(async (ctx) => {
   try {
     await conn.sendPresenceUpdate('composing', from).catch(() => {});
     const ans = await chatbotReply(body, from);
-    await conn.sendMessage(from, { text: ans + FOOT }, { quoted: mek });
+    // ✅ SONG: send audio ONLY if user asked for song
+    if (ans.song) {
+      await conn.sendMessage(from, { text: ans.text + FOOT }, { quoted: mek });
+      const s = await getSong(ans.song);
+      if (s?.audio) await conn.sendMessage(from, { audio: s.audio, mimetype: 'audio/mpeg', fileName: `${s.title}.mp3` }, { quoted: mek });
+      else if (s?.link) await conn.sendMessage(from, { text: `🎵 *${s.title}*\n📥 Download: ${s.link}${FOOT}` }, { quoted: mek });
+      else await conn.sendMessage(from, { text: `😭 Sorry, couldn't find "${ans.song}" right now. Try .play ${ans.song}${FOOT}` }, { quoted: mek });
+      return;
+    }
+    await conn.sendMessage(from, { text: ans.text + FOOT }, { quoted: mek });
   } catch (e) { console.log('[POUNDZ] chatbot hook failed:', e.message); }
 });
 
-module.exports = { handleChatbot, chatbotReply };
-console.log('[POUNDZ] plugins/chatbot.js loaded - STRONG + MORE - auto-hooks + AI fallback');
+module.exports = { chatbotReply };
+console.log('[POUNDZ] plugins/chatbot.js loaded - SAME API - NO question loop - Meta AI style - song only if asked');
