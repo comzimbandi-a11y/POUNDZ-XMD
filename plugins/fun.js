@@ -1,7 +1,7 @@
 const { cmd } = require('../lib/registry');
 const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const FUN_REACTS = { hack: '💀', roast: '🔥', joke: '😂', meme: '😂', truth: '🤔', dare: '😈', ship: '❤️', rate: '⭐', simp: '🥺', gay: '🌈', stupid: '🤡', smart: '🧠', kill: '🔪', slap: '👋', hug: '🤗', kiss: '😘', dance: '💃', cry: '😭', laugh: '😂', angry: '😡', love: '❤️', hate: '💔', marry: '💍', divorce: '💔', coinflip: '🪙', dice: '🎲', slot: '🎰', rps: '✂️', quiz: '🧠', riddle: '🧩', pick: '🎯', choose: '🎯', eightball: '🎱', fortune: '🔮', horoscope: '⭐', zodiac: '♈', iq: '🧠', pp: '🍆', beautiful: '😍', ugly: '🤮', rich: '💰', poor: '😢', drunk: '🍺', sleepy: '😴', hungry: '🍔', bored: '🥱', lucky: '🍀', unlucky: '💀', brave: '🦁', coward: '🐔', king: '👑', queen: '👸', clown: '🤡', devil: '😈', angel: '😇', ghost: '👻', vampire: '🧛', zombie: '🧟', robot: '🤖', alien: '👽', superhero: '🦸', villain: '🦹', scare: '😱', ghoststory: '👻', voodoo: '🧙', uncurse: '✨', curse: '😈', ex: '💔', crush: '❤️', pickup: '😍', rizz: '😍', compliment: '💐', insult: '🤡', troll: '🧌', fakeid: '🪪', fakecall: '📞', fakechat: '💬', bomb: '💣', virus: '🦠', jail: '🚔', wanted: '🚨', caught: '📸', secret: '🤫' };
+const FUN_REACTS = { hack: '💀', roast: '🔥', joke: '😂', meme: '😂', truth: '🤔', dare: '😈', ship: '❤️', rate: '⭐', simp: '🥺', gay: '🌈', stupid: '🤡', smart: '🧠', kill: '🔪', slap: '👋', hug: '🤗', kiss: '😘', dance: '💃', cry: '😭', laugh: '😂', angry: '😡', love: '❤️', hate: '💔', marry: '💍', divorce: '💔', coinflip: '🪙', dice: '🎲', slot: '🎰', rps: '✂️', quiz: '🧠', riddle: '🧩', pick: '🎯', choose: '🎯', eightball: '🎱', fortune: '🔮', horoscope: '⭐', zodiac: '♈', iq: '🧠', ppsize: '🍆', beautiful: '😍', ugly: '🤮', rich: '💰', poor: '😢', drunk: '🍺', sleepy: '😴', hungry: '🍔', bored: '🥱', lucky: '🍀', unlucky: '💀', brave: '🦁', coward: '🐔', king: '👑', queen: '👸', clown: '🤡', devil: '😈', angel: '😇', ghost: '👻', vampire: '🧛', zombie: '🧟', robot: '🤖', alien: '👽', superhero: '🦸', villain: '🦹', scare: '😱', ghoststory: '👻', voodoo: '🧙', uncurse: '✨', curse: '😈', ex: '💔', crush: '❤️', pickup: '😍', rizz: '😍', compliment: '💐', insult: '🤡', troll: '🧌', fakeid: '🪪', fakecall: '📞', fakechat: '💬', bomb: '💣', virus: '🦠', jail: '🚔', wanted: '🚨', caught: '📸', secret: '🤫' };
 function fcmd(opts, fn) {
   return cmd(opts, async (ctx) => {
     try { await ctx.conn.sendMessage(ctx.from, { react: { text: FUN_REACTS[(ctx.name || opts.pattern).toLowerCase()] || '🎮', key: ctx.mek.key } }).catch(() => {}); } catch {}
@@ -9,19 +9,20 @@ function fcmd(opts, fn) {
   });
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// ✅ FIXED getTarget - returns { name, jid } - mention only if real JID, else no fake JID
 const getTarget = (ctx) => {
   const ctxInfo = ctx.mek?.message?.extendedTextMessage?.contextInfo;
-  if (ctxInfo?.mentionedJid?.length) return ctxInfo.mentionedJid[0].split('@')[0];
-  if (ctxInfo?.participant) return ctxInfo.participant.split('@')[0];
-  if (ctx.text) return ctx.text.replace(/[^0-9]/g, '') || ctx.text;
-  return ctx.pushName || 'You';
+  if (ctxInfo?.mentionedJid?.length) return { name: ctxInfo.mentionedJid[0].split('@')[0], jid: ctxInfo.mentionedJid[0] };
+  if (ctxInfo?.participant) return { name: ctxInfo.participant.split('@')[0], jid: ctxInfo.participant };
+  if (ctx.text) { const n = ctx.text.replace(/[^0-9]/g, ''); if (n) return { name: n, jid: n + '@s.whatsapp.net' }; return { name: ctx.text.trim(), jid: null }; }
+  return { name: ctx.pushName || 'You', jid: null };
 };
 
 // 💀 FAKE HACK V3 - SCARY - SEND EACH AFTER EACH - NOT EDITED - PRANK ONLY
 fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, async ({ conn, from, mek, reply, text }) => {
-  const victim = getTarget({ mek, text, pushName: 'Victim' });
-  const victimJid = victim.includes('@') ? victim : victim + '@s.whatsapp.net';
+  const { name: victim, jid: victimJid } = getTarget({ mek, text, pushName: 'Victim' });
   const v = `@${victim}`;
+  const mentions = victimJid ? [victimJid] : [];
   const steps = [
     `💀 *HACKING INITIATED...* 💀\n\n🎯 Target: ${v}\n⚠️ DO NOT CLOSE WHATSAPP\n⚠️ DO NOT TURN OFF PHONE\n\nIf you close, your phone will LOCK forever...`,
     `📡 Connecting to dark server... [▓░░░░] 10%\n📍 Tracing IP: 197.***.***.***`,
@@ -52,13 +53,12 @@ fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, a
     `💀 *HACK COMPLETE - PRANK!* 💀\n\n${v} you got HACKED by POUNDZ-MD 😂\n\nDid you panic? Be honest 👀\n\nType .hack @friend to prank them too!`,
     `🦋 POUNDZ-MD - King of Pranks 👑\nNo real hacking. Just fun. Stay safe ❤️${FOOT}`,
   ];
-  // ✅ SEND EACH AFTER EACH - NO EDIT, each step = new message
   const t = (text || '').toLowerCase();
   const delay = t.includes('fast') ? 350 : t.includes('slow') ? 1200 : 700;
   for (let i = 0; i < steps.length; i++) {
     if (i > 0) await sleep(delay);
-    try { await conn.sendMessage(from, { text: steps[i], mentions: [victimJid] }, { quoted: i === 0 ? mek : undefined }); }
-    catch { await conn.sendMessage(from, { text: steps[i], mentions: [victimJid] }); }
+    try { await conn.sendMessage(from, { text: steps[i], mentions }, { quoted: i === 0 ? mek : undefined }); }
+    catch { await conn.sendMessage(from, { text: steps[i], mentions }); }
   }
 });
 
@@ -77,14 +77,17 @@ fcmd({ pattern: 'eightball', alias: ['8ball'], desc: 'Magic 8ball', category: 'f
 fcmd({ pattern: 'coinflip', alias: ['coin', 'flip'], desc: 'Coin flip', category: 'fun' }, async ({ reply }) => reply(`🪙 *Coin:* ${pick(['Heads 👑', 'Tails 🦅'])}${FOOT}`));
 fcmd({ pattern: 'dice', desc: 'Roll dice', category: 'fun' }, async ({ reply }) => reply(`🎲 *Dice:* ${Math.floor(Math.random() * 6) + 1}${FOOT}`));
 fcmd({ pattern: 'slot', desc: 'Slot machine', category: 'fun' }, async ({ reply }) => { const s = ['🍒', '🍋', '🍇', '💎', '🔥', '🦋']; const r = [pick(s), pick(s), pick(s)]; reply(`🎰 *SLOT:* ${r.join(' | ')}\n${r[0] === r[1] && r[1] === r[2] ? '🎉 JACKPOT! You won!' : '😢 Try again!'}${FOOT}`); });
-fcmd({ pattern: 'rps', desc: 'Rock paper scissors', category: 'fun' }, async ({ reply, text }) => { const bot = pick(['rock', 'paper', 'scissors']); reply(`✂️ *You:* ${text || '?'} | *Bot:* ${bot}\n${!text ? 'Usage: .rps rock' : bot === text.toLowerCase() ? 'Draw 🤝' : 'Bot wins? Play again!'}${FOOT}`); });
-fcmd({ pattern: 'ship', desc: 'Ship 2 people', category: 'fun' }, async ({ reply, text }) => { const p = text.split(' '); reply(`❤️ *SHIP:* ${p[0] || 'You'} + ${p[1] || 'Crush'} = ${Math.floor(Math.random() * 101)}% match! ${Math.random() > 0.5 ? '💍 MARRY NOW!' : '💔 Just friends'}${FOOT}`); });
+// ✅ FIXED rps - was "Bot wins? Play again!" even when you won
+fcmd({ pattern: 'rps', desc: 'Rock paper scissors', category: 'fun' }, async ({ reply, text }) => { const you = (text || '').toLowerCase().trim(); const bot = pick(['rock', 'paper', 'scissors']); if (!['rock', 'paper', 'scissors'].includes(you)) return reply(`✂️ Usage: .rps rock / paper / scissors${FOOT}`); const win = (you === 'rock' && bot === 'scissors') || (you === 'paper' && bot === 'rock') || (you === 'scissors' && bot === 'paper'); reply(`✂️ *You:* ${you} | *Bot:* ${bot}\n${you === bot ? 'Draw 🤝' : win ? '🎉 YOU WIN!' : '💀 Bot wins!'}${FOOT}`); });
+fcmd({ pattern: 'ship', desc: 'Ship 2 people', category: 'fun' }, async ({ reply, text }) => { const p = (text || '').split(' ').filter(Boolean); reply(`❤️ *SHIP:* ${p[0] || 'You'} + ${p[1] || 'Crush'} = ${Math.floor(Math.random() * 101)}% match! ${Math.random() > 0.5 ? '💍 MARRY NOW!' : '💔 Just friends'}${FOOT}`); });
 fcmd({ pattern: 'rate', desc: 'Rate someone', category: 'fun' }, async ({ reply, text }) => reply(`⭐ *Rate ${text || 'You'}:* ${Math.floor(Math.random() * 11)}/10 ${pick(['😍 Gorgeous!', '😂 Mid', '💀 Zero', '🔥 Fire!'])}${FOOT}`));
 fcmd({ pattern: 'iq', desc: 'Fake IQ test', category: 'fun' }, async ({ reply, text }) => reply(`🧠 *IQ of ${text || 'You'}:* ${Math.floor(Math.random() * 150) + 20}\n${pick(['Genius! 🧠', 'Normal 🙂', 'Go back to school 😂'])}${FOOT}`));
-fcmd({ pattern: 'pp', desc: 'PP size prank', category: 'fun' }, async ({ reply, text }) => reply(`🍆 *PP size of ${text || 'You'}:* ${Math.floor(Math.random() * 20) + 1}cm ${pick(['😂 Tiny!', '🔥 Huge!', '💀 Invisible'])}${FOOT}`));
+// ✅ FIXED: .pp → .ppsize - .pp lives ONLY in owner.js (profile pic)
+fcmd({ pattern: 'ppsize', alias: ['pps'], desc: 'PP size prank', category: 'fun' }, async ({ reply, text }) => reply(`🍆 *PP size of ${text || 'You'}:* ${Math.floor(Math.random() * 20) + 1}cm ${pick(['😂 Tiny!', '🔥 Huge!', '💀 Invisible'])}${FOOT}`));
 fcmd({ pattern: 'quiz', desc: 'Quiz question', category: 'fun' }, async ({ reply }) => reply(`🧠 *QUIZ:* What is capital of Zimbabwe?\nA) Harare B) Bulawayo C) Mutare\nReply answer!${FOOT}`));
 fcmd({ pattern: 'riddle', desc: 'Riddle', category: 'fun' }, async ({ reply }) => reply(`🧩 *RIDDLE:* What has keys but can't open locks?\nAnswer: Piano 🎹${FOOT}`));
-fcmd({ pattern: 'pick', alias: ['choose'], desc: 'Pick one', category: 'fun' }, async ({ reply, text }) => { const o = text.split(/,|\|/); reply(`🎯 *I pick:* ${pick(o)}${FOOT}`); });
+// ✅ FIXED pick - was picking '' when no text
+fcmd({ pattern: 'pick', alias: ['choose'], desc: 'Pick one', category: 'fun' }, async ({ reply, text }) => { const o = (text || '').split(/,|\|/).map(s => s.trim()).filter(Boolean); if (!o.length) return reply(`Usage: .pick pizza, sadza, burger${FOOT}`); reply(`🎯 *I pick:* ${pick(o)}${FOOT}`); });
 fcmd({ pattern: 'horoscope', desc: 'Horoscope', category: 'fun' }, async ({ reply, text }) => reply(`⭐ *Horoscope ${text || 'Aries'}:* Today is your lucky day! Money coming 💰 Love coming ❤️${FOOT}`));
 fcmd({ pattern: 'zodiac', desc: 'Zodiac', category: 'fun' }, async ({ reply, text }) => reply(`♈ *Zodiac:* ${text || 'Leo'} - You are brave, funny, and loved by Poundz 🔥${FOOT}`));
 const extraFun = [
@@ -152,4 +155,4 @@ fcmd({ pattern: 'jail', desc: 'Send to jail prank', category: 'fun' }, async ({ 
 fcmd({ pattern: 'wanted', desc: 'Wanted poster prank', category: 'fun' }, async ({ reply, text }) => reply(`🚨 *WANTED!* 🚨\n\nName: ${text || 'You'}\nReward: $1,000,000 💰\nCrime: Being too fine 😍\nLast seen: In this group 👀\n\nIf you see them, call Poundz 📞${FOOT}`));
 fcmd({ pattern: 'caught', desc: 'Caught prank', category: 'fun' }, async ({ reply, text }) => reply(`📸 *CAUGHT!*\n\n${text || 'You'} was caught...\n\nStalking your crush's profile at 3 AM 👀\nScreenshot taken! Evidence saved! 😂${FOOT}`));
 fcmd({ pattern: 'secret', desc: 'Secret prank', category: 'fun' }, async ({ reply, text }) => reply(`🤫 *SECRET!*\n\n${text || 'You'} has a secret...\n\nThey like someone in this group 👀\nInitial: ${((text || 'P').trim()[0] || 'P').toUpperCase()}...\n\nDon't tell anyone! 🤫${FOOT}`));
-console.log('[POUNDZ] plugins/fun.js loaded - HACK SEND EACH AFTER EACH - NOT EDITED - 90+ FUN');
+console.log('[POUNDZ] plugins/fun.js loaded - HACK SEND EACH AFTER EACH - NOT EDITED - 90+ FUN - FIXED pp/rps/pick/hack-tag');
