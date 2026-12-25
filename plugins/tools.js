@@ -8,7 +8,7 @@ const config = require('../config');
 const settings = require('../lib/settings');
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-const TOOL_REACTS = { sticker: '🎨', s: '🎨', save: '💾', take: '🎨', steal: '🎨', toimg: '🖼️', toimage: '🖼️', tovideo: '🎥', weather: '🌤', define: '📖', dict: '📖', password: '🔐', genpass: '🔐', time: '🕒', qr: '📷', calc: '🧮', calculate: '🧮', translate: '🌐', trt: '🌐', shortlink: '🔗', short: '🔗', screenshot: '📸', ss: '📸', removebg: '✂️', rbg: '✂️', enhance: '✨', ocr: '📝', emojimix: '😂', currency: '💱', quote: '💭', fact: '🧠', age: '🎂', count: '🔢', reverse: '🔄', binary: '💻' };
+const TOOL_REACTS = { sticker: '🎨', s: '🎨', save: '💾', take: '🎨', steal: '🎨', toimg: '🖼️', toimage: '🖼️', tovideo: '🎥', getpp: '🖼️', pp: '🖼️', profilepic: '🖼️', weather: '🌤', define: '📖', dict: '📖', password: '🔐', genpass: '🔐', time: '🕒', qr: '📷', calc: '🧮', calculate: '🧮', translate: '🌐', trt: '🌐', shortlink: '🔗', short: '🔗', screenshot: '📸', ss: '📸', removebg: '✂️', rbg: '✂️', enhance: '✨', ocr: '📝', emojimix: '😂', currency: '💱', quote: '💭', fact: '🧠', age: '🎂', count: '🔢', reverse: '🔄', binary: '💻' };
 function tcmd(opts, fn) {
   return cmd(opts, async (ctx) => {
     try { const emoji = TOOL_REACTS[(ctx.name || opts.pattern || '').toLowerCase()] || '🛠️'; await ctx.conn.sendMessage(ctx.from, { react: { text: emoji, key: ctx.mek.key } }).catch(() => {}); } catch {}
@@ -61,6 +61,24 @@ tcmd({ pattern: 'take', alias: ['steal', 'takesticker'], desc: 'Take sticker - r
     const sticker = new Sticker(buffer, { pack, author, type: StickerTypes.FULL, quality: 60 });
     await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
     await reply(detailsBox('🎨 TAKEN', [`✅ Sticker taken ✅`, `🎨 Pack: ${pack}`, `👤 Author: ${author}`]));
+  });
+tcmd({ pattern: 'getpp', alias: ['pp', 'profilepic'], desc: 'Get profile pic - reply / tag / number', category: 'tools' },
+  async ({ conn, mek, from, quoted, reply, text, sender, senderNum }) => {
+    const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo || mek?.message?.imageMessage?.contextInfo || mek?.message?.videoMessage?.contextInfo || {};
+    let target = null;
+    let label = '';
+    if (ctxInfo.participant) { target = ctxInfo.participant; label = target.split('@')[0]; }
+    else if (ctxInfo.mentionedJid && ctxInfo.mentionedJid.length) { target = ctxInfo.mentionedJid[0]; label = target.split('@')[0]; }
+    else if (text && text.replace(/[^0-9]/g, '').length >= 9) { const n = text.replace(/[^0-9]/g, ''); target = n + '@s.whatsapp.net'; label = n; }
+    else if (from && from.endsWith('@g.us') && text && text.toLowerCase() === 'group') { target = from; label = 'Group'; }
+    else { target = sender || mek.key.participant || mek.key.remoteJid; label = senderNum || target.split('@')[0]; }
+    if (!target) return reply(detailsBox('🖼️ GETPP', [`❌ Could not find that user`, `⌨️ Usage: .getpp`, `💡 Reply to someone + .getpp`, `💡 Tag someone + .getpp`, `💡 .getpp 263...`]));
+    try {
+      const url = await conn.profilePictureUrl(target, 'image');
+      await conn.sendMessage(from, { image: { url }, caption: detailsBox('🖼️ PROFILE PIC', [`✅ Profile pic found`, `👤 User: +${label}`, `🖼️ Type: Profile Picture`]) }, { quoted: mek });
+    } catch {
+      return reply(detailsBox('🖼️ GETPP', [`❌ No profile pic for +${label}`, `💡 User has no DP or privacy blocked it`, `👤 User: +${label}`]));
+    }
   });
 tcmd({ pattern: 'toimg', alias: ['toimage'], desc: 'Sticker → image', category: 'tools' },
   async ({ conn, mek, from, quoted, reply }) => {
