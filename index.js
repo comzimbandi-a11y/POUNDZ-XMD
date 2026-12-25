@@ -1,8 +1,11 @@
 /**
- * POUNDZ-XD - WhatsApp bot (Baileys)
+ * POUNDZ-MD - WhatsApp bot (Baileys)
  * FINAL STRONG: NO DUPLICATES
- * antilink.js owns antilink | protection.js owns antibadword/antitag/antispam/antidelete/antibug/antiforeign
- * chatbot.js owns chatbot (auto-hook) | main.js owns getAiReply
+ * protection.js owns antilink + antibadword/antitag/antispam/antidelete/antibug/antiforeign
+ * chatbot.js owns chatbot (auto-hook) | main.js owns getAiReply + menu
+ * owner.js owns .owner | group.js owns .botnumber | settings.js owns .apistatus
+ * download.js owns .play .video .apk .tt .fb .ig .dl - DavidCyril name.ng ONE API
+ * CONNECTED MSG + PHOTO: media/menu.jpg (or media/connected.jpg) - sent ONCE to owner DM
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +25,7 @@ const registry = require('./lib/registry');
 const { num, unwrap, getBody, getQuoted } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
-const { onConnected } = require('./lib/connection');
+// ✅ ADDED: NO onConnected from lib/connection - Connected Msg is INLINE below
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
   if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
@@ -35,6 +38,23 @@ const HOST = detectHost();
 const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
 const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
 const getBotNum = (conn) => num(conn?.user?.id || '');
+// ✅ ADDED - Connected + Menu photo - SAME photo
+const CONNECTED_IMG = path.join(__dirname, 'media', 'menu.jpg');
+const CONNECTED_IMG2 = path.join(__dirname, 'media', 'connected.jpg');
+let _connectedSent = false;
+async function sendConnectedMsg(conn) {
+  if (_connectedSent) return; _connectedSent = true;
+  try {
+    const botNum = getBotNum(conn);
+    const ownerNum = settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : botNum;
+    const ownerJid = ownerNum + '@s.whatsapp.net';
+    const text = `✅ *POUNDZ-MD CONNECTED* 🦋\n\n🤖 Bot: +${botNum}\n👑 Owner: +${ownerNum}\n🖥️ Host: ${HOST}\n⏱ Uptime: ${runtime(process.uptime())}\n\n🔥 Bot is ONLINE - Fastest in Zim, No Debate\n\nType .menu to see commands${FOOTER}`;
+    const imgPath = fs.existsSync(CONNECTED_IMG2) ? CONNECTED_IMG2 : CONNECTED_IMG;
+    if (fs.existsSync(imgPath)) await conn.sendMessage(ownerJid, { image: fs.readFileSync(imgPath), caption: text }).catch(() => {});
+    else await conn.sendMessage(ownerJid, { text }).catch(() => {});
+    console.log(`[POUNDZ] Connected msg + photo sent to +${ownerNum}`);
+  } catch (e) { console.log('[POUNDZ] Connected msg failed:', e.message); }
+}
 function runtime(s) { s = Math.floor(s); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return `${h}h ${m}m ${sec}s`; }
 process.on('uncaughtException', (e) => console.log('[POUNDZ] Uncaught (bot stays online):', e.message));
 process.on('unhandledRejection', (e) => console.log('[POUNDZ] Unhandled rejection (bot stays online):', e?.message || e));
@@ -108,7 +128,6 @@ async function handleMessage(conn, mek) {
     isAdmin = admins.some((p) => sameUser(p, senderJid));
     isBotAdmin = admins.some((p) => sameUser(p, conn.user.id) || sameUser(p, conn.user.lid));
   }
-  // ✅ NO antilink/antibadword/antidelete here - antilink.js + protection.js own them, no double
   const _prefixEarly = settings.get('prefix') || '.';
   const _isCmdEarly = body.startsWith(_prefixEarly);
   try {
@@ -132,7 +151,6 @@ async function handleMessage(conn, mek) {
   const ctx = { conn, mek, message, from, body, args, text, name, prefix, isGroup, isOwner, isAdmin, isBotAdmin, participants, sender: senderJid, senderNum, pushName: mek.pushName || 'User', reply, quoted: normalizeQuoted(mek, message), getGroupMeta: () => getGroupMeta(conn, from) };
   for (const hook of registry.messageHooks) { try { await hook(ctx); } catch (e) { console.error('Hook error:', e.message); } }
   if (!isCmd || !name) {
-    // ✅ FIXED: skip if chatbot.js hook already replied - no double AI answer
     if (mek._chatbotReplied) return;
     if (isOn(settings.get('chatbot')) && body && !isGroup) {
       try {
@@ -170,7 +188,8 @@ async function start() {
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
       console.log(`💬 QUOTE: ${BOT_QUOTE}`);
       setTimeout(async () => {
-        try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
+        // ✅ ADDED - Connected Msg + Photo, ONCE, NO lib/connection
+        await sendConnectedMsg(conn);
         try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } if (!isOn(settings.get('autobio'))) { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
       if (isOn(settings.get('alwaysOnline')) && !_onlineTimer) {
@@ -196,7 +215,6 @@ async function start() {
       try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
     }
   });
-  // ✅ NO messages.update antidelete here - protection.js owns antidelete
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
     try { if (mainHandler && typeof mainHandler.antiBanRejoin === 'function') { await mainHandler.antiBanRejoin(conn, [update]); } } catch {}
