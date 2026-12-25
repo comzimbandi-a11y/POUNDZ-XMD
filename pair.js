@@ -1,61 +1,54 @@
-// POUNDZ-MD Pairing Website - generates POUNDZ~ session
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const P = require('pino');
-const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys');
+const pino = require('pino');
+const QRCode = require('qrcode');
+const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static('public'));
 
-// Encode creds.json -> POUNDZ~xxxx (what bot reads)
-function encodeSessionId(credsPath) {
-  const data = fs.readFileSync(credsPath);
-  return 'POUNDZ~' + Buffer.from(data).toString('base64');
+async function newSocket(folder) {
+  const { state, saveCreds } = await useMultiFileAuthState(folder);
+  const { version } = await fetchLatestBaileysVersion();
+  const sock = makeWASocket({ version, auth: state, printQRInTerminal: false, logger: pino({ level: 'silent' }), browser: Browsers.macOS('Safari') });
+  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('connection.update', async (u) => {
+    if (u.connection === 'open') {
+      console.log('[POUNDZ] Linked ✅');
+      // save session for bot
+      if (fs.existsSync(`${folder}/creds.json`)) fs.copyFileSync(`${folder}/creds.json`, './session/creds.json');
+    }
+  });
+  return sock;
 }
 
-// Pairing - POST /pair { number: "263776196948" }
+// PAIRING CODE
 app.post('/pair', async (req, res) => {
-  let number = String(req.body.number || '').replace(/\D/g, '');
-  if (!number || number.length < 10) return res.json({ success: false, message: 'Baka! Put full number, e.g. 263776196948' });
-  const sessionDir = path.join(__dirname, 'pair-temp-' + number);
-  if (fs.existsSync(sessionDir)) fs.rmSync(sessionDir, { recursive: true, force: true });
-  fs.mkdirSync(sessionDir, { recursive: true });
-
   try {
-    const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
-    const { version } = await fetchLatestBaileysVersion();
-    const conn = makeWASocket({
-      version,
-      logger: P({ level: 'silent' }),
-      browser: Browsers.ubuntu('Chrome'),
-      auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({ level: 'silent' })) },
-      markOnlineOnConnect: false,
-    });
-    conn.ev.on('creds.update', saveCreds);
-
+    let number = (req.body.number || '').replace(/[^0-9]/g, '');
+    if (!number || number.length < 10) return res.json({ success: false, message: 'Enter valid number e.g 263771234567' });
+    const sock = await newSocket(`./sessions/pair_${number}`);
     await new Promise(r => setTimeout(r, 2000));
-    if (state.creds.registered) {
-      return res.json({ success: false, message: 'Already paired, senpai. Delete temp and try again.' });
-    }
-    const code = await conn.requestPairingCode(number);
-    console.log(`[PAIR] ${number} code: ${code}`);
+    const code = await sock.requestPairingCode(number);
+    res.json({ success: true, code });
+  } catch (e) { res.json({ success: false, message: e.message }); }
+});
 
-    let sessionId = null;
-    const done = new Promise((resolve) => {
-      conn.ev.on('connection.update', async ({ connection }) => {
-        if (connection === 'open') {
-          await new Promise(r => setTimeout(r, 2000));
-          try {
-            const credsPath = path.join(sessionDir, 'creds.json');
-            if (fs.existsSync(credsPath)) sessionId = encodeSessionId(credsPath);
-          } catch {}
-          resolve(true);
-        }
-        if (connection === 'close') resolve(false);
-      });
-    });
+// QR CODE
+app.get('/qr', async (req, res) => {
+  try {
+    const folder = `./sessions/qr_${Date.now()}`;
+    const sock = await newSocket(folder);
+    let qr = null;
+    sock.ev.on('connection.update', (u) => { if (u.qr) qr = u.qr; });
+    for (let i = 0; i < 15; i++) { if (qr) break; await new Promise(r => setTimeout(r, 1000)); }
+    if (!qr) return res.json({ success: false, message: 'QR not ready, tap again' });
+    const img = await QRCode.toDataURL(qr);
+    res.json({ success: true, qr: img });
+  } catch (e) { res.json({ success: false, message: e.message }); }
+});
 
-    res.json({ success: true, code, number,
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.listen(process.env.PORT || 3000, () => console.log('POUNDZ PAIR RUNNING'));
