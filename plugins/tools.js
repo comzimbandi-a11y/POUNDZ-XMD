@@ -8,7 +8,7 @@ const config = require('../config');
 const settings = require('../lib/settings');
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-const TOOL_REACTS = { sticker: '🎨', s: '🎨', toimg: '🖼️', toimage: '🖼️', tovideo: '🎥', weather: '🌤', define: '📖', dict: '📖', password: '🔐', genpass: '🔐', time: '🕒', qr: '📷', calc: '🧮', calculate: '🧮', translate: '🌐', trt: '🌐', shortlink: '🔗', short: '🔗', screenshot: '📸', ss: '📸', removebg: '✂️', rbg: '✂️', enhance: '✨', ocr: '📝', emojimix: '😂', currency: '💱', quote: '💭', fact: '🧠', age: '🎂', count: '🔢', reverse: '🔄', binary: '💻' };
+const TOOL_REACTS = { sticker: '🎨', s: '🎨', save: '💾', take: '🎨', steal: '🎨', toimg: '🖼️', toimage: '🖼️', tovideo: '🎥', weather: '🌤', define: '📖', dict: '📖', password: '🔐', genpass: '🔐', time: '🕒', qr: '📷', calc: '🧮', calculate: '🧮', translate: '🌐', trt: '🌐', shortlink: '🔗', short: '🔗', screenshot: '📸', ss: '📸', removebg: '✂️', rbg: '✂️', enhance: '✨', ocr: '📝', emojimix: '😂', currency: '💱', quote: '💭', fact: '🧠', age: '🎂', count: '🔢', reverse: '🔄', binary: '💻' };
 function tcmd(opts, fn) {
   return cmd(opts, async (ctx) => {
     try { const emoji = TOOL_REACTS[(ctx.name || opts.pattern || '').toLowerCase()] || '🛠️'; await ctx.conn.sendMessage(ctx.from, { react: { text: emoji, key: ctx.mek.key } }).catch(() => {}); } catch {}
@@ -35,6 +35,32 @@ tcmd({ pattern: 'sticker', alias: ['s'], desc: 'Image/video → sticker (reply o
     const sticker = new Sticker(buffer, { pack: getPack(), author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.FULL, quality: 60 });
     await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
     await reply(detailsBox('🎨 STICKER DONE', [`✅ Sticker created ✅`, `🎨 Pack: ${getPack()}`, `👤 Author: ${config.STICKER_AUTHOR || 'Dev Poundz'}`, `📄 Type: FULL`])); 
+  });
+tcmd({ pattern: 'save', alias: ['savestatus', 'sv'], desc: 'Save status / image / video - reply to it', category: 'tools' },
+  async ({ conn, mek, from, message, quoted, reply }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
+    const source = q?.message?.imageMessage || q?.message?.videoMessage ? q : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
+    if (!source) return reply(detailsBox('💾 SAVE', [`❌ Reply to a status / image / video with .save`, `⌨️ Usage: Reply to status + .save`]));
+    const isVideo = !!source.message?.videoMessage;
+    const buffer = await downloadMediaMessage(source, 'buffer', {});
+    if (isVideo) {
+      await conn.sendMessage(from, { video: buffer, caption: detailsBox('💾 SAVED', [`✅ Status saved`, `📄 Type: Video`, `💾 Size: ${(buffer.length / 1024).toFixed(0)} KB`]) }, { quoted: mek });
+    } else {
+      await conn.sendMessage(from, { image: buffer, caption: detailsBox('💾 SAVED', [`✅ Status saved`, `📄 Type: Image`, `💾 Size: ${(buffer.length / 1024).toFixed(0)} KB`]) }, { quoted: mek });
+    }
+  });
+tcmd({ pattern: 'take', alias: ['steal', 'takesticker'], desc: 'Take sticker - reply to sticker', category: 'tools' },
+  async ({ conn, mek, from, quoted, reply, text }) => {
+    const q = getQuotedMsg({ mek, quoted, from });
+    if (!q?.message?.stickerMessage) return reply(detailsBox('🎨 TAKE', [`❌ Reply to a sticker with .take`, `⌨️ Usage: Reply to sticker + .take`, `💡 Optional: .take MyPack | MyAuthor`]));
+    const buffer = await downloadMediaMessage(q, 'buffer', {});
+    let pack = getPack();
+    let author = config.STICKER_AUTHOR || 'Dev Poundz';
+    if (text && text.includes('|')) { const parts = text.split('|').map(s => s.trim()); if (parts[0]) pack = parts[0]; if (parts[1]) author = parts[1]; }
+    else if (text) { pack = text.trim(); }
+    const sticker = new Sticker(buffer, { pack, author, type: StickerTypes.FULL, quality: 60 });
+    await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
+    await reply(detailsBox('🎨 TAKEN', [`✅ Sticker taken ✅`, `🎨 Pack: ${pack}`, `👤 Author: ${author}`]));
   });
 tcmd({ pattern: 'toimg', alias: ['toimage'], desc: 'Sticker → image', category: 'tools' },
   async ({ conn, mek, from, quoted, reply }) => {
