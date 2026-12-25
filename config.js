@@ -9,7 +9,7 @@ module.exports = {
   BOT_NAME: process.env.BOT_NAME || 'POUNDZ-MD',
   OWNER_NAME: process.env.OWNER_NAME || 'Dev Poundz',
   // FIXED: fallback to your number if OWNER_NUMBER env is empty on Panel
-  OWNER_NUMBERS: list(process.env.OWNER_NUMBER) .length ? list(process.env.OWNER_NUMBER) : ['263776196948'],
+  OWNER_NUMBERS: list(process.env.OWNER_NUMBER).length ? list(process.env.OWNER_NUMBER) : ['263776196948'],
   PAIR_NUMBER: (process.env.PAIR_NUMBER || '263776196948').replace(/\D/g, ''),
   // FIXED: Harare, not Nairobi - you are in Zim
   TIME_ZONE: process.env.TIME_ZONE || 'Africa/Harare',
@@ -20,6 +20,10 @@ module.exports = {
   AUTO_UPDATE: (process.env.AUTO_UPDATE || 'off').toLowerCase(), // on = pull latest at every boot
   STICKER_PACK: process.env.STICKER_PACK || 'POUNDZ-MD',
   STICKER_AUTHOR: process.env.STICKER_AUTHOR || 'Dev Poundz',
+  // FIXED: session + port + removebg - used in index.js / tools.js but were missing
+  SESSION_ID: (process.env.SESSION_ID || '').trim(),
+  PORT: process.env.PORT || 3000,
+  REMOVEBG_KEY: (process.env.REMOVEBG_KEY || '').trim(),
 
   // Defaults for runtime settings (can be changed in chat with the .set command,
   // changes are saved to data/settings.json)
@@ -33,7 +37,7 @@ module.exports = {
     anticall: 'off',                    // on | off
     // FIXED: these were used in index.js but missing here, so they never worked
     alwaysOnline: 'off',                // on | off
-    autobio: 'off',                     // on | off
+    autobio: 'on',                     // on | off
     antitag: 'off',                     // on | off
   },
 };
