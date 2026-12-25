@@ -3,30 +3,29 @@ const { cmd, onMessage, onGroupUpdate } = require('../lib/registry');
 const settings = require('../lib/settings');
 const config = require('../config');
 const { num, LINK_RE } = require('../lib/utils');
-const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
+const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
+const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const isOwnerCtx = (ctx) => ctx.isOwner === true || ctx.mek?.key?.fromMe;
 
-// ✅ MISSING COMMANDS - added here, protection owns its switches - NO duplicate in group.js / settings.js
 cmd({ pattern: 'antilink', desc: 'Antilink on/warn/kick/off - per-group', category: 'group', group: true, admin: true }, async ({ from, args, reply, isOwner }) => {
-  if (!isOwner && !args) {}
   const v = (args[0] || '').toLowerCase();
-  if (!['on', 'warn', 'kick', 'off'].includes(v)) return reply(`Usage: .antilink on / warn / kick / off\nCurrent: ${settings.get(`antilink_${from}`) || settings.get('antilink') || 'off'}${FOOT}`);
+  if (!['on', 'warn', 'kick', 'off'].includes(v)) return reply(detailsBox('🔗 ANTILINK', [`📊 Current: ${settings.get(`antilink_${from}`) || settings.get('antilink') || 'off'}`, `⌨️ Usage: .antilink on / warn / kick / off`, `👥 Group ID: ${from}`]));
   settings.set(`antilink_${from}`, v === 'on' ? 'delete' : v);
-  return reply(`✅ Antilink *${v}* for THIS group${FOOT}`);
+  return reply(detailsBox('🔗 ANTILINK CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `👥 Group: THIS group only`, `🛡️ Links will be ${v === 'kick' ? 'deleted + user kicked' : v === 'warn' ? 'warned' : v === 'off' ? 'allowed' : 'deleted'}`]));
 });
 cmd({ pattern: 'antibug', desc: 'Antibug on/warn/kick/block/off', category: 'settings' }, async ({ reply, isOwner, text }) => {
-  if (!isOwner) return reply(`❌ Owner only!${FOOT}`);
+  if (!isOwner) return reply(detailsBox('📛 OWNER ONLY', [`📛 I only listen to my Boss - Dev Poundz 🦋`]));
   const v = (text || '').toLowerCase();
-  if (!['on', 'warn', 'kick', 'block', 'off'].includes(v)) return reply(`Usage: .antibug on / warn / kick / block / off\nCurrent: ${settings.get('antibug') || 'off'}${FOOT}`);
+  if (!['on', 'warn', 'kick', 'block', 'off'].includes(v)) return reply(detailsBox('🐛 ANTIBUG', [`📊 Current: ${settings.get('antibug') || 'off'}`, `⌨️ Usage: .antibug on / warn / kick / block / off`]));
   settings.set('antibug', v === 'on' ? 'warn' : v);
-  return reply(`✅ Antibug *${v}*${FOOT}`);
+  return reply(detailsBox('🐛 ANTIBUG CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `🛡️ Bug / crash messages will be blocked`])); 
 });
 cmd({ pattern: 'antiforeign', desc: 'Antiforeign on/kick/off', category: 'settings' }, async ({ reply, isOwner, text }) => {
-  if (!isOwner) return reply(`❌ Owner only!${FOOT}`);
+  if (!isOwner) return reply(detailsBox('📛 OWNER ONLY', [`📛 I only listen to my Boss - Dev Poundz 🦋`]));
   const v = (text || '').toLowerCase();
-  if (!['on', 'kick', 'off'].includes(v)) return reply(`Usage: .antiforeign on / kick / off\nCurrent: ${settings.get('antiforeign') || 'off'}${FOOT}`);
+  if (!['on', 'kick', 'off'].includes(v)) return reply(detailsBox('🌍 ANTIFOREIGN', [`📊 Current: ${settings.get('antiforeign') || 'off'}`, `⌨️ Usage: .antiforeign on / kick / off`, `✅ Allowed: 263, 27, 260, 267, 258, 254, 255, 256, 234, 91, 1, 44`]));
   settings.set('antiforeign', v === 'on' ? 'warn' : v);
-  return reply(`✅ Antiforeign *${v}*${FOOT}`);
+  return reply(detailsBox('🌍 ANTIFOREIGN CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `🌍 Foreign numbers will be ${v === 'kick' ? 'removed' : v === 'off' ? 'allowed' : 'warned'}`])); 
 });
 
 // ---------- anti-link - STRONG: per-group + global ----------
@@ -40,11 +39,11 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
   await conn.sendMessage(from, { delete: mek.key }).catch(() => {});
   if (mode === 'kick') {
     await conn.groupParticipantsUpdate(from, [sender], 'remove').catch(() => {});
-    await conn.sendMessage(from, { text: `🚫 @${num(sender)} was removed for sending a link.${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('🚫 ANTILINK - KICKED', [`🚫 User: @${num(sender)}`, `📱 Number: +${num(sender)}`, `❌ Reason: Sent a link`, `🛡️ Action: Removed from group`]), mentions: [sender] });
   } else if (mode === 'warn') {
-    await conn.sendMessage(from, { text: `⚠️ @${num(sender)}, links are not allowed here.${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('⚠️ ANTILINK - WARNING', [`⚠️ User: @${num(sender)}`, `❌ Reason: Links are not allowed here`, `🛡️ Action: Warning - next = kick`]), mentions: [sender] });
   } else {
-    await conn.sendMessage(from, { text: `🚫 @${num(sender)}, link deleted - antilink is ON.${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('🚫 ANTILINK - DELETED', [`🚫 User: @${num(sender)}`, `❌ Reason: Link deleted`, `🛡️ Action: Message deleted - antilink ON`]), mentions: [sender] });
   }
 });
 
@@ -56,7 +55,7 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
   const mentioned = message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
   if (mentioned.length >= 10) {
     await conn.sendMessage(from, { delete: mek.key }).catch(() => {});
-    await conn.sendMessage(from, { text: `🏷️ @${num(sender)} mass-tag blocked - antitag ON.${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('🏷️ ANTITAG - BLOCKED', [`🏷️ User: @${num(sender)}`, `📊 Tagged: ${mentioned.length} people`, `❌ Reason: Mass-tag blocked`, `🛡️ Action: Message deleted`]), mentions: [sender] });
   }
 });
 
@@ -72,9 +71,9 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
   await conn.sendMessage(from, { delete: mek.key }).catch(() => {});
   if (mode === 'kick') {
     await conn.groupParticipantsUpdate(from, [sender], 'remove').catch(() => {});
-    await conn.sendMessage(from, { text: `🤬 @${num(sender)} removed - bad word.${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('🤬 ANTIBADWORD - KICKED', [`🤬 User: @${num(sender)}`, `❌ Reason: Bad word`, `🛡️ Action: Removed from group`]), mentions: [sender] });
   } else {
-    await conn.sendMessage(from, { text: `🤬 @${num(sender)} bad word deleted.${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('🤬 ANTIBADWORD - DELETED', [`🤬 User: @${num(sender)}`, `❌ Reason: Bad word`, `🛡️ Action: Message deleted`]), mentions: [sender] });
   }
 });
 
@@ -90,7 +89,7 @@ onMessage(async ({ conn, mek, message, from, sender, isGroup }) => {
     if (!old) return;
     cache.delete(proto.key.id);
     const target = mode === 'dm' ? `${num(conn.user.id)}@s.whatsapp.net` : from;
-    const header = `🛡 *Deleted message*\n👤 @${num(old.sender)}\n💬 ${isGroup ? 'Group' : 'Private chat'}\n\n`;
+    const header = detailsBox('🛡 DELETED MESSAGE RECOVERED', [`👤 Sender: @${num(old.sender)}`, `📱 Number: +${num(old.sender)}`, `💬 Chat: ${isGroup ? 'Group' : 'Private chat'}`, `🛡️ Mode: ${mode}`]) + `\n\n`;
     const m = old.message;
     const mentions = [old.sender];
     try {
@@ -134,11 +133,11 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
   if (isGroup) {
     if (mode === 'kick' && isBotAdmin) {
       await conn.groupParticipantsUpdate(from, [sender], 'remove').catch(() => {});
-      await conn.sendMessage(from, { text: `🚫 @${num(sender)} removed - bug / crash message${FOOT}`, mentions: [sender] });
+      await conn.sendMessage(from, { text: detailsBox('🚫 ANTIBUG - KICKED', [`🚫 User: @${num(sender)}`, `❌ Reason: Bug / crash message`, `📊 Count: ${count}`, `🛡️ Action: Removed`]), mentions: [sender] });
     } else if (mode === 'warn') {
-      await conn.sendMessage(from, { text: `⚠️ @${num(sender)} bug message deleted (${count})${FOOT}`, mentions: [sender] });
+      await conn.sendMessage(from, { text: detailsBox('⚠️ ANTIBUG - WARNING', [`⚠️ User: @${num(sender)}`, `❌ Reason: Bug message deleted`, `📊 Count: ${count}`, `🛡️ Action: Warning`]), mentions: [sender] });
     } else {
-      await conn.sendMessage(from, { text: `🛡 Bug message deleted - @${num(sender)}${FOOT}`, mentions: [sender] });
+      await conn.sendMessage(from, { text: detailsBox('🛡 ANTIBUG - DELETED', [`🛡 User: @${num(sender)}`, `❌ Reason: Bug message`, `📊 Count: ${count}`, `🛡️ Action: Deleted`]), mentions: [sender] });
     }
   } else {
     await conn.sendMessage(from, { text: '🛡 Bug message blocked' }).catch(() => {});
@@ -159,9 +158,9 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
   await conn.sendMessage(from, { delete: mek.key }).catch(() => {});
   if (mode === 'kick') {
     await conn.groupParticipantsUpdate(from, [sender], 'remove').catch(() => {});
-    await conn.sendMessage(from, { text: `🌍 @${num(sender)} removed - foreign number not allowed${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('🌍 ANTIFOREIGN - KICKED', [`🌍 User: @${num(sender)}`, `📱 Number: +${num(sender)}`, `❌ Reason: Foreign number not allowed`, `🛡️ Action: Removed`]), mentions: [sender] });
   } else {
-    await conn.sendMessage(from, { text: `🌍 @${num(sender)} foreign numbers not allowed here${FOOT}`, mentions: [sender] });
+    await conn.sendMessage(from, { text: detailsBox('🌍 ANTIFOREIGN - WARNING', [`🌍 User: @${num(sender)}`, `📱 Number: +${num(sender)}`, `❌ Reason: Foreign numbers not allowed here`, `🛡️ Action: Warning`]), mentions: [sender] });
   }
 });
 onGroupUpdate(async (conn, { id, participants, action }) => {
@@ -174,12 +173,11 @@ onGroupUpdate(async (conn, { id, participants, action }) => {
     const isAllowed = ALLOWED_CODES.some(c => number.startsWith(c));
     if (isAllowed) continue;
     await conn.groupParticipantsUpdate(id, [jid], 'remove').catch(() => {});
-    await conn.sendMessage(id, { text: `🌍 Foreign number removed on join: @${number}${FOOT}`, mentions: [jid] }).catch(() => {});
+    await conn.sendMessage(id, { text: detailsBox('🌍 ANTIFOREIGN - REMOVED ON JOIN', [`🌍 User: @${number}`, `📱 Number: +${number}`, `❌ Reason: Foreign number`, `🛡️ Action: Removed on join`]), mentions: [jid] }).catch(() => {});
   }
 });
 
 // ---------- antispam ----------
-// ✅ FIXED: true (from settings.js) = warn/delete, 'kick' = kick - both work now
 const spamCache = new Map();
 onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   const mode = settings.get('antispam');
@@ -196,12 +194,12 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
     await conn.sendMessage(from, { delete: mek.key }).catch(() => {});
     if (isGroup && mode === 'kick' && isBotAdmin) {
       await conn.groupParticipantsUpdate(from, [sender], 'remove').catch(() => {});
-      await conn.sendMessage(from, { text: `🚫 @${num(sender)} removed - spamming${FOOT}`, mentions: [sender] });
+      await conn.sendMessage(from, { text: detailsBox('🚫 ANTISPAM - KICKED', [`🚫 User: @${num(sender)}`, `❌ Reason: Spamming (6+ msgs in 10s)`, `🛡️ Action: Removed`]), mentions: [sender] });
     } else {
-      await conn.sendMessage(from, { text: `⚠️ @${num(sender)} stop spamming${FOOT}`, mentions: [sender] });
+      await conn.sendMessage(from, { text: detailsBox('⚠️ ANTISPAM - WARNING', [`⚠️ User: @${num(sender)}`, `❌ Reason: Stop spamming (6+ msgs in 10s)`, `🛡️ Action: Message deleted`]), mentions: [sender] });
     }
   }
 });
 
 // ---------- anticall - handled in index.js call event, not here ----------
-console.log('[POUNDZ] plugins/protection.js loaded - STRONG - antilink + antibug + antiforeign commands ADDED - antispam true/kick fixed');
+console.log('[POUNDZ] plugins/protection.js loaded - FINAL - STRONG - antilink + antibug + antiforeign - NEW Footer + MORE DETAILS box');
