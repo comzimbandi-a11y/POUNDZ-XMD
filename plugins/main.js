@@ -22,7 +22,22 @@ const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈�
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
-const MENU_IMG = path.join(__dirname, '..', 'media', 'menu.jpg');
+// ✅ ASSETS FIX - checks assets / media / root / URL
+const MENU_IMG_URL = 'https://raw.githubusercontent.com/comzimbandi-a11y/POUNDZ-XMD/main/assets/menu.jpg';
+function getMenuImage() {
+  try {
+    const candidates = [
+      path.join(__dirname, '..', 'assets', 'menu.jpg'),
+      path.join(__dirname, '..', 'assets', 'menu.jpeg'),
+      path.join(__dirname, '..', 'assets', 'menu.png'),
+      path.join(__dirname, '..', 'assets', 'connected.jpg'),
+      path.join(__dirname, '..', 'media', 'menu.jpg'),
+      path.join(__dirname, '..', 'menu.jpg'),
+    ];
+    for (const p of candidates) { if (fs.existsSync(p)) return { file: fs.readFileSync(p) }; }
+  } catch {}
+  return { url: MENU_IMG_URL };
+}
 const ver = () => `v${updater?.localVersion?.() || '1.0.1'}`;
 const getBotName = () => settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD';
 const getOwnerName = () => settings.get('ownerName') || config.OWNER_NAME || 'Dev Poundz';
@@ -101,7 +116,9 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
     const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
     for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
     text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command>\n┃ ➤ Example: *.ping*  *.play faded*\n┃ ➤ *.apk whatsapp*  *.menu*\n┃ ➤ *.menugroup* for group only\n┃ ➤ *.apistatus* to test API\n╰━━━━━━━━━━━━━━━┈⊷\n╭━━━〔 📢 *CHANNEL* 〕━━━┈⊷\n┃ 📢 Tap View Channel below 👇\n╰━━━━━━━━━━━━━━━┈⊷` + FOOT;
-    if (fs.existsSync(MENU_IMG)) { try { const img = fs.readFileSync(MENU_IMG); await conn.sendMessage(from, { image: img, caption: text, ...channelButton() }, { quoted: mek }); return; } catch {} }
+    const img = getMenuImage();
+    if (img?.file) { try { await conn.sendMessage(from, { image: img.file, caption: text, ...channelButton() }, { quoted: mek }); return; } catch {} }
+    if (img?.url) { try { await conn.sendMessage(from, { image: { url: img.url }, caption: text, ...channelButton() }, { quoted: mek }); return; } catch {} }
     await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
   } catch (e) { console.log('[POUNDZ] MENU ERROR:', e.message); await reply(detailsBox('🦋 POUNDZ-MD MENU', [`📱 Bot: +${getBotNum(conn)}`, `.ping - speed`, `.alive - alive`, `.owner - owner`, `.play <song> - song`, `.video <name> - video`, `.apk <app> - apk`, `.vv - view once (reply)`, `.kick - kick`, `.tagall - tag all`, `.menu - this menu`])); }
 }));
