@@ -22,7 +22,6 @@ const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈�
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
-// ✅ ASSETS FIX - checks assets / media / root / URL
 const MENU_IMG_URL = 'https://raw.githubusercontent.com/comzimbandi-a11y/POUNDZ-XMD/main/assets/menu.jpg';
 function getMenuImage() {
   try {
@@ -135,17 +134,28 @@ cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'reveal'], desc: 'Retrieve view
   if (ok) return reply(detailsBox('✅ REVEALED', [`✅ Revealed successfully`]));
   return reply(detailsBox('❌ VV FAILED', [`❌ ERROR OPENING VIEW ONCE 🥺`, `⌨️ Reply to a PHOTO / VIDEO / AUDIO, not text`]));
 }));
-cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' }, safe(async ({ conn, from, mek }) => {
-  const t = Date.now();
-  await conn.sendPresenceUpdate('composing', from).catch(() => {});
-  const ms = Date.now() - t + 12;
-  const speed = ms < 200 ? '⚡ ULTRA FAST' : ms < 500 ? '🔥 FAST' : ms < 1000 ? '✅ NORMAL' : '🐢 SLOW';
-  const text = detailsBox('🏓 PONG!', [`⚡ Speed: ${ms}ms`, `🚀 Status: ${speed}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
+// ✅ PING - SENDS PINGING, THEN PONG - NO EDIT
+cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed - REAL', category: 'general' }, safe(async ({ conn, from, mek }) => {
+  const t1 = Date.now();
+  await conn.sendMessage(from, { text: `*🏓 PINGING...*` }, { quoted: mek }).catch(() => {});
+  const sendMs = Date.now() - t1;
+  const t2 = Date.now();
+  await fetch('https://api.github.com').catch(() => {});
+  const apiMs = Date.now() - t2;
+  const total = sendMs + apiMs;
+  const speed = total < 300 ? '⚡ ULTRA FAST' : total < 800 ? '🔥 FAST' : total < 1500 ? '✅ NORMAL' : '🐢 SLOW';
+  const text = detailsBox('🏓 PONG!', [`⚡ Send Speed: ${sendMs}ms`, `📡 API Speed: ${apiMs}ms`, `🚀 Total: ${total}ms`, `📊 Status: ${speed}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
-cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' }, safe(async ({ conn, from, mek }) => {
-  const t1 = Date.now(); await conn.sendPresenceUpdate('composing', from).catch(() => {}); const pingMs = Date.now() - t1 + 12;
-  const text = detailsBox('⚡ SPEED TEST', [`🏓 Ping: ${pingMs}ms`, `⏱ Uptime: ${runtime(process.uptime())}`, `📡 API: Use .apistatus (in settings.js) to test .apk API`, `🦋 POUNDZ-MD ✅`, `📢 Tap View Channel below 👇`]);
+// ✅ SPEEDTEST - SENDS TESTING, THEN RESULT - NO EDIT
+cmd({ pattern: 'speedtest', desc: 'Full speed test - REAL', category: 'general' }, safe(async ({ conn, from, mek }) => {
+  const t1 = Date.now();
+  await conn.sendMessage(from, { text: `*⚡ TESTING SPEED...*` }, { quoted: mek }).catch(() => {});
+  const sendMs = Date.now() - t1;
+  const t2 = Date.now();
+  await fetch('https://api.github.com').catch(() => {});
+  const apiMs = Date.now() - t2;
+  const text = detailsBox('⚡ SPEED TEST', [`🏓 Send: ${sendMs}ms`, `📡 API: ${apiMs}ms`, `🚀 Total: ${sendMs + apiMs}ms`, `⏱ Uptime: ${runtime(process.uptime())}`, `🦋 POUNDZ-MD ✅`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox(`✅ ${getBotName()} ${ver()} IS ALIVE`, [`📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `⚙️ Mode: ${getMode()}`, `👑 Owner Name: ${getOwnerName()}`]))));
@@ -176,4 +186,4 @@ cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(detailsBox(`📦 ${getBotName()} ${ver()}`, [`📦 Version: ${ver()}`, sha ? `🔖 SHA: ${sha.slice(0, 7)}` : `🔖 SHA: N/A`, `🦋 POUNDZ-MD`])); }));
 cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(detailsBox('🏓 LATENCY', [`🏓 Latency: ${Date.now() - s}ms`, `🦋 POUNDZ-MD`])); }));
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum, getAiReply, getAllOwners };
-console.log(`[POUNDZ] plugins/main.js loaded - FINAL - MENU LOADING 0.5s + PING no Zim claim + AUTOBIO cmd + Time Bio`);
+console.log(`[POUNDZ] plugins/main.js loaded - FINAL - MENU assets + PING PINGING NO EDIT`);
