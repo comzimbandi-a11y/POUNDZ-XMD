@@ -27,3 +27,18 @@ services:
         value: POUNDZ-MD
             - key: OWNER_NAME
         value: Dev Poundz
+
+    - type: web
+    name: poundz-pair
+    runtime: node
+    plan: free
+    healthCheckPath: /
+    buildCommand: npm install
+    startCommand: node pair.js
+    envVars:
+            - key: NODE_VERSION
+        value: "20.19.0"
+            - key: NODE_ENV
+        value: production
+            - key: PORT
+        value: "10000"
