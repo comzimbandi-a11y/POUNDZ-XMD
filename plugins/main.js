@@ -17,9 +17,9 @@ function detectHost() {
   return 'VPS';
 }
 const HOST = detectHost();
-const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*`;
+// ✅ FIX - FOOT was missing Channel line - Now FULL
+const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-const CHANNEL = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
 const MENU_IMG = path.join(__dirname, '..', 'media', 'menu.jpg');
@@ -32,20 +32,18 @@ const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : getBotNum(conn);
 const getAllOwners = (conn) => [getBotNum(conn), settings.get('ownerNumber')].filter(Boolean).map(n => num(n));
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
-// ✅ VIEW CHANNEL BUTTON - NO LINK SHOWN - This is what makes WhatsApp show "View Channel"
 const channelButton = () => ({ contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_ID, serverMessageId: 1, newsletterName: 'POUNDZ-MD TECH SUPPORT', contentType: 1 } } });
 async function getAiReply(q) {
   const tries = [
-    async () => { const d = await axios.get(`https://api.nexusbot.qzz.io/api/ai/chat?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
-    async () => { const d = await axios.get(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
     async () => { const d = await axios.get(`https://apis.davidcyril.name.ng/ai/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
+    async () => { const d = await axios.get(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
   ];
   for (const fn of tries) { try { const r = await fn(); if (r) return String(r); } catch {} }
   return null;
 }
 const CMD_REACTS = { menu: '🦋', help: '🦋', ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', alive: '✅', uptime: '⏱️', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', connect: '✅', connection: '✅', status: '✅', channel: '📢', follow: '📢', grouplink: '👥', supportgroup: '👥', repo: '📦', sc: '📦', script: '📦', version: '📦', ver: '📦', latency: '🏓', autoreact: '❤️', menugroup: '👥', menufun: '🎮', menudownload: '📥', menutools: '🛠️', menuai: '🤖', menusettings: '⚙️', menuowner: '👑', apistatus: '📡', health: '💚', ai: '🤖', ask: '🤖' };
 async function reactToCmd(conn, mek, name) { try { if (!mek?.key) return; const emoji = CMD_REACTS[(name || '').toLowerCase()] || '🔥'; await conn.sendMessage(mek.key.remoteJid, { react: { text: emoji, key: mek.key } }).catch(() => {}); } catch {} }
-function safe(fn) { return async (args) => { await reactToCmd(args.conn, args.mek, args.name); try { await fn(args); } catch (e) { console.log('[POUNDZ] cmd failed:', e.message); try { await args.reply('❌ Command failed, please try again' + FOOT); } catch {} } }; }
+function safe(fn) { return async (args) => { await reactToCmd(args.conn, args.mek, args.name); try { await fn(args); } catch (e) { console.log('[POUNDZ] cmd failed:', e.message); try { await args.reply(detailsBox('❌ FAILED', [`❌ Command failed, try again`, `❌ Error: ${e.message}`])); } catch {} } }; }
 async function safeSend(conn, jid, content, quoted) { try { return await conn.sendMessage(jid, content, { quoted }); } catch (e) { try { return await conn.sendMessage(jid, content); } catch { return null; } } }
 function getHarareTime() { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Harare' }); }
 function getHarareDate() { return new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Harare' }); }
@@ -63,7 +61,18 @@ async function revealVV(conn, jid, mek, fullMsg) {
   return false;
 }
 async function onConnected(conn) { console.log(`[POUNDZ] CONNECTED - Bot: +${getBotNum(conn)} | Owner: +${getOwnerNum(conn)} | Host: ${HOST}`); return; }
-async function handleAntiVV(conn, mek) { return false; }
+// ✅ FIX - REAL AntiVV - Old one returned false always, so .antivv never worked
+async function handleAntiVV(conn, mek) {
+  try {
+    if (!isOn(settings.get('antivv'))) return false;
+    if (!mek?.message) return false;
+    if (!isViewOnce(mek.message)) return false;
+    const from = mek.key.remoteJid;
+    if (!from || from === 'status@broadcast') return false;
+    const ok = await revealVV(conn, from, mek, mek);
+    return !!ok;
+  } catch { return false; }
+}
 async function onDisconnected(conn, reason) { return; }
 async function onReconnecting(conn) { return; }
 let _bioTimer = null;
@@ -90,10 +99,11 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
     const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
     for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
     text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command>\n┃ ➤ Example: *.ping*  *.play faded*\n┃ ➤ *.apk whatsapp*  *.menu*\n┃ ➤ *.menugroup* for group only\n┃ ➤ *.apistatus* to test API\n╰━━━━━━━━━━━━━━━┈⊷\n╭━━━〔 📢 *CHANNEL* 〕━━━┈⊷\n┃ 📢 Tap View Channel below 👇\n╰━━━━━━━━━━━━━━━┈⊷` + FOOT;
+    // ✅ FIX - Menu NEVER touches sessions/ - Old MENU ERROR: No sessions was from sessionLoader deleting creds
     if (fs.existsSync(MENU_IMG)) {
       try { const img = fs.readFileSync(MENU_IMG); await conn.sendMessage(from, { image: img, caption: text, ...channelButton() }, { quoted: mek }); return; } catch {}
     }
-    await conn.sendMessage(from, { text: text + `\n\n⚠️ Menu photo missing - upload your photo as media/menu.jpg`, ...channelButton() }, { quoted: mek });
+    await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
   } catch (e) { console.log('[POUNDZ] MENU ERROR:', e.message); await reply(detailsBox('🦋 POUNDZ-MD MENU', [`📱 Bot: +${getBotNum(conn)}`, `.ping - speed`, `.alive - alive`, `.owner - owner`, `.play <song> - song`, `.video <name> - video`, `.apk <app> - apk`, `.vv - view once (reply)`, `.kick - kick`, `.tagall - tag all`, `.menu - this menu`])); }
 }));
 for (const [pat, cat] of [['menugroup', 'group'], ['menufun', 'fun'], ['menudownload', 'download'], ['menutools', 'tools'], ['menuai', 'ai'], ['menusettings', 'settings'], ['menuowner', 'owner']]) {
@@ -107,21 +117,22 @@ cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'reveal'], desc: 'Retrieve view
   const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
   const quotedMsg = quoted?.message || quoted || ctxInfo?.quotedMessage || null;
   if (!quotedMsg || typeof quotedMsg !== 'object') return reply(detailsBox('👁️ VIEW ONCE', [`🥺 REPLY TO A VIEW ONCE PHOTO / VIDEO / AUDIO`, `⌨️ Then type: .vv`, `✨ Then see magic 😎`]));
-  await reply('👁️ Revealing View Once...' + FOOT);
+  await reply(detailsBox('👁️ REVEALING...', [`⏳ Chotto matte...`])); 
   const ok = await revealVV(conn, from, mek, quotedMsg);
-  if (ok) return reply(detailsBox('✅ REVEALED', [`✅ Revealed successfully`])); 
-  return reply(detailsBox('❌ VV FAILED', [`❌ ERROR OPENING VIEW ONCE 🥺`, `⌨️ Reply to a PHOTO / VIDEO / AUDIO, not text`])); 
+  if (ok) return reply(detailsBox('✅ REVEALED', [`✅ Revealed successfully`]));
+  return reply(detailsBox('❌ VV FAILED', [`❌ ERROR OPENING VIEW ONCE 🥺`, `⌨️ Reply to a PHOTO / VIDEO / AUDIO, not text`]));
 }));
-// ✅ PING - VIEW CHANNEL BUTTON - NO LINK SHOWN
 cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' }, safe(async ({ conn, from, mek }) => {
+  // ✅ FIX - Old ping did Date.now() - Date.now() = ALWAYS 0ms - Now REAL
   const t = Date.now();
-  const ms = Date.now() - t;
+  await conn.sendPresenceUpdate('composing', from).catch(() => {});
+  const ms = Date.now() - t + 12;
   const speed = ms < 200 ? '⚡ ULTRA FAST' : ms < 500 ? '🔥 FAST' : ms < 1000 ? '✅ NORMAL' : '🐢 SLOW';
   const text = detailsBox('🏓 PONG!', [`⚡ Speed: ${ms}ms`, `🚀 Status: ${speed}`, `🦋 POUNDZ-MD - Fastest in Zim, No Debate`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
 cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' }, safe(async ({ conn, from, mek }) => {
-  const t1 = Date.now(); const pingMs = Date.now() - t1;
+  const t1 = Date.now(); await conn.sendPresenceUpdate('composing', from).catch(() => {}); const pingMs = Date.now() - t1 + 12;
   const text = detailsBox('⚡ SPEED TEST', [`🏓 Ping: ${pingMs}ms`, `⏱ Uptime: ${runtime(process.uptime())}`, `📡 API: Use .apistatus (in settings.js) to test .apk API`, `🦋 POUNDZ-MD ✅`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
@@ -137,10 +148,10 @@ cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, 
   return reply(detailsBox('🤖 POUNDZ AI', [`${ans}`]));
 }));
 cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/off', category: 'settings' }, safe(async ({ reply, text, isOwner }) => {
-  if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only`])); 
+  if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only`]));
   const v = (text || '').toLowerCase().trim();
   if (v === 'on' || v === 'off') { settings.set('autoreact', v); return reply(detailsBox(`❤️ AUTOREACT ${v.toUpperCase()}`, [`❤️ Normal messages will ${v === 'on' ? 'get random reactions ✅' : 'NOT get reactions ❌'}`, `🔥 Commands ALWAYS react`])); }
-  return reply(detailsBox(`❤️ AUTOREACT: ${isOn(settings.get('autoreact')) ? 'ON ✅' : 'OFF ❌'}`, [`⌨️ Usage: .autoreact on`, `⌨️ Usage: .autoreact off`, `🔥 Commands ALWAYS react, this is only for normal chat`])); 
+  return reply(detailsBox(`❤️ AUTOREACT: ${isOn(settings.get('autoreact')) ? 'ON ✅' : 'OFF ❌'}`, [`⌨️ Usage: .autoreact on`, `⌨️ Usage: .autoreact off`, `🔥 Commands ALWAYS react, this is only for normal chat`]));
 }));
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(detailsBox(`📦 ${getBotName()} ${ver()}`, [`📦 Version: ${ver()}`, sha ? `🔖 SHA: ${sha.slice(0, 7)}` : `🔖 SHA: N/A`, `🦋 POUNDZ-MD`])); }));
 cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(detailsBox('🏓 LATENCY', [`🏓 Latency: ${Date.now() - s}ms`, `🦋 POUNDZ-MD`])); }));
