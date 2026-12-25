@@ -1,8 +1,8 @@
 /**
-  * POUNDZ-MD - WhatsApp bot (Baileys)
-  * FINAL: connection.js owns Connected Msg + Photo + Newsletter Auto-Follow ALWAYS ON
-  * index.js does NOT send Connected Msg - NO double, NO bad-request
-  * protection.js owns antilink etc | main.js owns menu | download.js owns .play .apk
+    * POUNDZ-MD - WhatsApp bot (Baileys)
+    * FINAL: connection.js owns Connected Msg + Photo + Newsletter Auto-Follow ALWAYS ON
+    * index.js does NOT send Connected Msg - NO double, NO bad-request
+    * protection.js owns antilink etc | main.js owns menu | download.js owns .play .apk
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +22,6 @@ const registry = require('./lib/registry');
 const { num, unwrap, getBody, getQuoted } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
-// ✅ FIXED: onConnected from lib/connection.js - does Connected Msg + Newsletter Auto ALWAYS ON
 const { onConnected } = require('./lib/connection');
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
@@ -34,7 +33,8 @@ function detectHost() {
 }
 const HOST = detectHost();
 const BOT_QUOTE = '🦋 POUNDZ-MD | Fastest in Zim, No Debate ⚡ | 👑 Dev Poundz';
-const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
+const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
+const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
 function runtime(s) { s = Math.floor(s); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return `${h}h ${m}m ${sec}s`; }
 process.on('uncaughtException', (e) => console.log('[POUNDZ] Uncaught (bot stays online):', e.message));
@@ -80,7 +80,7 @@ async function handleMessage(conn, mek) {
   const from = mek.key.remoteJid;
   if (!from) return;
   const _earlyBody = getBody(unwrap(mek.message)) || '';
-  if (mek.key.fromMe && _earlyBody.includes('Powered by') && _earlyBody.includes('POUNDZ-MD')) return;
+  if (mek.key.fromMe && _earlyBody.includes('𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃')) return;
   if (from === 'status@broadcast') {
     if (isOn(settings.get('autostatus')) || settings.get('autoreadstatus') === 'on') { await conn.readMessages([mek.key]).catch(() => {}); }
     return;
@@ -93,7 +93,6 @@ async function handleMessage(conn, mek) {
   const senderJid = mek.key.fromMe ? conn.user.id : (isGroup ? (mek.key.participant || mek.key.participantAlt) : (mek.key.remoteJidAlt || from));
   const senderNum = num(senderJid);
   const botNum = getBotNum(conn);
-  // ✅ OWNER = CONNECTED number - any number connected = owner
   const extraOwner = settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : '';
   const isOwner = mek.key.fromMe || senderNum === botNum || senderNum === extraOwner || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
   if (!isOwner && !mek.key.fromMe) {
@@ -137,7 +136,7 @@ async function handleMessage(conn, mek) {
     if (isOn(settings.get('chatbot')) && body && !isGroup) {
       try {
         const ans = mainHandler?.getAiReply ? await mainHandler.getAiReply(body) : null;
-        if (ans) await reply(String(ans) + FOOTER);
+        if (ans) await reply(detailsBox('🤖 POUNDZ AI', [`${ans}`]));
       } catch {}
     }
     return;
@@ -146,11 +145,11 @@ async function handleMessage(conn, mek) {
   if (settings.get('mode') === 'private' && !isOwner) return;
   const command = registry.find(name);
   if (!command) return;
-  if (command.owner && !isOwner) return reply('⛔ Owner only command.');
-  if (command.group && !isGroup) return reply('⛔ This command only works in groups.');
-  if (command.admin && !(isAdmin || isOwner)) return reply('⛔ Group admins only.');
-  if (command.botAdmin && !isBotAdmin) return reply('⚠️ Make me a group admin first.');
-  try { await command.run(ctx); } catch (e) { console.error(`Command ${name} failed:`, e.message); reply('❌ Something went wrong running that command.').catch(() => {}); }
+  if (command.owner && !isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only command.`, `👑 Owner: Dev Poundz`])); 
+  if (command.group && !isGroup) return reply(detailsBox('⛔ GROUP ONLY', [`⛔ This command only works in groups.`])); 
+  if (command.admin && !(isAdmin || isOwner)) return reply(detailsBox('⛔ ADMINS ONLY', [`⛔ Group admins only.`])); 
+  if (command.botAdmin && !isBotAdmin) return reply(detailsBox('⚠️ BOT NOT ADMIN', [`⚠️ Make me a group admin first.`, `📱 Bot: +${getBotNum(conn)}`])); 
+  try { await command.run(ctx); } catch (e) { console.error(`Command ${name} failed:`, e.message); reply(detailsBox('❌ FAILED', [`❌ Something went wrong running that command.`, `❌ Error: ${e.message}`])).catch(() => {}); }
 }
 let reconnects = 0;
 let _onlineTimer = null;
@@ -170,7 +169,6 @@ async function start() {
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
       console.log(`💬 QUOTE: ${BOT_QUOTE}`);
       setTimeout(async () => {
-        // ✅ ONLY here - connection.js does Connected Msg + Photo + Newsletter Auto ALWAYS ON - 1x
         try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
         try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } if (!isOn(settings.get('autobio'))) { await conn.updateProfileStatus(BOT_QUOTE).catch(() => {}); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
@@ -207,7 +205,7 @@ async function start() {
     for (const call of calls) {
       if (call.status !== 'offer') continue;
       await conn.rejectCall(call.id, call.from).catch(() => {});
-      await conn.sendMessage(call.from, { text: `📵 ${config.BOT_NAME} can't take calls. Please send a text.` }).catch(() => {});
+      await conn.sendMessage(call.from, { text: detailsBox('📵 CALL REJECTED', [`📵 ${config.BOT_NAME} can't take calls. Please send a text.`, `👑 Owner: Dev Poundz`]) }).catch(() => {});
       if (isOn(settings.get('autoblock'))) { await conn.updateBlockStatus(call.from, 'block').catch(() => {}); console.log(`[POUNDZ] Autoblocked caller ${call.from}`); }
     }
   });
