@@ -1,4 +1,4 @@
-// plugins/settings.js - FINAL STRONG - 33 settings + API HEALTH - NOT download.js
+// plugins/settings.js - FINAL STRONG - 33 settings + API HEALTH - ONE API ONLY (apk API)
 const { cmd } = require('../lib/registry');
 const settings = require('../lib/settings');
 const config = require('../config');
@@ -16,7 +16,6 @@ function detectHost() {
 }
 const HOST = detectHost();
 const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
-// ✅ STRONG OWNER - bot + setowner BOTH work
 const getOwnerNum = (ctx) => num(ctx.conn?.user?.id || '') || settings.get('ownerNumber') || '';
 const getAllOwners = (ctx) => [num(ctx.conn?.user?.id || ''), settings.get('ownerNumber')].filter(Boolean).map(n => num(n));
 const OWNER_REPLY = fx('📛 OWNER ONLY', 'I only listen to my Boss - Dev Poundz 🦋') + FOOTER;
@@ -44,7 +43,6 @@ function toggleCmd(pattern, key, emoji, title, onText, offText, aliases = []) {
     return reply(toggleReply(title, emoji, isOnArg(a), onText, offText));
   }));
 }
-// ✅ FIXED setpp - uses ctx.quoted, not mek.message
 cmd({ pattern: 'setpp', desc: 'Set bot profile pic - reply to image', category: 'settings' }, safe(async (ctx) => {
   const { conn, mek, reply, quoted } = ctx; if (!checkOwner(ctx)) return;
   const qMsg = quoted?.message || null;
@@ -85,7 +83,6 @@ cmd({ pattern: 'mode', desc: 'Mode public/private', category: 'settings' }, safe
 }));
 toggleCmd('autobio', 'autobio', '📝', 'AUTOBIO', 'My bio will update with time, sugoi!', 'Bio will stay same, bro.');
 toggleCmd('antivv', 'antivv', '👁️', 'ANTIVV', 'NANI?! No VV can hide now 😤', 'VV will stay hidden, bro.');
-// ✅ STRONG antidelete - on / dm / chat / off
 cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/dm/chat/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
@@ -104,7 +101,6 @@ toggleCmd('alwaysonline', 'alwaysOnline', '🟢', 'ALWAYS ONLINE', 'Bot will sta
 toggleCmd('autoread', 'autoread', '👁️', 'AUTOREAD', 'Bot will mark messages as read ✅', 'Bot will not mark as read.');
 toggleCmd('autoreadstatus', 'autoreadstatus', '👁️', 'AUTOREAD STATUS', 'Bot will read all statuses ✅', 'Bot will not read statuses.');
 toggleCmd('antispam', 'antispam', '🛡️', 'ANTISPAM', 'Spam msgs will be deleted in groups ✅', 'Antispam off.');
-// ✅ NO .antilink here - lives ONLY in group.js, duplicate was causing "Something went wrong"
 toggleCmd('welcome', 'welcome', '👋', 'WELCOME (GLOBAL)', 'Welcome ON for all groups ✅', 'Welcome off globally.');
 toggleCmd('goodbye', 'goodbye', '👋', 'GOODBYE (GLOBAL)', 'Goodbye ON for all groups ✅', 'Goodbye off globally.');
 toggleCmd('autoblock', 'autoblock', '🚫', 'AUTOBLOCK', 'Bot will auto-block spam callers ✅', 'Autoblock off.');
@@ -141,28 +137,27 @@ cmd({ pattern: 'setfooter', desc: 'Set custom footer', category: 'settings' }, s
   settings.set('footer', v);
   return reply(fx('✍️ FOOTER CHANGED', `New footer: ${v}`) + FOOTER);
 }));
-// ✅ NEW STRONG - API HEALTH CHECK - proves bot is strong
-cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test all strong APIs live', category: 'settings' }, safe(async (ctx) => {
+// ✅ FIXED apistatus - ONE API ONLY - .apk API name.ng - NO my.id (dead), NO NexusBot, NO TikWM
+// ✅ KEEP apistatus ONLY here - DELETE it from main.js
+cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test .apk API live', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  await reply(fx('📡 API STATUS', 'Testing STRONG APIs... wait 5s 🔥') + FOOTER);
+  await reply(fx('📡 API STATUS', 'Testing .apk API... wait 5s 🔥') + FOOTER);
+  const API = 'https://apis.davidcyril.name.ng';
   const tests = [
-    ['NexusBot YT', 'https://api.nexusbot.qzz.io/api/downloader/ytsearch?query=faded'],
-    ['DavidCyril YT', 'https://apis.davidcyriltech.my.id/search/youtube?query=faded'],
-    ['TikWM TikTok', 'https://tikwm.com/api/?url=https://www.tiktok.com/@tiktok/video/1'],
-    ['NexusBot FB', 'https://api.nexusbot.qzz.io/api/downloader/facebook?url=https://www.facebook.com/reel/1'],
-    ['DavidCyril APK', 'https://apis.davidcyriltech.my.id/download/apk?appName=whatsapp'],
-    ['Invidious YT', 'https://yt.chocolatemoo53.com/api/v1/search?q=faded&type=video'],
+    ['YT Search', `${API}/search/youtube?query=faded`],
+    ['YT MP3', `${API}/download/ytmp3?url=https://youtu.be/dQw4w9WgXcQ`],
+    ['APK', `${API}/download/apk?appName=whatsapp`],
+    ['TikTok', `${API}/download/tiktokv2?url=https://www.tiktok.com/@tiktok/video/1`],
+    ['Facebook', `${API}/download/facebook?url=https://www.facebook.com/reel/1`],
+    ['Instagram', `${API}/download/instagram?url=https://www.instagram.com/reel/1`],
   ];
-  let out = `📡 *POUNDZ-MD API HEALTH*\n\n`;
+  let out = `📡 *POUNDZ-MD API HEALTH - ONE API*\n\nAPI: ${API}\n\n`;
   for (const [name, url] of tests) {
     const t = Date.now();
     try { await axios.get(url, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } }); out += `✅ ${name} - ${Date.now() - t}ms\n`; }
     catch (e) { out += `❌ ${name} - ${e?.response?.status || 'timeout'}\n`; }
   }
-  let playDl = '❌ NOT INSTALLED';
-  try { require('play-dl'); playDl = '✅ INSTALLED'; } catch {}
-  out += `\n🎵 play-dl (STRONG, no API): ${playDl}\n`;
-  out += `\nIf 1 API is ❌, bot auto-falls back to next - still STRONG ✅`;
+  out += `\nIf 1 endpoint is ❌, that download will fail - API is down, not bot.`;
   return reply(out + FOOTER);
 }));
 cmd({ pattern: 'clearsession', desc: 'Clear session', category: 'settings' }, safe(async (ctx) => {
@@ -189,7 +184,6 @@ cmd({ pattern: 'settings', desc: 'Show all settings - REAL values', category: 's
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const s = (k) => settings.get(k) ? 'ON ✅' : 'OFF ❌';
   const all = settings.all ? settings.all() : {};
-  let playDl = '❌'; try { require('play-dl'); playDl = '✅'; } catch {}
-  return reply(fx('⚙️ SETTINGS, BRO!', `📸 Setpp: reply to image + .setpp\n🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}\n🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}\n⌨️ Prefix: ${settings.get('prefix') || '.'}\n⚙️ Mode: ${settings.get('mode') || 'public'}\n🖥️ Host: ${HOST} - Auto Detected ✅\n📡 play-dl STRONG: ${playDl} | Use .apistatus to test APIs\n📝 Autobio: ${s('autobio')}\n👁️ Antivv: ${s('antivv')}\n👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}\n❤️ Autoreact: ${s('autoreact')}\n📱 Autostatus: ${s('autostatus')}\n⌨️ Autotyping: ${s('autotyping')}\n🎙️ Autorecord: ${s('autorecord')}\n🤖 Chatbot: ${s('chatbot')}\n📵 Anticall: ${s('anticall')}\n🟢 AlwaysOnline: ${s('alwaysOnline')}\n👁️ Autoread: ${s('autoread')}\n👁️ AutoreadStatus: ${s('autoreadstatus')}\n🛡️ Antispam: ${s('antispam')}\n🔗 Antilink: use .antilink in group (group.js)\n👋 Welcome (global): ${s('welcome')}\n👋 Goodbye (global): ${s('goodbye')}\n🚫 Autoblock: ${s('autoblock')}\n🏷️ Antitag: ${s('antitag')}\n🤬 Antibadword: ${s('antibadword')}\n🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}\n🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}\n👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}\n\nTotal stored keys: ${Object.keys(all).length}`) + FOOTER);
+  return reply(fx('⚙️ SETTINGS, BRO!', `📸 Setpp: reply to image + .setpp\n🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}\n🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}\n⌨️ Prefix: ${settings.get('prefix') || '.'}\n⚙️ Mode: ${settings.get('mode') || 'public'}\n🖥️ Host: ${HOST} - Auto Detected ✅\n📡 API: DavidCyril name.ng (apk API) | Use .apistatus to test\n📝 Autobio: ${s('autobio')}\n👁️ Antivv: ${s('antivv')}\n👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}\n📱 Autostatus: ${s('autostatus')}\n⌨️ Autotyping: ${s('autotyping')}\n🎙️ Autorecord: ${s('autorecord')}\n🤖 Chatbot: ${s('chatbot')}\n📵 Anticall: ${s('anticall')}\n🟢 AlwaysOnline: ${s('alwaysOnline')}\n👁️ Autoread: ${s('autoread')}\n👁️ AutoreadStatus: ${s('autoreadstatus')}\n🛡️ Antispam: ${s('antispam')}\n🔗 Antilink: use .antilink in group\n👋 Welcome (global): ${s('welcome')}\n👋 Goodbye (global): ${s('goodbye')}\n🚫 Autoblock: ${s('autoblock')}\n🏷️ Antitag: ${s('antitag')}\n🤬 Antibadword: ${s('antibadword')}\n🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}\n🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}\n👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}\n\nTotal stored keys: ${Object.keys(all).length}`) + FOOTER);
 }));
-console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH - Host: ${HOST} - NO DUPLICATES`);
+console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH ONE API - Host: ${HOST} - NO DUPLICATES`);
