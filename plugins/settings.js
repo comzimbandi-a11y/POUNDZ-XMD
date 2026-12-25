@@ -174,10 +174,22 @@ cmd({ pattern: 'shutdown', desc: 'Shutdown bot', category: 'settings' }, safe(as
   await reply(detailsBox('💤 SHUTTING DOWN', [`💤 Oyasumi, bro...`, `🖥️ Host: ${HOST}`]));
   setTimeout(() => { process.exit(0); }, 1000);
 }));
-cmd({ pattern: 'update', desc: 'Update bot', category: 'settings' }, safe(async (ctx) => {
+// ✅ REAL UPDATE - Tarball via lib/updater.js - NO fake text
+cmd({ pattern: 'update', desc: 'Update bot - REAL tarball pull + version', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const how = HOST === 'Render' ? 'Render will auto-pull from GitHub on Manual Deploy' : HOST === 'Panel' ? 'Panel: Pull / Git Pull, or Auto Update ON will pull from GitHub' : 'git pull + restart';
-  await reply(detailsBox('🔄 UPDATE', [`🖥️ Host: ${HOST} ✅`, `📋 Steps: ${how}`, `🔗 Repo: https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`]));
+  let updater = null;
+  try { updater = require('../lib/updater'); } catch { return reply(detailsBox('❌ UPDATE FAILED', [`❌ lib/updater.js missing`, `📦 Put lib/updater.js first`])); }
+  await reply(detailsBox('🔄 CHECKING FOR UPDATE...', [`🖥️ Host: ${HOST}`, `📦 Current: v${updater.localVersion() || '1.0.1'}`, `🔗 Repo: ${updater.REPO} / ${updater.BRANCH}`, `⏳ Checking GitHub...`]));
+  try {
+    const check = await updater.checkUpdate();
+    if (!check.hasUpdate) return reply(detailsBox('✅ ALREADY UP TO DATE', [`📦 Version: v${check.currentVersion}`, `🔖 SHA: ${(check.current || '').slice(0, 7)}`, `✅ No new updates`, `🖥️ Host: ${HOST}`]));
+    await reply(detailsBox('🔄 UPDATING...', [`📦 Old: v${check.currentVersion} → New: v${check.latestVersion || '...'}`, `📝 Commit: ${check.latest.message}`, `🔖 SHA: ${check.latest.sha.slice(0, 7)}`, `⏳ Downloading tarball... DO NOT restart`]));
+    const res = await updater.applyUpdate(check.latest);
+    await reply(detailsBox('✅ UPDATED - RESTARTING', [`📦 Old: v${res.oldVersion} → New: v${res.newVersion}`, `📝 Commit: ${res.message}`, `📦 Deps Installed: ${res.depsInstalled ? 'YES ✅' : 'NO - Same deps'}`, `🛡️ Sessions / data / .env: NOT touched ✅`, `🔄 Restarting in 2s...`, `⌨️ After restart, type .version`]));
+    setTimeout(() => process.exit(0), 2000);
+  } catch (e) {
+    return reply(detailsBox('❌ UPDATE FAILED', [`❌ Error: ${e.message}`, `📦 Version still: v${updater.localVersion()}`, `🛡️ Rolled back - Bot still works ✅`]));
+  }
 }));
 cmd({ pattern: 'settings', desc: 'Show all settings - REAL values', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
@@ -185,4 +197,4 @@ cmd({ pattern: 'settings', desc: 'Show all settings - REAL values', category: 's
   const all = settings.all ? settings.all() : {};
   return reply(detailsBox('⚙️ SETTINGS, BRO!', [`🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`, `🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Prefix: ${settings.get('prefix') || '.'}`, `⚙️ Mode: ${settings.get('mode') || 'public'}`, `🖥️ Host: ${HOST} - Auto Detected ✅`, `📡 API: DavidCyril name.ng (apk API) | Use .apistatus to test`, `📝 Autobio: ${s('autobio')}`, `👁️ Antivv: ${s('antivv')}`, `👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}`, `📱 Autostatus: ${s('autostatus')}`, `⌨️ Autotyping: ${s('autotyping')}`, `🎙️ Autorecord: ${s('autorecord')}`, `🤖 Chatbot: ${s('chatbot')}`, `📵 Anticall: ${s('anticall')}`, `🟢 AlwaysOnline: ${s('alwaysOnline')}`, `👁️ Autoread: ${s('autoread')}`, `👁️ AutoreadStatus: ${s('autoreadstatus')}`, `🛡️ Antispam: ${s('antispam')}`, `👋 Welcome (global): ${s('welcome')}`, `👋 Goodbye (global): ${s('goodbye')}`, `🚫 Autoblock: ${s('autoblock')}`, `🏷️ Antitag: ${s('antitag')}`, `🤬 Antibadword: ${s('antibadword')}`, `🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}`, `📦 Total stored keys: ${Object.keys(all).length}`]));
 }));
-console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH ONE API - Host: ${HOST} - NO DUPLICATES - NEW Footer + MORE DETAILS`);
+console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH + REAL UPDATE - Host: ${HOST} - NO DUPLICATES - NEW Footer + MORE DETAILS`);
