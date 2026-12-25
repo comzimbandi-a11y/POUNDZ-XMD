@@ -19,7 +19,6 @@ function detectHost() {
   return 'VPS';
 }
 const HOST = detectHost();
-// ✅ FINAL - NO BOT_QUOTE - No "Fastest in Zim" anywhere - Bio ONLY from autobio in main.js
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
@@ -46,7 +45,7 @@ const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
-const CMD_REACTS = { ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋', alive: '✅', uptime: '⏱️', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵', fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦', sticker: '🎨', s: '🎨', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️', group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦', hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦', apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖' };
+const CMD_REACTS = { ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋', alive: '✅', uptime: '⏱️', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵', fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦', sticker: '🎨', s: '🎨', save: '💾', savestatus: '💾', sv: '💾', take: '🎨', steal: '🎨', toimg: '🖼️', tovideo: '🎥', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️', group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦', hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦', apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖' };
 function normalizeQuoted(mek, message) { const q = getQuoted(mek, message); if (!q) return null; if (q.message) return q; return { message: q }; }
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
@@ -109,7 +108,6 @@ async function start() {
     if (connection === 'open') {
       reconnects = 0;
       console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
-      // ✅ FINAL - No QUOTE log, No BOT_QUOTE
       setTimeout(async () => {
         try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
         try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
