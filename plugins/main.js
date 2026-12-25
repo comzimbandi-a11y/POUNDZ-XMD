@@ -21,7 +21,6 @@ const FOOTER = '\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*';
 const FOOT = FOOTER;
 const CHANNEL = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
-// ✅ MENU IMAGE = YOUR UPLOADED PHOTO ONLY - media/menu.jpg - NO ibb, NO PFP
 const MENU_IMG = path.join(__dirname, '..', 'media', 'menu.jpg');
 const ver = () => `v${updater?.localVersion?.() || '1.0.1'}`;
 const getBotName = () => settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD';
@@ -29,11 +28,9 @@ const getOwnerName = () => settings.get('ownerName') || config.OWNER_NAME || 'De
 const getPrefix = () => settings.get('prefix') || config.DEFAULTS?.prefix || '.';
 const getMode = () => settings.get('mode') || config.DEFAULTS?.mode || 'public';
 const getBotNum = (conn) => num(conn?.user?.id || '');
-// ✅ FIXED: owner = setowner number if set, else bot number - was ALWAYS bot number
 const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : getBotNum(conn);
 const getAllOwners = (conn) => [getBotNum(conn), settings.get('ownerNumber')].filter(Boolean).map(n => num(n));
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
-// ✅ AI API - SAME APIs, DavidCyril domain FIXED my.id (dead) -> name.ng (live .apk API)
 async function getAiReply(q) {
   const tries = [
     async () => { const d = await axios.get(`https://api.nexusbot.qzz.io/api/ai/chat?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
@@ -62,14 +59,13 @@ async function revealVV(conn, jid, mek, fullMsg) {
   } catch (e) { console.log('[POUNDZ] VV reveal failed:', e.message); }
   return false;
 }
+// ✅ ADDED - NO dmSelf, NO autoFollow - Connected Msg + Photo lives ONLY in index.js
 async function onConnected(conn) {
-  const botNum = getBotNum(conn);
-  console.log(`[POUNDZ] CONNECTED - Bot: +${botNum} | Owner: +${getOwnerNum(conn)} | Host: ${HOST}`);
-  // ✅ FIXED: NO autoFollow - bot must NEVER auto-follow channel on connect (malware trick)
-  // ✅ FIXED: NO dmSelf spam - user decides to DM self
-  try { const { dmSelf } = require('../lib/connection'); await dmSelf(conn).catch(() => {}); } catch {}
+  console.log(`[POUNDZ] CONNECTED - Bot: +${getBotNum(conn)} | Owner: +${getOwnerNum(conn)} | Host: ${HOST}`);
   return;
 }
+// ✅ ADDED - AntiVV stub - index.js calls this, must exist or bot crashes
+async function handleAntiVV(conn, mek) { return false; }
 async function onDisconnected(conn, reason) { return; }
 async function onReconnecting(conn) { return; }
 let _bioTimer = null;
@@ -96,7 +92,6 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
     const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
     for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
     text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command>\n┃ ➤ Example: *.ping*  *.play faded*\n┃ ➤ *.apk whatsapp*  *.menu*\n┃ ➤ *.menugroup* for group only\n┃ ➤ *.apistatus* to test API\n╰━━━━━━━━━━━━━━━┈⊷\n╭━━━〔 📢 *LINKS* 〕━━━┈⊷\n┃ 📢 Channel: ${CHANNEL}\n┃ 👥 Group: ${GROUP_LINK}\n╰━━━━━━━━━━━━━━━┈⊷` + FOOTER;
-    // ✅ MENU IMAGE = YOUR PHOTO media/menu.jpg - if missing, send text only, NO random pic
     if (fs.existsSync(MENU_IMG)) {
       try { const img = fs.readFileSync(MENU_IMG); await conn.sendMessage(from, { image: img, caption: text }, { quoted: mek }); return; } catch {}
     }
@@ -122,16 +117,13 @@ cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'reveal'], desc: 'Retrieve view
 cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' }, safe(async ({ conn, from, mek }) => {
   const t = Date.now(); const m = await safeSend(conn, from, { text: '🏓 Pinging...' }, mek); const ms = Date.now() - t; const speed = ms < 200 ? '⚡ ULTRA FAST' : ms < 500 ? '🔥 FAST' : ms < 1000 ? '✅ NORMAL' : '🐢 SLOW'; const text = `🏓 *PONG!*\n\n⚡ Speed: ${ms}ms\n🚀 Status: ${speed}\n🦋 POUNDZ-MD - Fastest in Zim, No Debate\n⏱ Uptime: ${runtime(process.uptime())}` + FOOTER; if (m) await conn.sendMessage(from, { text, edit: m.key }).catch(() => safeSend(conn, from, { text }, mek)); else await safeSend(conn, from, { text }, mek);
 }));
-// ✅ FIXED speedtest - NO testApis (was testing 5 dead APIs) - just ping + uptime
 cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' }, safe(async ({ conn, from, mek }) => {
   const t1 = Date.now(); const m = await safeSend(conn, from, { text: '⚡ Testing speed...' }, mek); const pingMs = Date.now() - t1; const text = `⚡ *SPEED TEST*\n\n🏓 Ping: ${pingMs}ms\n⏱ Uptime: ${runtime(process.uptime())}\n📡 API: Use .apistatus (in settings.js) to test .apk API\n\n🦋 POUNDZ-MD ✅` + FOOTER; if (m) await conn.sendMessage(from, { text, edit: m.key }).catch(() => safeSend(conn, from, { text }, mek)); else await safeSend(conn, from, { text }, mek);
 }));
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' }, safe(async ({ conn, reply }) => reply(`✅ *${getBotName()}* ${ver()} is alive\n📱 Bot: +${getBotNum(conn)}\n👑 Owner: +${getOwnerNum(conn)}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n⚙️ Mode: ${getMode()}\n👑 Owner Name: ${getOwnerName()}` + FOOTER)));
 cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' }, safe(async ({ conn, reply }) => reply(`🦋 POUNDZ-MD IS ONLINE ✅\n\n📱 Bot: +${getBotNum(conn)}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n🤖 Bot: ${getBotName()}` + FOOTER)));
-// ✅ NO .owner here - lives ONLY in owner.js
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(`✅ *CONNECTION STATUS*\n\n🤖 Bot: ${getBotName()}\n📱 Bot Number: +${getBotNum(conn)}\n👑 Owner Number: +${getOwnerNum(conn)}\n🖥️ Host: ${HOST}\n⚙️ Mode: ${getMode()}\n⏱ Uptime: ${runtime(process.uptime())}\n🕑 Time: ${getHarareTime()}\n📅 Date: ${getHarareDate()}\n📜 Commands: ${commands.length}\n👑 Owner Name: ${getOwnerName()}\n\nStatus: Online ✅` + FOOTER)));
 cmd({ pattern: 'channel', desc: 'WhatsApp channel', category: 'general' }, safe(async ({ reply }) => reply(`📢 *POUNDZ-MD CHANNEL*\n\n🔗 ${CHANNEL}` + FOOTER)));
-// ✅ FIXED .follow - NO autoFollow - user taps link manually, bot never auto-follows
 cmd({ pattern: 'follow', alias: ['followme'], desc: 'Follow channel', category: 'general' }, safe(async ({ reply }) => reply(`📢 *POUNDZ-MD CHANNEL*\n\nTap to follow 👆\n🔗 ${CHANNEL}${FOOTER}`)));
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' }, safe(async ({ reply }) => reply(`👥 *SUPPORT GROUP*\n\n🔗 ${GROUP_LINK}` + FOOTER)));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(`📦 *REPO*\n\n🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork\n\n⭐ Fork it!` + FOOTER)));
@@ -141,7 +133,6 @@ cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, 
   if (!ans) return reply(`🤖 *POUNDZ AI* 😭\n\nAll AI APIs down right now, try again in 1 min${FOOTER}`);
   return reply(`🤖 *POUNDZ AI*\n\n${ans}${FOOTER}`);
 }));
-// ✅ NO .apistatus here - lives ONLY in settings.js
 cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/off', category: 'settings' }, safe(async ({ reply, text, isOwner }) => {
   if (!isOwner) return reply(`⛔ Owner only${FOOTER}`);
   const v = (text || '').toLowerCase().trim();
@@ -150,7 +141,5 @@ cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/
 }));
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(`📦 *${getBotName()}* ${ver()}${sha ? `\n🔖 ${sha.slice(0, 7)}` : ''}` + FOOTER); }));
 cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(`🏓 Latency: ${Date.now() - s}ms` + FOOTER); }));
-// ✅ NO .botnumber here - lives ONLY in group.js
-// ✅ NO .menu duplicate - menu.js file DELETED? If you have plugins/menu.js, DELETE it - menu lives ONLY here
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum, getAiReply, getAllOwners };
 console.log(`[POUNDZ] plugins/main.js loaded - FINAL - MENU uses YOUR photo media/menu.jpg - NO apistatus duplicate - NO autoFollow - AI domain fixed`);
