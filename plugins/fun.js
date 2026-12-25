@@ -17,7 +17,6 @@ const getTarget = (ctx) => {
   if (ctx.text) { const n = ctx.text.replace(/[^0-9]/g, ''); if (n) return { name: n, jid: n + '@s.whatsapp.net' }; return { name: ctx.text.trim(), jid: null }; }
   return { name: ctx.pushName || 'You', jid: null };
 };
-
 fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, async ({ conn, from, mek, reply, text }) => {
   const { name: victim, jid: victimJid } = getTarget({ mek, text, pushName: 'Victim' });
   const v = `@${victim}`;
@@ -52,16 +51,18 @@ fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, a
     detailsBox('💀 HACK COMPLETE - PRANK!', [`💀 ${v} you got HACKED by POUNDZ-MD 😂`, `👀 Did you panic? Be honest`, `⌨️ Type .hack @friend to prank them too!`]),
     detailsBox('🦋 POUNDZ-MD - KING OF PRANKS', [`👑 King of Pranks`, `❌ No real hacking. Just fun.`, `❤️ Stay safe`]),
   ];
-  // ✅ FINAL FIX - Delay 2s to 3s on EACH msg
+  // ✅ ALL FIXES - Group safe + fast/slow + no spam flag
   const t = (text || '').toLowerCase();
   const getDelay = () => t.includes('fast') ? 2000 : t.includes('slow') ? 3000 : 2000 + Math.floor(Math.random() * 1001);
-  for (let i = 0; i < steps.length; i++) {
+  const isGroupChat = from?.endsWith?.('@g.us');
+  const stepsToSend = isGroupChat ? steps.slice(0, 10) : steps;
+  if (isGroupChat) stepsToSend.push(detailsBox('😂 JUST KIDDING BRO!', [`😂 Full hack is 28 msgs - In groups I send 10 to avoid spam flag`, `⌨️ DM me .hack @friend for FULL 28-msg hack`])); 
+  for (let i = 0; i < stepsToSend.length; i++) {
     if (i > 0) await sleep(getDelay());
-    try { await conn.sendMessage(from, { text: steps[i], mentions }, { quoted: i === 0 ? mek : undefined }); }
-    catch { await conn.sendMessage(from, { text: steps[i], mentions }); }
+    try { await conn.sendMessage(from, { text: stepsToSend[i], mentions }, { quoted: i === 0 ? mek : undefined }); }
+    catch { await conn.sendMessage(from, { text: stepsToSend[i], mentions }); }
   }
 });
-
 const ROASTS = ['You are so poor, your shadow left you for a richer person 😭', 'Your face is like WiFi - everyone is trying to disconnect 😂', 'You are proof that evolution can go backwards 🤡', 'Your brain is like a browser with 100 tabs open and none working 💀', 'You are so ugly, when you look in mirror, mirror says "no" 🪞', 'Your IQ is lower than your shoe size 👟', 'You talk too much, even Siri ignores you 🤖', 'You are like a cloud - when you disappear, day becomes beautiful ☀️'];
 const JOKES = ['Why did chicken cross road? To see POUNDZ MD 😂', 'What do you call a fish without eyes? A fsh 🐟', 'Why is Zimbabwe so hot? Because Poundz is here 🔥', 'Knock knock... Who is there? Poundz. Poundz who? Poundz-MD fastest in Zim! 😤'];
 const TRUTHS = ['Who is your crush? 👀', 'Have you ever stalked your ex? 😂', 'What is your biggest secret? 🤫', 'Have you ever lied to your parents? 😈'];
@@ -152,4 +153,4 @@ fcmd({ pattern: 'jail', desc: 'Send to jail prank', category: 'fun' }, async ({ 
 fcmd({ pattern: 'wanted', desc: 'Wanted poster prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🚨 WANTED!', [`🚨 Name: ${text || 'You'}`, `💰 Reward: $1,000,000`, `❌ Crime: Being too fine 😍`, `👀 Last seen: In this group`, `📞 If you see them, call Poundz`])));
 fcmd({ pattern: 'caught', desc: 'Caught prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('📸 CAUGHT!', [`📸 ${text || 'You'} was caught...`, `👀 Stalking your crush's profile at 3 AM`, `📸 Screenshot taken! Evidence saved! 😂`])));
 fcmd({ pattern: 'secret', desc: 'Secret prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🤫 SECRET!', [`🤫 ${text || 'You'} has a secret...`, `👀 They like someone in this group`, `🔤 Initial: ${((text || 'P').trim()[0] || 'P').toUpperCase()}...`, `🤫 Don't tell anyone!`])));
-console.log('[POUNDZ] plugins/fun.js loaded - FINAL - HACK 2-3s EACH MSG - 90+ FUN - FIXED pp/rps/pick/hack-tag - NEW Footer + MORE DETAILS');
+console.log('[POUNDZ] plugins/fun.js loaded - FINAL - HACK 2-3s EACH MSG - 90+ FUN - FIXED pp/rps/pick/hack-tag - NEW Footer + MORE DETAILS - GROUP SAFE 10 MSGS');
