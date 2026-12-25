@@ -20,6 +20,7 @@ const HOST = detectHost();
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
+const CHANNEL_LINK = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
 const MENU_IMG = path.join(__dirname, '..', 'media', 'menu.jpg');
 const ver = () => `v${updater?.localVersion?.() || '1.0.1'}`;
@@ -29,7 +30,7 @@ const getPrefix = () => settings.get('prefix') || config.DEFAULTS?.prefix || '.'
 const getMode = () => settings.get('mode') || config.DEFAULTS?.mode || 'public';
 const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : getBotNum(conn);
-const getAllOwners = (conn) => [getBotNum(conn), settings.get('ownerNumber')].filter(Boolean).map(n => num(n));
+const getAllOwners = (conn) => [...new Set([getBotNum(conn), settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : null].filter(Boolean))];
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const channelButton = () => ({ contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_ID, serverMessageId: 1, newsletterName: 'POUNDZ-MD TECH SUPPORT', contentType: 1 } } });
 async function getAiReply(q) {
@@ -133,6 +134,7 @@ cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' }, safe
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox(`✅ ${getBotName()} ${ver()} IS ALIVE`, [`📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `⚙️ Mode: ${getMode()}`, `👑 Owner Name: ${getOwnerName()}`]))));
 cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('🦋 POUNDZ-MD IS ONLINE ✅', [`📱 Bot: +${getBotNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `🤖 Bot: ${getBotName()}`]))));
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('✅ CONNECTION STATUS', [`🤖 Bot: ${getBotName()}`, `📱 Bot Number: +${getBotNum(conn)}`, `👑 Owner Number: +${getOwnerNum(conn)}`, `🖥️ Host: ${HOST}`, `⚙️ Mode: ${getMode()}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📜 Commands: ${commands.length}`, `👑 Owner Name: ${getOwnerName()}`, `✅ Status: Online ✅`]))));
+cmd({ pattern: 'channel', alias: ['follow'], desc: 'WhatsApp Channel link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📢 POUNDZ-MD CHANNEL', [`🔗 ${CHANNEL_LINK}`, `📢 Tap View Channel / Follow`]))));
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}`, `👥 Tap to join`] ))));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📦 REPO', [`🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`, `⭐ Fork it!`]))));
 cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, safe(async ({ reply, text }) => {
@@ -141,7 +143,6 @@ cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, 
   if (!ans) return reply(detailsBox('🤖 POUNDZ AI 😭', [`😭 All AI APIs down right now, try again in 1 min`]));
   return reply(detailsBox('🤖 POUNDZ AI', [`${ans}`]));
 }));
-// ✅ NEW - .autobio on/off - Was missing, so .autobio did nothing before
 cmd({ pattern: 'autobio', desc: 'Autobio on/off - Time Bio', category: 'settings' }, safe(async ({ conn, reply, text, isOwner }) => {
   if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only`]));
   const v = (text || '').toLowerCase().trim();
