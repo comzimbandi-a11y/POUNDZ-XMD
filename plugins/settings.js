@@ -4,7 +4,8 @@ const settings = require('../lib/settings');
 const config = require('../config');
 const axios = require('axios');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-const { fx } = require('../lib/effects');
+let fx = null;
+try { fx = require('../lib/effects').fx; } catch { fx = null; }
 const { num } = require('../lib/utils');
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
@@ -17,8 +18,9 @@ function detectHost() {
 const HOST = detectHost();
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-const getOwnerNum = (ctx) => num(ctx.conn?.user?.id || '') || settings.get('ownerNumber') || '';
-const getAllOwners = (ctx) => [num(ctx.conn?.user?.id || ''), settings.get('ownerNumber')].filter(Boolean).map(n => num(n));
+const getBotNum = (ctx) => num(ctx.conn?.user?.id || '');
+const getOwnerNum = (ctx) => settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : getBotNum(ctx);
+const getAllOwners = (ctx) => [...new Set([getBotNum(ctx), settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : null].filter(Boolean))];
 const OWNER_REPLY = detailsBox('📛 OWNER ONLY', [`📛 I only listen to my Boss - Dev Poundz 🦋`, `🤖 Bot: POUNDZ-MD`, `👑 Owner Only Command`]);
 const isOwner = (ctx) => { if (ctx.isOwner === true) return true; if (ctx.mek?.key?.fromMe) return true; const sender = num(ctx.sender || ctx.mek?.key?.participant || ctx.mek?.key?.remoteJid || ''); return sender && getAllOwners(ctx).includes(sender); };
 const SET_REACTS = { setpp: '📸', setbotname: '🤖', bot: '🤖', setprefix: '⌨️', mode: '⚙️', autobio: '📝', antivv: '👁️', antidelete: '👁️', antidel: '👁️', autostatus: '📱', autotyping: '⌨️', autorecord: '🎙️', autorecording: '🎙️', chatbot: '🤖', setowner: '👑', setstatus: '📝', clearsession: '🧹', restart: '🔄', shutdown: '💤', update: '🔄', settings: '⚙️', anticall: '📵', alwaysonline: '🟢', autoread: '👁️', autoreadstatus: '👁️', antispam: '🛡️', welcome: '👋', goodbye: '👋', autoblock: '🚫', antitag: '🏷️', antibadword: '🤬', setstickerpack: '🎨', setsticker: '🎨', settimezone: '🕑', setfooter: '✍️', apistatus: '📡', apitest: '📡' };
@@ -53,14 +55,15 @@ cmd({ pattern: 'setpp', desc: 'Set bot profile pic - reply to image', category: 
   await reply(detailsBox('👀 SETPP', [`⏳ Chotto matte... changing my pic, bro 🔥`, `📸 Uploading...`]));
   const buf = await downloadBuf(imgMsg, 'image');
   await conn.updateProfilePicture(conn.user.id, buf);
-  return reply(detailsBox('📸 PROFILE PIC CHANGED', [`✅ Profile Pic Changed ✅`, `🤖 Bot: +${getOwnerNum(ctx)}`, `📸 New Look: Kawaii 😤`]));
+  return reply(detailsBox('📸 PROFILE PIC CHANGED', [`✅ Profile Pic Changed ✅`, `🤖 Bot: +${getBotNum(ctx)}`, `📸 New Look: Kawaii 😤`]));
 }));
 cmd({ pattern: 'setbotname', desc: 'Change bot name', category: 'settings' }, safe(async (ctx) => {
   const { conn, reply } = ctx; if (!checkOwner(ctx)) return;
   const name = getArg(ctx); if (!name) return reply(detailsBox('🤖 SETBOTNAME', [`⌨️ Usage: .setbotname POUNDZ-MD`, `📊 Current: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`]));
+  const oldName = settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD';
   settings.set('botName', name); config.BOT_NAME = name;
   try { await conn.updateProfileName(name); } catch {}
-  return reply(detailsBox('🤖 BOT NAME CHANGED', [`✅ New Name: ${name}`, `📊 Old Name: ${settings.get('botName')}`, `🤖 Bot Updated ✅`]));
+  return reply(detailsBox('🤖 BOT NAME CHANGED', [`✅ New Name: ${name}`, `📊 Old Name: ${oldName}`, `🤖 Bot Updated ✅`]));
 }));
 cmd({ pattern: 'bot', desc: 'Bot on/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
@@ -82,7 +85,7 @@ cmd({ pattern: 'mode', desc: 'Mode public/private', category: 'settings' }, safe
   settings.set('mode', a);
   return reply(detailsBox('⚙️ MODE CHANGED', [`✅ MODE: ${a.toUpperCase()}`, `📊 Changed by: Owner`, `🦋 Sugoi, bro!`]));
 }));
-toggleCmd('autobio', 'autobio', '📝', 'AUTOBIO', 'My bio will update with time, sugoi!', 'Bio will stay same, bro.');
+// ✅ NOTE - .autobio lives in main.js (it starts the 60s timer) - NOT here, or timer never starts
 toggleCmd('antivv', 'antivv', '👁️', 'ANTIVV', 'NANI?! No VV can hide now 😤', 'VV will stay hidden, bro.');
 cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/dm/chat/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
@@ -138,7 +141,6 @@ cmd({ pattern: 'setfooter', desc: 'Set custom footer', category: 'settings' }, s
   settings.set('footer', v);
   return reply(detailsBox('✍️ FOOTER CHANGED', [`✅ New Footer: ${v}`, `✍️ Applied to new messages`])); 
 }));
-// ✅ FIXED apistatus - Checks REAL API body, not just HTTP 200
 cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test .apk API live', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   await reply(detailsBox('📡 API STATUS', [`⏳ Testing .apk API... wait 5s 🔥`, `📡 API: https://apis.davidcyril.name.ng`]));
