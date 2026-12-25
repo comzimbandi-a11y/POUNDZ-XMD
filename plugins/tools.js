@@ -8,7 +8,7 @@ const config = require('../config');
 const settings = require('../lib/settings');
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-const TOOL_REACTS = { sticker: '🎨', s: '🎨', sticker2: '🎨', scrop: '🎨', s2: '🎨', toimg: '🖼️', toimage: '🖼️', tovideo: '🎥', weather: '🌤', define: '📖', dict: '📖', password: '🔐', genpass: '🔐', time: '🕒', qr: '📷', calc: '🧮', calculate: '🧮', translate: '🌐', trt: '🌐', shortlink: '🔗', short: '🔗', screenshot: '📸', ss: '📸', removebg: '✂️', rbg: '✂️', enhance: '✨', ocr: '📝', emojimix: '😂', currency: '💱', quote: '💭', fact: '🧠', age: '🎂', count: '🔢', reverse: '🔄', binary: '💻' };
+const TOOL_REACTS = { sticker: '🎨', s: '🎨', toimg: '🖼️', toimage: '🖼️', tovideo: '🎥', weather: '🌤', define: '📖', dict: '📖', password: '🔐', genpass: '🔐', time: '🕒', qr: '📷', calc: '🧮', calculate: '🧮', translate: '🌐', trt: '🌐', shortlink: '🔗', short: '🔗', screenshot: '📸', ss: '📸', removebg: '✂️', rbg: '✂️', enhance: '✨', ocr: '📝', emojimix: '😂', currency: '💱', quote: '💭', fact: '🧠', age: '🎂', count: '🔢', reverse: '🔄', binary: '💻' };
 function tcmd(opts, fn) {
   return cmd(opts, async (ctx) => {
     try { const emoji = TOOL_REACTS[(ctx.name || opts.pattern || '').toLowerCase()] || '🛠️'; await ctx.conn.sendMessage(ctx.from, { react: { text: emoji, key: ctx.mek.key } }).catch(() => {}); } catch {}
@@ -35,16 +35,6 @@ tcmd({ pattern: 'sticker', alias: ['s'], desc: 'Image/video → sticker (reply o
     const sticker = new Sticker(buffer, { pack: getPack(), author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.FULL, quality: 60 });
     await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
     await reply(detailsBox('🎨 STICKER DONE', [`✅ Sticker created ✅`, `🎨 Pack: ${getPack()}`, `👤 Author: ${config.STICKER_AUTHOR || 'Dev Poundz'}`, `📄 Type: FULL`])); 
-  });
-tcmd({ pattern: 'sticker2', alias: ['scrop', 's2'], desc: 'Crop sticker', category: 'tools' },
-  async ({ conn, mek, from, message, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from });
-    const source = q?.message?.imageMessage || q?.message?.videoMessage ? q : (message.imageMessage || message.videoMessage ? { key: mek.key, message } : null);
-    if (!source) return reply(detailsBox('🎨 STICKER2', [`❌ Reply to image/video with .sticker2`, `⌨️ Usage: Reply + .sticker2`]));
-    const buffer = await downloadMediaMessage(source, 'buffer', {});
-    const sticker = new Sticker(buffer, { pack: getPack(), author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.CROPPED, quality: 60 });
-    await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
-    await reply(detailsBox('🎨 STICKER2 DONE', [`✅ Crop Sticker created ✅`, `🎨 Pack: ${getPack()}`, `📄 Type: CROPPED`])); 
   });
 tcmd({ pattern: 'toimg', alias: ['toimage'], desc: 'Sticker → image', category: 'tools' },
   async ({ conn, mek, from, quoted, reply }) => {
@@ -226,6 +216,5 @@ tcmd({ pattern: 'reverse', desc: 'Reverse text: .reverse hello', category: 'tool
 tcmd({ pattern: 'binary', desc: 'Text to binary: .binary hi', category: 'tools' },
   async ({ text, reply }) => {
     if (!text) return reply(detailsBox('💻 BINARY', [`⌨️ Usage: .binary hi`])); 
-    reply(detailsBox('💻 BINARY', [`💻 Original: ${text}`, `✅ Binary: ${text.split('').map(c => c.charCodeAt(0).toString(2).padStart(8, '0')).join(' ')}`, `📊 Chars: ${text.length}`]));
+    reply(detailsBox('💻 BINARY', [`💻 Original: ${text}`, `✅ Binary: ${text.split('').map(c => c.charCodeAt(0).toString(2).padStart(8, '0')).join(' ')}`, `📊 Chars: ${text.length}`])); 
   });
-console.log('[POUNDZ] plugins/tools.js loaded - FINAL - REAL enhance + REAL emojimix - FIXED quote - NEW Footer + MORE DETAILS box');
