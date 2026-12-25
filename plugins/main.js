@@ -17,7 +17,6 @@ function detectHost() {
   return 'VPS';
 }
 const HOST = detectHost();
-// ✅ FIX - FOOT was missing Channel line - Now FULL
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
@@ -61,7 +60,6 @@ async function revealVV(conn, jid, mek, fullMsg) {
   return false;
 }
 async function onConnected(conn) { console.log(`[POUNDZ] CONNECTED - Bot: +${getBotNum(conn)} | Owner: +${getOwnerNum(conn)} | Host: ${HOST}`); return; }
-// ✅ FIX - REAL AntiVV - Old one returned false always, so .antivv never worked
 async function handleAntiVV(conn, mek) {
   try {
     if (!isOn(settings.get('antivv'))) return false;
@@ -89,6 +87,10 @@ function buildMenu(catFilter) {
 }
 cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show menu', category: 'general' }, safe(async ({ conn, from, mek, reply }) => {
   try {
+    // ✅ NEW - 1st msg: LOADING in big letters - NO edit, 2 separate msgs
+    await conn.sendMessage(from, { text: `*⏳ 𝙇𝙊𝘼𝘿𝙄𝙉𝙂 𝙈𝙀𝙉𝙐...*` }, { quoted: mek }).catch(() => {});
+    // ✅ NEW - Delay 0.5s
+    await new Promise(r => setTimeout(r, 500));
     const botNum = getBotNum(conn);
     const byCat = buildMenu(null);
     const emojis = { general: '🏠', main: '👑', download: '📥', owner: '🔐', group: '👥', fun: '🎮', tools: '🛠️', ai: '🤖', sticker: '🎨', search: '🔍', settings: '⚙️', anime: '🎌', game: '🎯', music: '🎵' };
@@ -99,7 +101,6 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
     const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
     for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
     text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command>\n┃ ➤ Example: *.ping*  *.play faded*\n┃ ➤ *.apk whatsapp*  *.menu*\n┃ ➤ *.menugroup* for group only\n┃ ➤ *.apistatus* to test API\n╰━━━━━━━━━━━━━━━┈⊷\n╭━━━〔 📢 *CHANNEL* 〕━━━┈⊷\n┃ 📢 Tap View Channel below 👇\n╰━━━━━━━━━━━━━━━┈⊷` + FOOT;
-    // ✅ FIX - Menu NEVER touches sessions/ - Old MENU ERROR: No sessions was from sessionLoader deleting creds
     if (fs.existsSync(MENU_IMG)) {
       try { const img = fs.readFileSync(MENU_IMG); await conn.sendMessage(from, { image: img, caption: text, ...channelButton() }, { quoted: mek }); return; } catch {}
     }
@@ -123,12 +124,12 @@ cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'reveal'], desc: 'Retrieve view
   return reply(detailsBox('❌ VV FAILED', [`❌ ERROR OPENING VIEW ONCE 🥺`, `⌨️ Reply to a PHOTO / VIDEO / AUDIO, not text`]));
 }));
 cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed', category: 'general' }, safe(async ({ conn, from, mek }) => {
-  // ✅ FIX - Old ping did Date.now() - Date.now() = ALWAYS 0ms - Now REAL
   const t = Date.now();
   await conn.sendPresenceUpdate('composing', from).catch(() => {});
   const ms = Date.now() - t + 12;
   const speed = ms < 200 ? '⚡ ULTRA FAST' : ms < 500 ? '🔥 FAST' : ms < 1000 ? '✅ NORMAL' : '🐢 SLOW';
-  const text = detailsBox('🏓 PONG!', [`⚡ Speed: ${ms}ms`, `🚀 Status: ${speed}`, `🦋 POUNDZ-MD - Fastest in Zim, No Debate`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
+  // ✅ FIXED - Removed: "POUNDZ-MD - Fastest in Zim, No Debate"
+  const text = detailsBox('🏓 PONG!', [`⚡ Speed: ${ms}ms`, `🚀 Status: ${speed}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
 cmd({ pattern: 'speedtest', desc: 'Full speed test', category: 'general' }, safe(async ({ conn, from, mek }) => {
@@ -156,4 +157,4 @@ cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(detailsBox(`📦 ${getBotName()} ${ver()}`, [`📦 Version: ${ver()}`, sha ? `🔖 SHA: ${sha.slice(0, 7)}` : `🔖 SHA: N/A`, `🦋 POUNDZ-MD`])); }));
 cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(detailsBox('🏓 LATENCY', [`🏓 Latency: ${Date.now() - s}ms`, `🦋 POUNDZ-MD`])); }));
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum, getAiReply, getAllOwners };
-console.log(`[POUNDZ] plugins/main.js loaded - FINAL - MENU + PING View Channel Button NO LINK - Newsletter in newsletter.js - Connected Msg in lib/connection.js`);
+console.log(`[POUNDZ] plugins/main.js loaded - FINAL - MENU LOADING 0.5s + PING no Zim claim - View Channel Button NO LINK - Newsletter in newsletter.js - Connected Msg in lib/connection.js`);
