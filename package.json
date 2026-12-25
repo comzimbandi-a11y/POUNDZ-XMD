@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "pair": "node pair.js",
     "session": "node scripts/session.js",
     "install-deps": "npm install"
   },
@@ -22,6 +23,7 @@
     "form-data": "^1.0.1",
     "moment-timezone": "^0.5.45",
     "pino": "^9.6.0",
+    "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
     "sharp": "^0.34.2",
     "wa-sticker-formatter": "^4.4.4",
