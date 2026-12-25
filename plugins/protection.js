@@ -1,16 +1,39 @@
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
-const { onMessage, onGroupUpdate } = require('../lib/registry');
+const { cmd, onMessage, onGroupUpdate } = require('../lib/registry');
 const settings = require('../lib/settings');
 const config = require('../config');
 const { num, LINK_RE } = require('../lib/utils');
 const FOOT = `\n\n> *🤖Powered by 🔥POUNDZ-MD 🔥*`;
+const isOwnerCtx = (ctx) => ctx.isOwner === true || ctx.mek?.key?.fromMe;
+
+// ✅ MISSING COMMANDS - added here, protection owns its switches - NO duplicate in group.js / settings.js
+cmd({ pattern: 'antilink', desc: 'Antilink on/warn/kick/off - per-group', category: 'group', group: true, admin: true }, async ({ from, args, reply, isOwner }) => {
+  if (!isOwner && !args) {}
+  const v = (args[0] || '').toLowerCase();
+  if (!['on', 'warn', 'kick', 'off'].includes(v)) return reply(`Usage: .antilink on / warn / kick / off\nCurrent: ${settings.get(`antilink_${from}`) || settings.get('antilink') || 'off'}${FOOT}`);
+  settings.set(`antilink_${from}`, v === 'on' ? 'delete' : v);
+  return reply(`✅ Antilink *${v}* for THIS group${FOOT}`);
+});
+cmd({ pattern: 'antibug', desc: 'Antibug on/warn/kick/block/off', category: 'settings' }, async ({ reply, isOwner, text }) => {
+  if (!isOwner) return reply(`❌ Owner only!${FOOT}`);
+  const v = (text || '').toLowerCase();
+  if (!['on', 'warn', 'kick', 'block', 'off'].includes(v)) return reply(`Usage: .antibug on / warn / kick / block / off\nCurrent: ${settings.get('antibug') || 'off'}${FOOT}`);
+  settings.set('antibug', v === 'on' ? 'warn' : v);
+  return reply(`✅ Antibug *${v}*${FOOT}`);
+});
+cmd({ pattern: 'antiforeign', desc: 'Antiforeign on/kick/off', category: 'settings' }, async ({ reply, isOwner, text }) => {
+  if (!isOwner) return reply(`❌ Owner only!${FOOT}`);
+  const v = (text || '').toLowerCase();
+  if (!['on', 'kick', 'off'].includes(v)) return reply(`Usage: .antiforeign on / kick / off\nCurrent: ${settings.get('antiforeign') || 'off'}${FOOT}`);
+  settings.set('antiforeign', v === 'on' ? 'warn' : v);
+  return reply(`✅ Antiforeign *${v}*${FOOT}`);
+});
 
 // ---------- anti-link - STRONG: per-group + global ----------
 onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   if (!isGroup || mek.key.fromMe) return;
   if (isAdmin || isOwner) return;
-  if (!isBotAdmin) return; // can't delete if not admin, don't crash
-  // ✅ per-group first, then global
+  if (!isBotAdmin) return;
   const mode = settings.get(`antilink_${from}`) || settings.get('antilink');
   if (!mode || mode === 'off') return;
   if (!LINK_RE.test(body || '')) return;
@@ -25,7 +48,7 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
   }
 });
 
-// ---------- anti-tag - NEW STRONG ----------
+// ---------- anti-tag ----------
 onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sender, message }) => {
   if (!isGroup || mek.key.fromMe) return;
   if (isAdmin || isOwner || !isBotAdmin) return;
@@ -37,13 +60,13 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
   }
 });
 
-// ---------- anti-badword - NEW STRONG ----------
+// ---------- anti-badword ----------
 const BAD = ['fuck', 'shit', 'bitch', 'porn', 'xxx', 'dick', 'pussy', 'fuck you', 'motherfucker'];
 onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   if (!isGroup || mek.key.fromMe) return;
   if (isAdmin || isOwner || !isBotAdmin) return;
   const mode = settings.get(`antibadword_${from}`) || settings.get('antibadword');
-  if (!mode || mode === 'off') return;
+  if (!mode || mode === 'off' || mode === false) return;
   const low = (body || '').toLowerCase();
   if (!BAD.some(w => low.includes(w))) return;
   await conn.sendMessage(from, { delete: mek.key }).catch(() => {});
@@ -55,12 +78,11 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
   }
 });
 
-// ---------- anti-delete - STRONG: uses mek.message.protocolMessage ----------
+// ---------- anti-delete ----------
 const cache = new Map();
 const MAX_CACHE = 500;
 onMessage(async ({ conn, mek, message, from, sender, isGroup }) => {
   const mode = settings.get('antidelete');
-  // ✅ FIXED: protocolMessage lives on mek.message, NOT unwrapped message
   const proto = mek?.message?.protocolMessage || message?.protocolMessage;
   if (proto && proto.type === 0) {
     if (!mode || mode === 'off') return;
@@ -88,14 +110,13 @@ onMessage(async ({ conn, mek, message, from, sender, isGroup }) => {
     return;
   }
   if (mek.key.fromMe) return;
-  // ✅ Don't cache bot's own Powered by messages
   const b = message?.conversation || message?.extendedTextMessage?.text || '';
   if (b.includes('Powered by') && b.includes('POUNDZ-MD')) return;
   cache.set(mek.key.id, { key: mek.key, message, from, sender });
   if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
 });
 
-// ---------- antibug - STRONG: uses ctx.isBotAdmin ----------
+// ---------- antibug ----------
 const bugCache = new Map();
 onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin, sender, message }) => {
   const mode = settings.get('antibug');
@@ -151,18 +172,18 @@ onGroupUpdate(async (conn, { id, participants, action }) => {
     const jid = typeof p === 'string' ? p : p.id;
     const number = num(jid);
     const isAllowed = ALLOWED_CODES.some(c => number.startsWith(c));
-    if (!isAllowed) {
-      await conn.groupParticipantsUpdate(id, [jid], 'remove').catch(() => {});
-      await conn.sendMessage(id, { text: `🌍 Foreign number removed on join: @${number}${FOOT}`, mentions: [jid] }).catch(() => {});
-    }
+    if (isAllowed) continue;
+    await conn.groupParticipantsUpdate(id, [jid], 'remove').catch(() => {});
+    await conn.sendMessage(id, { text: `🌍 Foreign number removed on join: @${number}${FOOT}`, mentions: [jid] }).catch(() => {});
   }
 });
 
-// ---------- antispam - STRONG ----------
+// ---------- antispam ----------
+// ✅ FIXED: true (from settings.js) = warn/delete, 'kick' = kick - both work now
 const spamCache = new Map();
 onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   const mode = settings.get('antispam');
-  if (!mode || mode === 'off') return;
+  if (!mode || mode === 'off' || mode === false) return;
   if (mek.key.fromMe) return;
   if (isOwner || isAdmin) return;
   const now = Date.now();
@@ -183,7 +204,4 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
 });
 
 // ---------- anticall - handled in index.js call event, not here ----------
-// index.js already rejects + autoblocks if anticall + autoblock ON
-// This hook is kept empty so settings.js toggle doesn't look dead
-
-console.log('[POUNDZ] plugins/protection.js loaded - STRONG - antilink per-group + antitag + antibadword + antidelete FIXED + antibug FIXED');
+console.log('[POUNDZ] plugins/protection.js loaded - STRONG - antilink + antibug + antiforeign commands ADDED - antispam true/kick fixed');
