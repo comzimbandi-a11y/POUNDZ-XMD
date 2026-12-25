@@ -138,6 +138,7 @@ cmd({ pattern: 'setfooter', desc: 'Set custom footer', category: 'settings' }, s
   settings.set('footer', v);
   return reply(detailsBox('✍️ FOOTER CHANGED', [`✅ New Footer: ${v}`, `✍️ Applied to new messages`])); 
 }));
+// ✅ FIXED apistatus - Checks REAL API body, not just HTTP 200
 cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test .apk API live', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   await reply(detailsBox('📡 API STATUS', [`⏳ Testing .apk API... wait 5s 🔥`, `📡 API: https://apis.davidcyril.name.ng`]));
@@ -153,8 +154,11 @@ cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test .apk API live', cate
   let lines = [`📡 API: ${API}`, ``];
   for (const [name, url] of tests) {
     const t = Date.now();
-    try { await axios.get(url, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } }); lines.push(`✅ ${name} - ${Date.now() - t}ms`); }
-    catch (e) { lines.push(`❌ ${name} - ${e?.response?.status || 'timeout'}`); }
+    try {
+      const { data } = await axios.get(url, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const ok = data && !data.error && (data.result || data.url || data.download || data.status === true || data.success);
+      lines.push(ok ? `✅ ${name} - ${Date.now() - t}ms` : `❌ ${name} - API error: ${data?.error || data?.message || 'no result'}`);
+    } catch (e) { lines.push(`❌ ${name} - ${e?.response?.status || 'timeout'}`); }
   }
   lines.push(``, `⚠️ If 1 endpoint is ❌, that download will fail - API is down, not bot.`);
   return reply(detailsBox('📡 API HEALTH - ONE API', lines));
@@ -174,7 +178,6 @@ cmd({ pattern: 'shutdown', desc: 'Shutdown bot', category: 'settings' }, safe(as
   await reply(detailsBox('💤 SHUTTING DOWN', [`💤 Oyasumi, bro...`, `🖥️ Host: ${HOST}`]));
   setTimeout(() => { process.exit(0); }, 1000);
 }));
-// ✅ REAL UPDATE - Tarball via lib/updater.js - NO fake text
 cmd({ pattern: 'update', desc: 'Update bot - REAL tarball pull + version', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   let updater = null;
@@ -197,4 +200,4 @@ cmd({ pattern: 'settings', desc: 'Show all settings - REAL values', category: 's
   const all = settings.all ? settings.all() : {};
   return reply(detailsBox('⚙️ SETTINGS, BRO!', [`🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`, `🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Prefix: ${settings.get('prefix') || '.'}`, `⚙️ Mode: ${settings.get('mode') || 'public'}`, `🖥️ Host: ${HOST} - Auto Detected ✅`, `📡 API: DavidCyril name.ng (apk API) | Use .apistatus to test`, `📝 Autobio: ${s('autobio')}`, `👁️ Antivv: ${s('antivv')}`, `👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}`, `📱 Autostatus: ${s('autostatus')}`, `⌨️ Autotyping: ${s('autotyping')}`, `🎙️ Autorecord: ${s('autorecord')}`, `🤖 Chatbot: ${s('chatbot')}`, `📵 Anticall: ${s('anticall')}`, `🟢 AlwaysOnline: ${s('alwaysOnline')}`, `👁️ Autoread: ${s('autoread')}`, `👁️ AutoreadStatus: ${s('autoreadstatus')}`, `🛡️ Antispam: ${s('antispam')}`, `👋 Welcome (global): ${s('welcome')}`, `👋 Goodbye (global): ${s('goodbye')}`, `🚫 Autoblock: ${s('autoblock')}`, `🏷️ Antitag: ${s('antitag')}`, `🤬 Antibadword: ${s('antibadword')}`, `🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}`, `📦 Total stored keys: ${Object.keys(all).length}`]));
 }));
-console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH + REAL UPDATE - Host: ${HOST} - NO DUPLICATES - NEW Footer + MORE DETAILS`);
+console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH FIXED + REAL UPDATE - Host: ${HOST} - NO DUPLICATES - NEW Footer + MORE DETAILS`);
