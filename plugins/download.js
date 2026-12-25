@@ -52,7 +52,6 @@ async function sendFile(conn, jid, mek, f, dl, opts, caption) {
   return false;
 }
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-// ✅ FIX - safe wrapper - If 1 download crashes, bot stays online + user gets error box, not silent fail
 const safeDl = (fn) => async (ctx) => { try { await fn(ctx); } catch (e) { console.log('[POUNDZ] download failed:', e.message); try { await ctx.reply(detailsBox('❌ DOWNLOAD FAILED', [`❌ Error: ${e.message}`, `⚠️ API may be down - Try .apistatus`, `🔁 Try again in 1 min`])); } catch {} } };
 
 cmd({ pattern: 'dl', alias: ['download', 'dlall'], desc: 'Universal downloader', category: 'download' }, safeDl(async (ctx) => {
@@ -179,17 +178,7 @@ cmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, safeD
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
 }));
 
-cmd({ pattern: 'tt', alias: ['tiktokvideo', 'ttdl'], desc: 'TikTok video', category: 'download' }, safeDl(async (ctx) => {
-  const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
-  if (!text || !text.startsWith('http')) return reply(`Usage: .tt <link>${FOOT}`);
-  const { video, data } = await dlTikTok(text);
-  if (!video) return reply(`TikTok failed${FOOT}`);
-  const f = await buf(video);
-  if (f && f.length > 1000) { await conn.sendMessage(jid, { video: f, caption: detailsBox('🎥 TIKTOK DETAILS', [`🎵 Title: ${clean(data.title || 'TikTok Video')}`, `👤 Author: ${data.author || 'Unknown'}`, `💾 Size: ${fmtSize(f.length)}`, `📄 Type: Video (.mp4)`, `🔗 Link: ${text}`]) }, { quoted: mek }); return; }
-  await conn.sendMessage(jid, { text: `🎵 TikTok\n\n📥 Direct Download:\n${video}${FOOT}` }, { quoted: mek });
-}));
-
-cmd({ pattern: 'tiktok', alias: ['tiktokvideo2'], desc: 'TikTok video', category: 'download' }, safeDl(async (ctx) => {
+cmd({ pattern: 'tiktok', alias: ['tt', 'ttdl', 'tiktokvideo'], desc: 'TikTok video', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .tiktok <link>${FOOT}`);
   const { video, data } = await dlTikTok(text);
@@ -203,7 +192,7 @@ cmd({ pattern: 'tiktokaudio', alias: ['ttaudio', 'ttmp3', 'tiktokmp3'], desc: 'T
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .tiktokaudio <link>${FOOT}`);
   const { audio, data } = await dlTikTok(text);
-  if (!audio) return reply(`TikTok audio failed - use .tt for video${FOOT}`);
+  if (!audio) return reply(`TikTok audio failed - use .tiktok for video${FOOT}`);
   const f = await buf(audio);
   if (f && f.length > 1000) { await conn.sendMessage(jid, { audio: f, mimetype: 'audio/mpeg', fileName: 'TikTok-Audio.mp3' }, { quoted: mek }); await reply(detailsBox('🎵 TIKTOK AUDIO DETAILS', [`🎵 Title: ${clean(data.title || 'TikTok Audio')}`, `👤 Author: ${data.author || 'Unknown'}`, `💾 Size: ${fmtSize(f.length)}`, `🎧 Type: Audio (.mp3)`, `🔗 Link: ${text}`])); return; }
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${audio}${FOOT}` }, { quoted: mek });
@@ -235,4 +224,4 @@ cmd({ pattern: 'yts', alias: ['ytsearch'], desc: 'YouTube search', category: 'do
   const v = await getYt(text);
   return reply(detailsBox('🔍 YT SEARCH', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `🔗 ${v.url}`]));
 }));
-console.log('[POUNDZ] plugins/download.js loaded - FINAL - DavidCyril - Play DOC / Song AUD / TT Video / TikTok Video / TikTokAudio Audio - ALL with MORE DETAILS');
+console.log('[POUNDZ] plugins/download.js loaded - FINAL - DavidCyril - Play DOC / Song AUD / TikTok Video / TikTokAudio Audio - ALL with MORE DETAILS');
