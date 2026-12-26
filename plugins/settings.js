@@ -1,4 +1,4 @@
-// plugins/settings/settings.js - FINAL STRONG - 34 settings + AUTOLIKESTATUS + API HEALTH
+// plugins/settings/settings.js - FINAL - 34 settings + AUTOLIKESTATUS + KHAN API HEALTH
 const { cmd } = require('../lib/registry');
 const settings = require('../lib/settings');
 const config = require('../config');
@@ -75,13 +75,8 @@ cmd({ pattern: 'bot', desc: 'Bot on/off', category: 'settings' }, safe(async (ct
 cmd({ pattern: 'setprefix', desc: 'Change prefix - none / . / .!', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const p = getArg(ctx); if (!p) return reply(detailsBox('⌨️ SETPREFIX', [`⌨️ Usage:`, `.setprefix none - No prefix, just type ping`, `.setprefix . - Only .`, `.setprefix .! - Both . and !`, `📊 Current: ${settings.get('prefix') || '.'}`]));
-  if (p.toLowerCase() === 'none') {
-    settings.set('prefix', '');
-    settings.set('prefixes', ['']);
-    return reply(detailsBox('⌨️ PREFIX CHANGED', [`✅ New Prefix: NONE`, `💡 Now just type: ping, menu, alive`, `📊 No symbol needed!`]));
-  }
-  settings.set('prefix', p);
-  settings.set('prefixes', p.split(''));
+  if (p.toLowerCase() === 'none') { settings.set('prefix', ''); settings.set('prefixes', ['']); return reply(detailsBox('⌨️ PREFIX CHANGED', [`✅ New Prefix: NONE`, `💡 Now just type: ping, menu, alive`, `📊 No symbol needed!`])); }
+  settings.set('prefix', p); settings.set('prefixes', p.split(''));
   return reply(detailsBox('⌨️ PREFIX CHANGED', [`✅ New Prefix: ${p}`, `💡 Example: ${p[0]}ping`, `📊 Symbols: ${p.split('').join(' , ')}`]));
 }));
 cmd({ pattern: 'mode', desc: 'Mode public/private', category: 'settings' }, safe(async (ctx) => {
@@ -104,7 +99,6 @@ cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/dm/chat/bo
   return reply(toggleReply('ANTIDELETE', '👁️', isOnArg(a), 'NANI?! No one can delete now 😤', 'Antidelete is off, bro.'));
 }));
 toggleCmd('autostatus', 'autostatus', '📱', 'AUTOSTATUS', 'I will view status automatically, bro!', 'I will stop viewing status.');
-// ✅ NEW - AUTOLIKESTATUS - Like status with ❤️
 toggleCmd('autolikestatus', 'autolikestatus', '❤️', 'AUTOLIKESTATUS', 'Bot will ❤️ like ALL statuses automatically ✅', 'Bot will NOT like statuses ❌', ['likestatus', 'autolike', 'statuslike']);
 cmd({ pattern: 'autolikestatusemoji', desc: 'Set status like emoji', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
@@ -156,29 +150,33 @@ cmd({ pattern: 'setfooter', desc: 'Set custom footer', category: 'settings' }, s
   settings.set('footer', v);
   return reply(detailsBox('✍️ FOOTER CHANGED', [`✅ New Footer: ${v}`, `✍️ Applied to new messages`])); 
 }));
-cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test .apk API live', category: 'settings' }, safe(async (ctx) => {
+// ✅ FIXED - APISTATUS NOW TESTS KHAN PRIMARY + DAVID BACKUP
+cmd({ pattern: 'apistatus', alias: ['apitest'], desc: 'Test ALL APIs - KHAN + DavidCyril', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  await reply(detailsBox('📡 API STATUS', [`⏳ Testing .apk API... wait 5s 🔥`, `📡 API: https://apis.davidcyril.tech`]));
-  const API = 'https://apis.davidcyril.tech';
+  await reply(detailsBox('📡 API STATUS', [`⏳ Testing ALL APIs... wait 10s 🔥`, `📡 PRIMARY: KHAN - Keith / GTech / Delirius / Aswin`, `📡 BACKUP: DavidCyril`]));
   const tests = [
-    ['YT Search', `${API}/search/youtube?query=faded`],
-    ['YT MP3', `${API}/download/ytmp3?url=https://youtu.be/dQw4w9WgXcQ`],
-    ['APK', `${API}/download/apk?query=YouTube`],
-    ['TikTok', `${API}/download/tiktokv2?url=https://www.tiktok.com/@tiktok/video/1`],
-    ['Facebook', `${API}/download/facebook?url=https://www.facebook.com/reel/1`],
-    ['Instagram', `${API}/download/instagram?url=https://www.instagram.com/reel/1`],
+    ['KHAN Keith MP3 (.play)', `https://apis-keith.vercel.app/download/dlmp3?url=https://youtu.be/dQw4w9WgXcQ`],
+    ['KHAN GTech Video (.video)', `https://gtech-api-xtp1.onrender.com/api/video/yt?apikey=APIKEY&url=https://youtu.be/dQw4w9WgXcQ`],
+    ['KHAN Delirius TikTok', `https://delirius-apiofc.vercel.app/download/tiktok?url=https://www.tiktok.com/@tiktok/video/1`],
+    ['KHAN Aswin IG', `https://api-aswin-sparky.koyeb.app/api/downloader/igdl?url=https://www.instagram.com/reel/1`],
+    ['DavidCyril YT Search', `https://apis.davidcyril.tech/search/youtube?query=faded`],
+    ['DavidCyril MP3 Backup', `https://apis.davidcyril.tech/download/ytmp3?url=https://youtu.be/dQw4w9WgXcQ`],
+    ['DavidCyril APK', `https://apis.davidcyril.tech/download/apk?query=YouTube`],
+    ['DavidCyril TikTok Backup', `https://apis.davidcyril.tech/download/tiktokv2?url=https://www.tiktok.com/@tiktok/video/1`],
+    ['DavidCyril IG Backup', `https://apis.davidcyril.tech/download/instagram?url=https://www.instagram.com/reel/1`],
   ];
-  let lines = [`📡 API: ${API}`, ``];
+  let lines = [`📡 KHAN PRIMARY + DAVID BACKUP`, ``];
   for (const [name, url] of tests) {
     const t = Date.now();
     try {
       const { data } = await axios.get(url, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } });
-      const ok = data && !data.error && (data.result || data.url || data.download || data.status === true || data.success);
-      lines.push(ok ? `✅ ${name} - ${Date.now() - t}ms` : `❌ ${name} - API error: ${data?.error || data?.message || 'no result'}`);
+      const ok = data && !data.error && (data.result || data.data || data.url || data.download || data.status === true || data.success);
+      lines.push(ok ? `✅ ${name} - ${Date.now() - t}ms` : `❌ ${name} - ${data?.error || data?.message || 'no result'}`);
     } catch (e) { lines.push(`❌ ${name} - ${e?.response?.status || 'timeout'}`); }
   }
-  lines.push(``, `⚠️ If 1 endpoint is ❌, that download will fail - API is down, not bot.`);
-  return reply(detailsBox('📡 API HEALTH - ONE API', lines));
+  lines.push(``, `✅ If KHAN ❌ but DavidCyril ✅, download still works - fallback ✅`);
+  lines.push(`⚠️ If ALL ❌, all downloads will fail.`);
+  return reply(detailsBox('📡 API HEALTH - KHAN + DAVID', lines));
 }));
 cmd({ pattern: 'clearsession', desc: 'Clear session', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
@@ -215,6 +213,6 @@ cmd({ pattern: 'settings', desc: 'Show all settings - REAL values', category: 's
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const s = (k) => settings.get(k) ? 'ON ✅' : 'OFF ❌';
   const prefixShow = settings.get('prefix') === '' ? 'NONE - No prefix ✅' : (settings.get('prefix') || '.');
-  return reply(detailsBox('⚙️ SETTINGS, BRO!', [`🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`, `🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Prefix: ${prefixShow}`, `⚙️ Mode: ${settings.get('mode') || 'public'}`, `🖥️ Host: ${HOST} - Auto Detected ✅`, `📡 API: DavidCyril .tech | Use .apistatus to test`, `📝 Autobio: ${s('autobio')}`, `👁️ Antivv: ${s('antivv')}`, `👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}`, `📱 Autostatus: ${s('autostatus')}`, `❤️ Autolikestatus: ${s('autolikestatus')} | Emoji: ${settings.get('autolikestatusemoji') || '❤️'}`, `⌨️ Autotyping: ${s('autotyping')}`, `🎙️ Autorecord: ${s('autorecord')}`, `🤖 Chatbot: ${s('chatbot')}`, `📵 Anticall: ${s('anticall')}`, `🟢 AlwaysOnline: ${s('alwaysOnline')}`, `👁️ Autoread: ${s('autoread')}`, `👁️ AutoreadStatus: ${s('autoreadstatus')}`, `🛡️ Antispam: ${s('antispam')}`, `👋 Welcome (global): ${s('welcome')}`, `👋 Goodbye (global): ${s('goodbye')}`, `🚫 Autoblock: ${s('autoblock')}`, `🏷️ Antitag: ${s('antitag')}`, `🤬 Antibadword: ${s('antibadword')}`, `🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `✍️ Footer: ${settings.get('footer') || 'Default'}`, `👑 Owner: +${getOwnerNum(ctx)}`]));
+  return reply(detailsBox('⚙️ SETTINGS, BRO!', [`🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`, `🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Prefix: ${prefixShow}`, `⚙️ Mode: ${settings.get('mode') || 'public'}`, `🖥️ Host: ${HOST} - Auto Detected ✅`, `📡 API: KHAN PRIMARY + DavidCyril BACKUP | Use .apistatus to test`, `📝 Autobio: ${s('autobio')}`, `👁️ Antivv: ${s('antivv')}`, `👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}`, `📱 Autostatus: ${s('autostatus')}`, `❤️ Autolikestatus: ${s('autolikestatus')} | Emoji: ${settings.get('autolikestatusemoji') || '❤️'}`, `⌨️ Autotyping: ${s('autotyping')}`, `🎙️ Autorecord: ${s('autorecord')}`, `🤖 Chatbot: ${s('chatbot')}`, `📵 Anticall: ${s('anticall')}`, `🟢 AlwaysOnline: ${s('alwaysOnline')}`, `👁️ Autoread: ${s('autoread')}`, `👁️ AutoreadStatus: ${s('autoreadstatus')}`, `🛡️ Antispam: ${s('antispam')}`, `👋 Welcome (global): ${s('welcome')}`, `👋 Goodbye (global): ${s('goodbye')}`, `🚫 Autoblock: ${s('autoblock')}`, `🏷️ Antitag: ${s('antitag')}`, `🤬 Antibadword: ${s('antibadword')}`, `🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `✍️ Footer: ${settings.get('footer') || 'Default'}`, `👑 Owner: +${getOwnerNum(ctx)}`]));
 }));
-console.log('[POUNDZ] plugins/settings/settings.js loaded - 34 settings + AUTOLIKESTATUS ❤️');
+console.log('[POUNDZ] plugins/settings/settings.js loaded - 34 settings + AUTOLIKESTATUS ❤️ + KHAN APIs');
