@@ -1,4 +1,4 @@
-// plugins/group/group.js - FINAL - Group Commands - FULL
+// plugins/group/group.js - FINAL - Group Commands - FULL - FIXED
 const fs = require('fs');
 const path = require('path');
 const { cmd, onGroupUpdate } = require('../lib/registry');
@@ -11,7 +11,8 @@ const gkey = (from, k) => `${k}_${from}`;
 const gget = (from, k) => settings.get(gkey(from, k));
 const gset = (from, k, v) => settings.set(gkey(from, k), v);
 function getBotNum(conn) { return num(conn?.user?.id || ''); }
-function getOwnerNum(conn) { return getBotNum(conn); }
+// ✅ FIX 1 - Real owner, not bot
+function getOwnerNum(conn) { if (settings.get('ownerNumber')) return num(settings.get('ownerNumber')); return getBotNum(conn); }
 const GROUP_REACTS = { tagall: '📢', hidetag: '👻', tagadmins: '🛡', kick: '🚫', remove: '🚫', kick2: '🚫', kickall: '💥', promote: '⬆️', demote: '⬇️', add: '➕', glink: '🔗', revoke: '🔗', mute: '🔇', unmute: '🔊', open: '🔊', close: '🔇', setname: '✏️', setdesc: '✏️', setgpp: '🖼️', ginvite: '📩', groupinfo: 'ℹ️', welcome: '👋', goodbye: '👋', warn: '⚠️', unwarn: '✅', poll: '📊', delete: '🗑️', botnumber: '📱', checkadmin: '🛡', setwelcome: '👋', setgoodbye: '👋', antibadword: '🚫', antispam: '🛡️', approve: '✅', reject: '❌', requests: '📩', lock: '🔒', unlock: '🔓', editinfo: '✏️', getwarns: '⚠️', resetwarns: '🧹', userinfo: '👤', whois: '👤', admins: '🛡', members: '👥', rules: '📜', setrules: '📜', invite: '🔗', kickme: '😂', disappear: '⏳', onlyadmin: '🔒', everyone: '🔓' };
 function gcmd(opts, fn) {
   return cmd(opts, async (ctx) => {
@@ -30,8 +31,9 @@ async function needBotAdmin(conn, from, participants, reply) {
   if (!isBotAdminHere(conn, list)) { await reply(detailsBox('⚠️ BOT NOT ADMIN', [`⚠️ Make me a group admin first.`, `📱 Bot Number: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`])); return false; }
   return true;
 }
+// ✅ FIX 2 - Targets from mek.message FIRST
 function targets(ctx) {
-  const ctxInfo = ctx.message?.extendedTextMessage?.contextInfo || ctx.mek?.message?.extendedTextMessage?.contextInfo;
+  const ctxInfo = ctx.mek?.message?.extendedTextMessage?.contextInfo || ctx.message?.extendedTextMessage?.contextInfo;
   const mentioned = ctxInfo?.mentionedJid || [];
   if (mentioned.length) return mentioned;
   if (ctxInfo?.participant) return [ctxInfo.participant];
@@ -47,12 +49,14 @@ async function sendTag(ctx, text, t) { await ctx.conn.sendMessage(ctx.from, { te
 function getWarns() { try { if (!fs.existsSync(WARNS_FILE)) return {}; return JSON.parse(fs.readFileSync(WARNS_FILE, 'utf8')) || {}; } catch { return {}; } }
 function saveWarns(w) { try { fs.mkdirSync(path.dirname(WARNS_FILE), { recursive: true }); fs.writeFileSync(WARNS_FILE, JSON.stringify(w, null, 2)); } catch {} }
 const BADWORDS = ['fuck', 'shit', 'bitch', 'porn', 'xxx', 'sex', 'dick', 'pussy', 'motherfucker', 'mf', 'hure', 'mbwa'];
+// ✅ FIX 3 - Warn key = group + user
+const warnKey = (from, jid) => `${from}::${jid}`;
 
 // ---------- INFO ----------
 gcmd({ pattern: 'botnumber', alias: ['botnum', 'mynumber', 'myid'], desc: 'Show bot number', category: 'group', group: true }, async ({ conn, reply }) => reply(detailsBox('🤖 BOT NUMBER', [`📱 Bot Number: +${getBotNum(conn)}`, `👑 Owner Number: +${getOwnerNum(conn)}`, `🆔 JID: ${conn.user.id}`, `🆔 LID: ${conn.user.lid || 'none'}`, `✅ Bot is connected ✅`])));
 gcmd({ pattern: 'checkadmin', desc: 'Check if bot is admin', category: 'group', group: true }, async ({ conn, from, participants, reply }) => { const meta = await conn.groupMetadata(from).catch(() => null); const list = meta?.participants || participants || []; const botNum = getBotNum(conn); const botEntry = list.find(p => [p.id, p.lid, p.phoneNumber].map(x => num(x || '')).includes(botNum)); reply(detailsBox('🤖 BOT ADMIN CHECK', [`📱 Bot: +${botNum}`, `👑 Owner: +${getOwnerNum(conn)}`, `🆔 JID: ${conn.user.id}`, `🆔 LID: ${conn.user.lid || 'none'}`, `👥 Found: ${botEntry ? 'YES ✅' : 'NO ❌'}`, `🛡 Admin: ${botEntry?.admin ? 'YES ✅' : 'NO ❌'}`, `👥 Group: ${meta?.subject || 'Unknown'}`])); });
 gcmd({ pattern: 'groupinfo', alias: ['ginfo'], desc: 'Group info - REAL', category: 'group', group: true }, async ({ conn, from, reply, participants }) => { const meta = await conn.groupMetadata(from).catch(() => null); if (!meta) return reply(detailsBox('❌ GROUP INFO', [`❌ Failed to load group info`])); const admins = participants.filter(p => p.admin).length; reply(detailsBox('ℹ️ GROUP INFO', [`📛 Name: ${meta.subject}`, `🆔 ID: ${meta.id}`, `👥 Members: ${participants.length}`, `🛡 Admins: ${admins}`, `👤 Non-Admins: ${participants.length - admins}`, `👑 Owner: ${meta.owner ? '@' + num(meta.owner) : 'Unknown'}`, `📝 Description: ${meta.desc || 'No description'}`, `🔒 Only admins can send: ${meta.announce ? 'YES' : 'NO'}`, `✏️ Only admins can edit info: ${meta.restrict ? 'YES' : 'NO'}`, `⏳ Disappearing: ${meta.ephemeralDuration ? meta.ephemeralDuration + 's' : 'OFF'}`])); });
-gcmd({ pattern: 'userinfo', alias: ['whois'], desc: 'User info - mention/reply', category: 'group', group: true }, async ({ conn, from, reply, participants, mek, text }) => { const t = targetOne({ message: mek.message, mek, text }); if (!t) return reply(detailsBox('👤 USER INFO', [`❌ Mention or reply to someone`, `⌨️ Usage: .userinfo @user`])); const p = participants.find(x => num(x.id) === num(t)); const warns = getWarns(); reply(detailsBox('👤 USER INFO', [`📱 Number: +${num(t)}`, `🆔 JID: ${t}`, `🛡 Admin: ${p?.admin ? 'YES ✅' : 'NO'}`, `⚠️ Warns: ${warns[t] || 0}/3`, `👥 Group: ${from}`, `📅 Joined: Unknown (WhatsApp does not expose)`])); });
+gcmd({ pattern: 'userinfo', alias: ['whois'], desc: 'User info - mention/reply', category: 'group', group: true }, async ({ conn, from, reply, participants, mek, text }) => { const t = targetOne({ message: mek.message, mek, text }); if (!t) return reply(detailsBox('👤 USER INFO', [`❌ Mention or reply to someone`, `⌨️ Usage: .userinfo @user`])); const p = participants.find(x => num(x.id) === num(t)); const warns = getWarns(); reply(detailsBox('👤 USER INFO', [`📱 Number: +${num(t)}`, `🆔 JID: ${t}`, `🛡 Admin: ${p?.admin ? 'YES ✅' : 'NO'}`, `⚠️ Warns: ${warns[warnKey(from, t)] || 0}/3`, `👥 Group: ${from}`, `📅 Joined: Unknown (WhatsApp does not expose)`])); });
 gcmd({ pattern: 'admins', desc: 'List admins - REAL', category: 'group', group: true }, async ({ conn, from, mek, reply, participants }) => { const a = participants.filter(p => p.admin); const ids = a.map(p => p.id); const lines = a.map(p => `› @${num(p.id)} ${p.admin === 'superadmin' ? '(Owner)' : ''}`).join('\n'); await conn.sendMessage(from, { text: detailsBox(`🛡 ADMINS (${a.length})`, [lines, `👥 Total Members: ${participants.length}`]), mentions: ids }, { quoted: mek }); });
 gcmd({ pattern: 'members', desc: 'Members count + list', category: 'group', group: true }, async ({ conn, from, reply, participants }) => { const meta = await conn.groupMetadata(from).catch(() => null); reply(detailsBox(`👥 ${meta?.subject || 'GROUP'} - MEMBERS`, [`👥 Members: ${participants.length}`, `🛡 Admins: ${participants.filter(p => p.admin).length}`, `👤 Non-admins: ${participants.filter(p => !p.admin).length}`, `🆔 Group ID: ${from}`])); });
 
@@ -73,7 +77,7 @@ for (const [pattern, action, verb] of [['kick', 'remove', 'removed'], ['promote'
   });
 }
 gcmd({ pattern: 'remove', alias: ['kick2'], desc: 'Remove member', category: 'group', group: true, admin: true }, async (ctx) => { if (!await needBotAdmin(ctx.conn, ctx.from, ctx.participants, ctx.reply)) return; const t = targetOne(ctx); if (!t) return ctx.reply(detailsBox('🚫 REMOVE', [`❌ Mention, reply, or send number.`, `⌨️ Usage: .remove @user`])); if (num(t) === getOwnerNum(ctx.conn)) return ctx.reply(detailsBox('❌ CANNOT REMOVE', [`❌ The owner cannot be removed`])); await ctx.conn.groupParticipantsUpdate(ctx.from, [t], 'remove'); await sendTag(ctx, detailsBox('✅ REMOVED', [`✅ Removed @${num(t)}`, `📱 Number: +${num(t)}`]), t); });
-gcmd({ pattern: 'kickall', desc: 'Remove all non-admins (owner only)', category: 'group', group: true, owner: true }, async ({ conn, from, participants, reply }) => { if (!await needBotAdmin(conn, from, participants, reply)) return; const ownerNum = getOwnerNum(conn); const victims = participants.filter(p => !p.admin && num(p.id) !== ownerNum).map(p => p.id); if (!victims.length) return reply(detailsBox('💥 KICKALL', [`❌ No non-admin members`])); for (const id of victims) { await conn.groupParticipantsUpdate(from, [id], 'remove').catch(() => {}); await new Promise(r => setTimeout(r, 500)); } reply(detailsBox('💥 KICKALL DONE', [`✅ Removed ${victims.length} members`, `🛡 Admins kept: ${participants.filter(p => p.admin).length}`])); });
+gcmd({ pattern: 'kickall', desc: 'Remove all non-admins (owner only)', category: 'group', group: true, owner: true }, async ({ conn, from, participants, reply }) => { if (!await needBotAdmin(conn, from, participants, reply)) return; const ownerNum = getOwnerNum(conn); const botNum = getBotNum(conn); const victims = participants.filter(p => !p.admin && num(p.id) !== ownerNum && num(p.id) !== botNum).map(p => p.id); if (!victims.length) return reply(detailsBox('💥 KICKALL', [`❌ No non-admin members`])); for (const id of victims) { await conn.groupParticipantsUpdate(from, [id], 'remove').catch(() => {}); await new Promise(r => setTimeout(r, 500)); } reply(detailsBox('💥 KICKALL DONE', [`✅ Removed ${victims.length} members`, `🛡 Admins kept: ${participants.filter(p => p.admin).length}`])); });
 gcmd({ pattern: 'add', desc: 'Add member by number', category: 'group', group: true, admin: true }, async ({ conn, from, text, reply, participants }) => { if (!await needBotAdmin(conn, from, participants, reply)) return; const n = text?.replace(/[^0-9]/g, ''); if (!n) return reply(detailsBox('➕ ADD', [`❌ Usage: .add <number>`, `💡 Example: .add 263776196948`])); try { await conn.groupParticipantsUpdate(from, [n + '@s.whatsapp.net'], 'add'); reply(detailsBox('✅ ADDED', [`✅ Added @${n}`, `📱 Number: +${n}`])); } catch { reply(detailsBox('❌ ADD FAILED', [`❌ Failed. Number may have privacy / not on WhatsApp`, `📱 Tried: +${n}`])); } });
 gcmd({ pattern: 'ginvite', alias: ['gadd'], desc: 'Invite user by number', category: 'group', group: true, admin: true }, async ({ conn, from, text, reply, participants }) => { if (!await needBotAdmin(conn, from, participants, reply)) return; const n = text?.replace(/[^0-9]/g, ''); if (!n) return reply(detailsBox('📩 GINVITE', [`❌ Usage: .ginvite <number>`])); try { await conn.groupParticipantsUpdate(from, [n + '@s.whatsapp.net'], 'add'); reply(detailsBox('✅ INVITED', [`✅ Invited @${n}`])); } catch { const code = await conn.groupInviteCode(from); reply(detailsBox('🔗 INVITE LINK', [`🔗 Send this link: https://chat.whatsapp.com/${code}`, `📱 For: +${n}`])); } });
 gcmd({ pattern: 'kickme', desc: 'Kick yourself', category: 'group', group: true }, async ({ conn, from, sender, reply }) => { await conn.groupParticipantsUpdate(from, [sender], 'remove'); });
@@ -131,7 +135,7 @@ gcmd({ pattern: 'goodbye', desc: 'Goodbye on/off for this group', category: 'gro
 gcmd({ pattern: 'setwelcome', desc: 'Set custom welcome', category: 'group', group: true, admin: true }, async ({ from, text, reply }) => {
   if (!text) return reply(detailsBox('👋 SETWELCOME', [`⌨️ Usage: .setwelcome Hello @user, welcome to @group!`, `📊 Current: ${gget(from, 'welcomeText') || 'Default'}`]));
   gset(from, 'welcomeText', text); gset(from, 'welcome', true);
-  reply(detailsBox('👋 WELCOME SET', [`✅ New welcome: ${text}`, `💡 Use @user for tag, @group for name`])); 
+  reply(detailsBox('👋 WELCOME SET', [`✅ New welcome: ${text}`, `💡 Use @user for tag, @group for name`]));
 });
 gcmd({ pattern: 'setgoodbye', desc: 'Set custom goodbye', category: 'group', group: true, admin: true }, async ({ from, text, reply }) => {
   if (!text) return reply(detailsBox('👋 SETGOODBYE', [`⌨️ Usage: .setgoodbye Bye @user, we will miss you!`]));
@@ -148,26 +152,26 @@ gcmd({ pattern: 'setrules', desc: 'Set group rules', category: 'group', group: t
   reply(detailsBox('📜 RULES SET', [`✅ New rules saved`]));
 });
 
-// ---------- WARN SYSTEM ----------
+// ---------- WARN SYSTEM - FIXED per-group ----------
 gcmd({ pattern: 'warn', desc: 'Warn member - 3 warns = kick', category: 'group', group: true, admin: true }, async (ctx) => {
   if (!await needBotAdmin(ctx.conn, ctx.from, ctx.participants, ctx.reply)) return;
   const t = targetOne(ctx); if (!t) return ctx.reply(detailsBox('⚠️ WARN', [`❌ Mention / reply to someone`, `⌨️ Usage: .warn @user`]));
-  const warns = getWarns(); warns[t] = (warns[t] || 0) + 1; saveWarns(warns);
-  if (warns[t] >= 3) {
+  const warns = getWarns(); const k = warnKey(ctx.from, t); warns[k] = (warns[k] || 0) + 1; saveWarns(warns);
+  if (warns[k] >= 3) {
     await ctx.conn.groupParticipantsUpdate(ctx.from, [t], 'remove').catch(() => {});
-    delete warns[t]; saveWarns(warns);
+    delete warns[k]; saveWarns(warns);
     return ctx.reply(detailsBox('🚫 KICKED - 3 WARNS', [`🚫 @${num(t)} kicked - 3 warns`]));
   }
-  await sendTag(ctx, detailsBox('⚠️ WARNED', [`⚠️ @${num(t)} warned`, `⚠️ Warns: ${warns[t]}/3`, `📝 Reason: ${ctx.text || 'No reason'}`]), t);
+  await sendTag(ctx, detailsBox('⚠️ WARNED', [`⚠️ @${num(t)} warned`, `⚠️ Warns: ${warns[k]}/3`, `📝 Reason: ${ctx.text || 'No reason'}`]), t);
 });
 gcmd({ pattern: 'unwarn', desc: 'Remove warn', category: 'group', group: true, admin: true }, async (ctx) => {
   const t = targetOne(ctx); if (!t) return ctx.reply(detailsBox('✅ UNWARN', [`❌ Mention someone`, `⌨️ Usage: .unwarn @user`]));
-  const warns = getWarns(); warns[t] = Math.max(0, (warns[t] || 0) - 1); saveWarns(warns);
-  ctx.reply(detailsBox('✅ UNWARNED', [`✅ @${num(t)} unwarned`, `⚠️ Warns now: ${warns[t]}/3`]));
+  const warns = getWarns(); const k = warnKey(ctx.from, t); warns[k] = Math.max(0, (warns[k] || 0) - 1); saveWarns(warns);
+  ctx.reply(detailsBox('✅ UNWARNED', [`✅ @${num(t)} unwarned`, `⚠️ Warns now: ${warns[k]}/3`]));
 });
 gcmd({ pattern: 'getwarns', desc: 'Check warns', category: 'group', group: true }, async (ctx) => {
   const t = targetOne(ctx) || ctx.sender; const warns = getWarns();
-  ctx.reply(detailsBox('⚠️ WARNS', [`👤 @${num(t)}`, `⚠️ Warns: ${warns[t] || 0}/3`]));
+  ctx.reply(detailsBox('⚠️ WARNS', [`👤 @${num(t)}`, `⚠️ Warns: ${warns[warnKey(ctx.from, t)] || 0}/3`]));
 });
 gcmd({ pattern: 'resetwarns', desc: 'Reset all warns', category: 'group', group: true, admin: true }, async ({ reply }) => { saveWarns({}); reply(detailsBox('🧹 WARNS RESET', [`✅ All warns cleared`])); });
 
@@ -178,10 +182,11 @@ gcmd({ pattern: 'poll', desc: 'Create poll', category: 'group', group: true, adm
   if (parts.length < 3) return reply(detailsBox('📊 POLL', [`❌ Need question + 2 options`, `⌨️ .poll Question | Opt1 | Opt2`]));
   await conn.sendMessage(from, { poll: { name: parts[0], values: parts.slice(1), selectableCount: 1 } }, { quoted: mek });
 });
-gcmd({ pattern: 'delete', alias: ['del'], desc: 'Delete bot message - reply to it', category: 'group', group: true, admin: true }, async ({ conn, from, mek, reply }) => {
+// ✅ FIX 5 - Delete: fromMe false when deleting member's msg
+gcmd({ pattern: 'delete', alias: ['del'], desc: 'Delete message - reply to it', category: 'group', group: true, admin: true }, async ({ conn, from, mek, reply }) => {
   const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
-  const key = ctxInfo?.stanzaId ? { remoteJid: from, fromMe: true, id: ctxInfo.stanzaId, participant: ctxInfo.participant } : null;
-  if (!key) return reply(detailsBox('🗑️ DELETE', [`❌ Reply to a message to delete it`])); 
+  const key = ctxInfo?.stanzaId ? { remoteJid: from, fromMe: ctxInfo.participant ? false : true, id: ctxInfo.stanzaId, participant: ctxInfo.participant } : null;
+  if (!key) return reply(detailsBox('🗑️ DELETE', [`❌ Reply to a message to delete it`]));
   await conn.sendMessage(from, { delete: key });
 });
 gcmd({ pattern: 'antibadword', desc: 'Antibadword on/off for this group', category: 'group', group: true, admin: true }, async ({ from, text, reply }) => {
@@ -197,7 +202,7 @@ gcmd({ pattern: 'antispam', desc: 'Antispam on/off for this group', category: 'g
   return reply(detailsBox('🛡️ ANTISPAM', [`📊 Current: ${gget(from, 'antispam') ? 'ON ✅' : 'OFF ❌'}`]));
 });
 
-// ---------- WELCOME / GOODBYE AUTO - onGroupUpdate ----------
+// ---------- WELCOME / GOODBYE AUTO ----------
 if (onGroupUpdate) {
   onGroupUpdate(async ({ conn, update }) => {
     try {
@@ -207,16 +212,18 @@ if (onGroupUpdate) {
       const groupName = meta?.subject || 'Group';
       for (const p of participants) {
         if (action === 'add') {
+          const local = gget(id, 'welcome');
+          if (local === false) continue; // ✅ FIX 4 - Local OFF wins
           const globalOn = settings.get('welcome');
-          const localOn = gget(id, 'welcome');
-          if (!globalOn && !localOn) continue;
+          if (!globalOn && !local) continue;
           const txt = gget(id, 'welcomeText') || `👋 Welcome @${num(p)} to *${groupName}*!\n\n📜 Read rules: .rules\n🦋 POUNDZ-MD`;
           await conn.sendMessage(id, { text: txt, mentions: [p] }).catch(() => {});
         }
         if (action === 'remove') {
+          const local = gget(id, 'goodbye');
+          if (local === false) continue; // ✅ FIX 4 - Local OFF wins
           const globalOn = settings.get('goodbye');
-          const localOn = gget(id, 'goodbye');
-          if (!globalOn && !localOn) continue;
+          if (!globalOn && !local) continue;
           const txt = gget(id, 'goodbyeText') || `👋 Bye @${num(p)}, we will miss you! 😢\n🦋 POUNDZ-MD`;
           await conn.sendMessage(id, { text: txt, mentions: [p] }).catch(() => {});
         }
@@ -224,5 +231,4 @@ if (onGroupUpdate) {
     } catch (e) { console.log('[POUNDZ] welcome/goodbye failed:', e.message); }
   });
 }
-
-console.log('[POUNDZ] plugins/group/group.js loaded - FINAL - FULL - Info + Tag + Admin + Requests + Link + Settings + Welcome/Goodbye + Warn + Poll + Delete + Anti');
+console.log('[POUNDZ] plugins/group/group.js loaded - FIXED - Owner + Targets + Warns per-group + Welcome local OFF + Delete');
