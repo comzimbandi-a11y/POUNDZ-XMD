@@ -1,4 +1,4 @@
-// plugins/owner/owner.js - FINAL - owner + 30 REAL COMMANDS
+// plugins/owner/owner.js - FINAL - owner + 30 REAL COMMANDS - FIXED
 const axios = require('axios');
 const { cmd } = require('../lib/registry');
 const settings = require('../lib/settings');
@@ -6,6 +6,7 @@ const { num } = require('../lib/utils');
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerName = () => settings.get('ownerName') || 'Dev Poundz';
+const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : getBotNum(conn);
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 function rcmd(opts, fn) {
   return cmd(opts, async (ctx) => {
@@ -21,28 +22,30 @@ function getTarget(ctx) {
   return null;
 }
 
+// ✅ FIX 1 - Owner vCard = Real owner, not bot
 rcmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show bot owner', category: 'main' }, async ({ conn, from, mek, reply }) => {
-  const n = getBotNum(conn);
-  const extra = settings.get('ownerNumber') || '';
-  const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nTEL;type=CELL;waid=${n}:+${n}\nEND:VCARD`;
+  const botNum = getBotNum(conn);
+  const ownerNum = getOwnerNum(conn);
+  const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nTEL;type=CELL;waid=${ownerNum}:+${ownerNum}\nEND:VCARD`;
   await conn.sendMessage(from, { contacts: { displayName: getOwnerName(), contacts: [{ vcard }] } }, { quoted: mek }).catch(() => {});
-  await reply(detailsBox('👑 OWNER DETAILS', [`👑 Name: ${getOwnerName()}`, `📱 Owner: +${n}`, extra ? `📱 Extra Owner: +${extra}` : `📱 Extra Owner: N/A`, `🤖 Bot: +${getBotNum(conn)}`, `📦 Bot: POUNDZ-MD v1.0.1`]));
+  await reply(detailsBox('👑 OWNER DETAILS', [`👑 Name: ${getOwnerName()}`, `📱 Owner: +${ownerNum}`, settings.get('ownerNumber') ? `📱 Extra Owner: +${settings.get('ownerNumber')}` : `📱 Extra Owner: N/A`, `🤖 Bot: +${botNum}`, `📦 Bot: POUNDZ-MD v1.0.1`]));
 });
 
-rcmd({ pattern: 'getbio2', alias: ['bio'], desc: 'Get bio - REAL fetchStatus', category: 'tools' }, async ({ conn, mek, reply, text }) => {
-  const t = getTarget({ mek, text }) || mek.key.remoteJid;
+// ✅ FIX 2 - Fallback = sender, not group JID
+rcmd({ pattern: 'getbio2', alias: ['bio'], desc: 'Get bio - REAL fetchStatus', category: 'tools' }, async ({ conn, mek, reply, text, sender }) => {
+  const t = getTarget({ mek, text }) || sender || mek.key.participant || mek.key.remoteJid;
   const s = await conn.fetchStatus(t).catch(() => null);
   reply(detailsBox('📝 BIO DETAILS', [`👤 User: @${num(t)}`, `📱 Number: +${num(t)}`, `📝 Bio: ${s?.status || 'No bio / private'}`, `🕑 Set: ${s?.setAt ? new Date(s.setAt).toLocaleString('en-GB') : 'Unknown'}`]));
 });
-rcmd({ pattern: 'getpp2', alias: ['pp'], desc: 'Get profile pic - REAL', category: 'tools' }, async ({ conn, mek, from, reply, text }) => {
-  const t = getTarget({ mek, text }) || mek.key.remoteJid;
+rcmd({ pattern: 'getpp2', alias: ['pp'], desc: 'Get profile pic - REAL', category: 'tools' }, async ({ conn, mek, from, reply, text, sender }) => {
+  const t = getTarget({ mek, text }) || sender || mek.key.participant || mek.key.remoteJid;
   const url = await conn.profilePictureUrl(t, 'image').catch(() => null);
   if (!url) return reply(`❌ No profile pic for @${num(t)}${FOOT}`);
   await conn.sendMessage(from, { image: { url }, caption: detailsBox('🖼️ PROFILE PIC', [`👤 User: @${num(t)}`, `📱 Number: +${num(t)}`, `🖼️ Type: Profile Picture`]) }, { quoted: mek });
 });
 rcmd({ pattern: 'isblocked', desc: 'Check who YOU blocked - REAL', category: 'tools' }, async ({ conn, reply }) => {
   const list = await conn.fetchBlocklist().catch(() => []);
-  reply(detailsBox('🚫 BLOCKED LIST', [`🚫 Total Blocked: ${list.length}`, `📋 List:`, ...(list.slice(0, 20).map(n => `› +${num(n)}`) || ['None'])]));
+  reply(detailsBox('🚫 BLOCKED LIST', [`🚫 Total Blocked: ${list.length}`, `📋 List:`, ...(list.length ? list.slice(0, 20).map(n => `› +${num(n)}`) : ['None'])]));
 });
 rcmd({ pattern: 'mynumber2', alias: ['myjid'], desc: 'My number + JID + LID - REAL', category: 'general' }, async ({ conn, reply }) => {
   reply(detailsBox('📱 BOT NUMBER DETAILS', [`📱 Bot: +${getBotNum(conn)}`, `🆔 JID: ${conn.user.id}`, `🆔 LID: ${conn.user.lid || 'none'}`, `👤 Name: ${conn.user.name || 'POUNDZ-MD'}`, `📦 Version: v1.0.1`]));
@@ -103,8 +106,9 @@ rcmd({ pattern: 'cat', desc: 'Random cat pic - REAL', category: 'fun' }, async (
 rcmd({ pattern: 'dog', desc: 'Random dog pic - REAL', category: 'fun' }, async ({ conn, mek, from, reply }) => { try { const { data } = await axios.get('https://dog.ceo/api/breeds/image/random', { timeout: 15000 }); await conn.sendMessage(from, { image: { url: data.message }, caption: detailsBox('🐶 RANDOM DOG', [`🐶 Random Dog`, `🐕 Breed: ${data.message.split('/')[4] || 'Unknown'}`, `🔗 ${data.message}`]) }, { quoted: mek }); } catch { reply(`❌ Dog failed${FOOT}`); } });
 rcmd({ pattern: 'meme2', desc: 'Random meme - REAL', category: 'fun' }, async ({ conn, mek, from, reply }) => { try { const { data } = await axios.get('https://meme-api.com/gimme', { timeout: 15000 }); await conn.sendMessage(from, { image: { url: data.url }, caption: detailsBox('😂 RANDOM MEME', [`😂 ${data.title}`, `👤 r/${data.subreddit}`, `👍 Upvotes: ${data.ups || 'N/A'}`]) }, { quoted: mek }); } catch { reply(`❌ Meme failed${FOOT}`); } });
 rcmd({ pattern: 'ip', desc: 'My IP info - REAL (bot server IP)', category: 'tools' }, async ({ reply }) => { try { const { data } = await axios.get('https://ipapi.co/json/', { timeout: 15000 }); reply(detailsBox('🌐 BOT SERVER IP', [`🌐 IP: ${data.ip}`, `🌍 Country: ${data.country_name} ${data.country_code}`, `🏙 City: ${data.city}`, `🏢 ISP: ${data.org}`, `⏰ Timezone: ${data.timezone}`])); } catch { reply(`❌ IP failed${FOOT}`); } });
-rcmd({ pattern: 'uptime2', alias: ['ping2'], desc: 'Real ping + uptime', category: 'general' }, async ({ reply }) => { const s = Date.now(); await axios.get('https://api.github.com', { timeout: 10000 }).catch(() => {}); reply(detailsBox('🏓 PING + UPTIME', [`🏓 Ping: ${Date.now() - s}ms`, `⏱ Uptime: ${Math.floor(process.uptime() / 3600)}h ${Math.floor((process.uptime() % 3600) / 60)}m ${Math.floor(process.uptime() % 60)}s`, `💾 Memory: ${(process.memoryUsage().heapUsed / 1024 / 1024).toFixed(1)} MB`, `🤖 Bot: +${getBotNum({ user: { id: '' } })}`])); });
+// ✅ FIX 3 - uptime2 uses real conn
+rcmd({ pattern: 'uptime2', alias: ['ping2'], desc: 'Real ping + uptime', category: 'general' }, async ({ conn, reply }) => { const s = Date.now(); await axios.get('https://api.github.com', { timeout: 10000 }).catch(() => {}); reply(detailsBox('🏓 PING + UPTIME', [`🏓 Ping: ${Date.now() - s}ms`, `⏱ Uptime: ${Math.floor(process.uptime() / 3600)}h ${Math.floor((process.uptime() % 3600) / 60)}m ${Math.floor(process.uptime() % 60)}s`, `💾 Memory: ${(process.memoryUsage().heapUsed / 1024 / 1024).toFixed(1)} MB`, `🤖 Bot: +${getBotNum(conn)}`])); });
 rcmd({ pattern: 'speedtest2', desc: 'Real speed test', category: 'general' }, async ({ reply }) => { const t = Date.now(); await axios.get('https://api.github.com', { timeout: 10000 }).catch(() => {}); const a = Date.now() - t; const t2 = Date.now(); await axios.get('https://google.com', { timeout: 10000 }).catch(() => {}); reply(detailsBox('⚡ SPEED TEST', [`⚡ GitHub: ${a}ms`, `⚡ Google: ${Date.now() - t2}ms`, `⚡ Total: ${a + (Date.now() - t2)}ms`])); });
 rcmd({ pattern: 'time2', alias: ['hararetime'], desc: 'Harare time - REAL', category: 'general' }, async ({ reply }) => { reply(detailsBox('🕑 HARARE TIME', [`🕑 Time: ${new Date().toLocaleString('en-GB', { timeZone: 'Africa/Harare' })}`, `📅 Date: ${new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Harare', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, `🌍 Timezone: Africa/Harare (GMT+2)`])); });
 rcmd({ pattern: 'date2', desc: 'Date in many zones - REAL', category: 'general' }, async ({ reply }) => { const f = (tz) => new Date().toLocaleString('en-GB', { timeZone: tz }); reply(detailsBox('📅 DATE / TIME - WORLD', [`🇿🇼 Harare: ${f('Africa/Harare')}`, `🇿🇦 Joburg: ${f('Africa/Johannesburg')}`, `🇬🇧 London: ${f('Europe/London')}`, `🇺🇸 New York: ${f('America/New_York')}`, `🇦🇪 Dubai: ${f('Asia/Dubai')}`])); });
-console.log('[POUNDZ] plugins/owner/owner.js loaded - FINAL - owner + 30 REAL COMMANDS - NEW Footer + MORE DETAILS box');
+console.log('[POUNDZ] plugins/owner/owner.js loaded - FIXED - Owner vCard + Bio/PP sender fallback + Uptime bot number');
