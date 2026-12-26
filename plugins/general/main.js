@@ -1,4 +1,4 @@
-// plugins/general/main.js - FIXED - FULL - MULTI-SESSION .connect
+ // plugins/general/main.js - FIXED - FULL - MULTI-SESSION .connect
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
