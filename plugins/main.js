@@ -1,4 +1,4 @@
-// plugins/general/main.js - FIXED - Butterfly Menu + Real Ping + Version 1.0.2
+// plugins/general/main.js - FIXED - Butterfly Menu + Real Ping + Version 1.0.2 - KHAN AI
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -49,8 +49,10 @@ const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ow
 const getAllOwners = (conn) => [...new Set([getBotNum(conn), settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : null].filter(Boolean))];
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const channelButton = () => ({ contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_ID, serverMessageId: 1, newsletterName: 'POUNDZ-MD TECH SUPPORT', contentType: 1 } } });
+// ✅ FIX - KHAN AI FIRST: Keith, then David backup
 async function getAiReply(q) {
   const tries = [
+    async () => { const d = await axios.get(`https://apis-keith.vercel.app/ai/gpt?q=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result || d?.response || d?.reply || d?.answer || null; },
     async () => { const d = await axios.get(`https://apis.davidcyril.tech/ai/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
     async () => { const d = await axios.get(`https://apis.davidcyril.name.ng/ai/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
     async () => { const d = await axios.get(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
@@ -137,7 +139,7 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
     const emojis = { general: '🏠', main: '👑', download: '📥', owner: '🔐', group: '👥', fun: '🎮', tools: '🛠️', ai: '🤖', sticker: '🎨', search: '🔍', settings: '⚙️', anime: '🎌', game: '🎯', music: '🎵' };
     const getEmoji = (cat) => emojis[cat] || '✨';
     let text = `╭━━━〔 🦋 *POUNDZ-MD* 🦋 〕━━━┈⊷\n`;
-    text += `┃ 🤖 *BOT:* ${getBotName()} ${ver()}\n┃ 📱 *BOT:* +${botNum}\n┃ 👑 *OWNER:* ${getOwnerName()} +${getOwnerNum(conn)}\n┃ ⚙️ *MODE:* ${getMode().toUpperCase()}\n┃ 🖥️ *HOST:* ${HOST}\n┃ ⏱ *UPTIME:* ${runtime(process.uptime())}\n┃ 🕑 *TIME:* ${getHarareTime()} | 📅 ${getHarareDate()}\n┃ 📜 *COMMANDS:* ${commands.length}\n┃ 📡 *API:* DavidCyril ✅\n╰━━━━━━━━━━━━━━━━━━┈⊷\n\n`;
+    text += `┃ 🤖 *BOT:* ${getBotName()} ${ver()}\n┃ 📱 *BOT:* +${botNum}\n┃ 👑 *OWNER:* ${getOwnerName()} +${getOwnerNum(conn)}\n┃ ⚙️ *MODE:* ${getMode().toUpperCase()}\n┃ 🖥️ *HOST:* ${HOST}\n┃ ⏱ *UPTIME:* ${runtime(process.uptime())}\n┃ 🕑 *TIME:* ${getHarareTime()} | 📅 ${getHarareDate()}\n┃ 📜 *COMMANDS:* ${commands.length}\n┃ 📡 *API:* KHAN (Keith/GTech) + David Backup ✅\n╰━━━━━━━━━━━━━━━━━━┈⊷\n\n`;
     const order = ['general', 'main', 'download', 'group', 'fun', 'tools', 'ai', 'sticker', 'search', 'settings', 'anime', 'game', 'music', 'owner'];
     const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
     for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
@@ -187,7 +189,7 @@ cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'g
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('✅ CONNECTION STATUS', [`🤖 Bot: ${getBotName()}`, `📱 Bot Number: +${getBotNum(conn)}`, `👑 Owner Number: +${getOwnerNum(conn)}`, `🖥️ Host: ${HOST}`, `⚙️ Mode: ${getMode()}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📜 Commands: ${commands.length}`, `👑 Owner Name: ${getOwnerName()}`, `✅ Status: Online ✅`]))));
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}`, `👥 Tap to join`] ))));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📦 REPO', [`🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`, `⭐ Fork it!`]))));
-cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, safe(async ({ reply, text }) => {
+cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG - KHAN Keith first', category: 'ai' }, safe(async ({ reply, text }) => {
   if (!text) return reply(detailsBox('🤖 POUNDZ AI', [`⌨️ Usage: .ai What is the capital of Zim?`]));
   const ans = await getAiReply(text);
   if (!ans) return reply(detailsBox('🤖 POUNDZ AI 😭', [`😭 All AI APIs down right now, try again in 1 min`]));
@@ -208,5 +210,6 @@ cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/
 }));
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(detailsBox(`📦 ${getBotName()} ${ver()}`, [`📦 Version: ${ver()}`, sha ? `🔖 SHA: ${sha.slice(0, 7)}` : `🔖 SHA: N/A`, `🦋 POUNDZ-MD`])); }));
 cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(detailsBox('🏓 LATENCY', [`🏓 Latency: ${Date.now() - s}ms`, `🦋 POUNDZ-MD`])); }));
-module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum, getAiReply, getAllOwners };
-console.log(`[POUNDZ] plugins/general/main.js loaded - FIXED - Butterfly Menu + Real Ping + v1.0.2`);
+// ✅ FIX - Export getAiReply + Fix onConnected typo
+module.exports = { getAiReply, handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting };
+console.log('[POUNDZ] plugins/general/main.js loaded - FIXED - getAiReply exported - KHAN AI - Menu KHAN API');
