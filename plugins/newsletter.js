@@ -1,4 +1,4 @@
-// plugins/newsletter.js - POUNDZ-MD - Newsletter - AUTO ALWAYS ON - FINAL
+// plugins/general/newsletter.js - POUNDZ-MD - Newsletter - AUTO ALWAYS ON - FINAL
 // ✅ AUTO-FOLLOW ALWAYS ON - NO command - NO off - EVERY connect
 // ✅ connection.js calls autoFollow() on every connect
 const { cmd } = require('../lib/registry');
@@ -36,4 +36,4 @@ cmd({ pattern: 'channel', desc: 'Channel link', category: 'general' }, async ({ 
 });
 
 module.exports = { autoFollow, CHANNEL, CHANNEL_ID };
-console.log('[POUNDZ] plugins/newsletter.js loaded - FINAL - Auto-Follow ALWAYS ON - NEW Footer + MORE DETAILS');
+console.log('[POUNDZ] plugins/general/newsletter.js loaded - FINAL - Auto-Follow ALWAYS ON - NEW Footer + MORE DETAILS');
