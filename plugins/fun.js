@@ -10,11 +10,13 @@ function fcmd(opts, fn) {
   });
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// ✅ FIXED - Strip fast/slow before making victim
 const getTarget = (ctx) => {
   const ctxInfo = ctx.mek?.message?.extendedTextMessage?.contextInfo;
+  const cleanText = (ctx.text || '').replace(/\b(fast|slow)\b/gi, '').trim();
   if (ctxInfo?.mentionedJid?.length) return { name: ctxInfo.mentionedJid[0].split('@')[0], jid: ctxInfo.mentionedJid[0] };
   if (ctxInfo?.participant) return { name: ctxInfo.participant.split('@')[0], jid: ctxInfo.participant };
-  if (ctx.text) { const n = ctx.text.replace(/[^0-9]/g, ''); if (n) return { name: n, jid: n + '@s.whatsapp.net' }; return { name: ctx.text.trim(), jid: null }; }
+  if (cleanText) { const n = cleanText.replace(/[^0-9]/g, ''); if (n) return { name: n, jid: n + '@s.whatsapp.net' }; return { name: cleanText, jid: null }; }
   return { name: ctx.pushName || 'You', jid: null };
 };
 fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, async ({ conn, from, mek, reply, text }) => {
@@ -52,10 +54,12 @@ fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, a
     detailsBox('🦋 POUNDZ-MD - KING OF PRANKS', [`👑 King of Pranks`, `❌ No real hacking. Just fun.`, `❤️ Stay safe`]),
   ];
   const t = (text || '').toLowerCase();
-  const getDelay = () => t.includes('fast') ? 2000 : t.includes('slow') ? 3000 : 2000 + Math.floor(Math.random() * 1001);
+  // ✅ FIXED - 1.2s-1.8s, fast = 800ms, slow = 2.5s
+  const getDelay = () => t.includes('fast') ? 800 : t.includes('slow') ? 2500 : 1200 + Math.floor(Math.random() * 600);
   const isGroupChat = from?.endsWith?.('@g.us');
-  const stepsToSend = isGroupChat ? steps.slice(0, 10) : steps;
-  if (isGroupChat) stepsToSend.push(detailsBox('😂 JUST KIDDING BRO!', [`😂 Full hack is 28 msgs - In groups I send 10 to avoid spam flag`, `⌨️ DM me .hack @friend for FULL 28-msg hack`])); 
+  // ✅ FIXED - Exactly 10 in group
+  const stepsToSend = isGroupChat ? [...steps.slice(0, 9), steps[steps.length - 3]] : steps;
+  if (isGroupChat) stepsToSend.push(detailsBox('😂 JUST KIDDING BRO!', [`😂 Full hack is 28 msgs - In groups I send 10 to avoid spam flag`, `⌨️ DM me .hack @friend for FULL 28-msg hack`]));
   for (let i = 0; i < stepsToSend.length; i++) {
     if (i > 0) await sleep(getDelay());
     try { await conn.sendMessage(from, { text: stepsToSend[i], mentions }, { quoted: i === 0 ? mek : undefined }); }
@@ -152,4 +156,4 @@ fcmd({ pattern: 'jail', desc: 'Send to jail prank', category: 'fun' }, async ({ 
 fcmd({ pattern: 'wanted', desc: 'Wanted poster prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🚨 WANTED!', [`🚨 Name: ${text || 'You'}`, `💰 Reward: $1,000,000`, `❌ Crime: Being too fine 😍`, `👀 Last seen: In this group`, `📞 If you see them, call Poundz`])));
 fcmd({ pattern: 'caught', desc: 'Caught prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('📸 CAUGHT!', [`📸 ${text || 'You'} was caught...`, `👀 Stalking your crush's profile at 3 AM`, `📸 Screenshot taken! Evidence saved! 😂`])));
 fcmd({ pattern: 'secret', desc: 'Secret prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🤫 SECRET!', [`🤫 ${text || 'You'} has a secret...`, `👀 They like someone in this group`, `🔤 Initial: ${((text || 'P').trim()[0] || 'P').toUpperCase()}...`, `🤫 Don't tell anyone!`])));
-console.log('[POUNDZ] plugins/fun.js loaded - FINAL - HACK 2-3s EACH MSG - 90+ FUN - FIXED pp/rps/pick/hack-tag - NEW Footer + MORE DETAILS - GROUP SAFE 10 MSGS');
+console.log('[POUNDZ] plugins/fun.js loaded - FINAL - HACK FIXED fast/slow + 90+ FUN');
