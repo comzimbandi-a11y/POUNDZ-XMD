@@ -128,7 +128,8 @@ async function handleMessage(conn, mek) {
   if (isOn(settings.get('botOff'))) { if (!isOwner) return; if (name !== 'bot') return; }
   if (settings.get('mode') === 'private' && !isOwner) return;
   const command = registry.find(name);
-  if (!command) return;
+  console.log(`[POUNDZ] CMD .${name} from ${senderNum} - Text: ${text.slice(0, 80)}`);
+  if (!command) { console.log(`[POUNDZ] CMD NOT FOUND: .${name}`); return; }
   if (command.owner && !isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only command.`, `👑 Owner: Dev Poundz`]));
   if (command.group && !isGroup) return reply(detailsBox('⛔ GROUP ONLY', [`⛔ This command only works in groups.`]));
   if (command.admin && !(isAdmin || isOwner)) return reply(detailsBox('⛔ ADMINS ONLY', [`⛔ Group admins only.`]));
