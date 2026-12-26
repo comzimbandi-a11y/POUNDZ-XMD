@@ -23,7 +23,6 @@ const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈�
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
-// ✅ FIXED - Butterfly, not menu.jpg
 const MENU_IMG_URL = 'https://raw.githubusercontent.com/comzimbandi-a11y/POUNDZ-XMD/main/assets/butterfly.png';
 function getMenuImage() {
   try {
@@ -38,7 +37,6 @@ function getMenuImage() {
   } catch {}
   return { url: MENU_IMG_URL };
 }
-// ✅ FIXED - Version from package.json 1.0.2
 const ver = () => {
   try { return `v${require('../../package.json').version || '1.0.2'}`; } catch { return `v${updater?.localVersion?.() || '1.0.2'}`; }
 };
@@ -69,8 +67,6 @@ function getHarareDate() { return new Date().toLocaleDateString('en-GB', { day: 
 function unwrap(msg) { if (!msg) return null; if (msg.ephemeralMessage) return unwrap(msg.ephemeralMessage.message); if (msg.viewOnceMessage) return msg.viewOnceMessage.message; if (msg.viewOnceMessageV2) return msg.viewOnceMessageV2.message; if (msg.viewOnceMessageV2Extension) return msg.viewOnceMessageV2Extension.message; return msg; }
 function isViewOnce(msg) { if (!msg) return false; if (msg.viewOnceMessage || msg.viewOnceMessageV2 || msg.viewOnceMessageV2Extension) return true; if (msg.ephemeralMessage) return isViewOnce(msg.ephemeralMessage.message); return false; }
 async function downloadBuffer(conn, msgObj, type) { const stream = await downloadContentFromMessage(msgObj, type); let buf = Buffer.from([]); for await (const chunk of stream) buf = Buffer.concat([buf, chunk]); return buf; }
-
-// ✅ FIXED VV - Don't double-unwrap, handle both quoted shapes
 async function revealVV(conn, jid, mek, fullMsg) {
   try {
     let inner = fullMsg;
@@ -125,7 +121,6 @@ function buildMenu(catFilter) {
   for (const c of commands) { const cat = (c.category || 'general').toLowerCase(); if (catFilter && cat !== catFilter) continue; if (!byCat[cat]) byCat[cat] = []; byCat[cat].push(c.pattern); }
   return byCat;
 }
-// ✅ FIXED - Speed from REAL ms, not random
 function getSpeedLabel(total) {
   if (total < 300) return 'Ultra fast 🚀';
   if (total < 800) return 'Fast ⚡';
