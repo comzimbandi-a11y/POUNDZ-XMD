@@ -2,13 +2,14 @@
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
-const { cmd, commands } = require('../lib/registry');
-const config = require('../config');
-const settings = require('../lib/settings');
-const { runtime, num } = require('../lib/utils');
+// ✅ FIX - main.js is in plugins/general/ so need ../../ not ../
+const { cmd, commands } = require('../../lib/registry');
+const config = require('../../config');
+const settings = require('../../lib/settings');
+const { runtime, num } = require('../../lib/utils');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 let updater = null;
-try { updater = require('../lib/updater'); } catch { updater = null; }
+try { updater = require('../../lib/updater'); } catch { updater = null; }
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
   if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
@@ -49,15 +50,16 @@ const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ow
 const getAllOwners = (conn) => [...new Set([getBotNum(conn), settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : null].filter(Boolean))];
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const channelButton = () => ({ contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_ID, serverMessageId: 1, newsletterName: 'POUNDZ-MD TECH SUPPORT', contentType: 1 } } });
-// ✅ FIX - KHAN AI FIRST: Keith, then David backup
 async function getAiReply(q) {
+  console.log(`[AI] getAiReply: ${String(q).slice(0, 80)}`);
   const tries = [
     async () => { const d = await axios.get(`https://apis-keith.vercel.app/ai/gpt?q=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result || d?.response || d?.reply || d?.answer || null; },
     async () => { const d = await axios.get(`https://apis.davidcyril.tech/ai/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
     async () => { const d = await axios.get(`https://apis.davidcyril.name.ng/ai/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
     async () => { const d = await axios.get(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
   ];
-  for (const fn of tries) { try { const r = await fn(); if (r) return String(r); } catch {} }
+  for (const fn of tries) { try { const r = await fn(); if (r) { console.log(`[AI] SUCCESS`); return String(r); } } catch (e) { console.log(`[AI] Try failed:`, e.message); } }
+  console.log(`[AI] ALL FAILED`);
   return null;
 }
 const CMD_REACTS = { menu: '🦋', help: '🦋', ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', alive: '✅', uptime: '⏱️', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', connect: '✅', connection: '✅', status: '✅', channel: '📢', follow: '📢', grouplink: '👥', supportgroup: '👥', repo: '📦', sc: '📦', script: '📦', version: '📦', ver: '📦', latency: '🏓', autoreact: '❤️', autobio: '📝', menugroup: '👥', menufun: '🎮', menudownload: '📥', menutools: '🛠️', menuai: '🤖', menusettings: '⚙️', menuowner: '👑', apistatus: '📡', health: '💚', ai: '🤖', ask: '🤖' };
@@ -184,12 +186,19 @@ cmd({ pattern: 'speedtest', desc: 'Full speed test - REAL', category: 'general' 
   const text = detailsBox('⚡ SPEED TEST', [`🏓 Send: ${sendMs}ms`, `📡 API: ${apiMs}ms`, `🚀 Total: ${sendMs + apiMs}ms`, `⏱ Uptime: ${runtime(process.uptime())}`, `🦋 POUNDZ-MD ✅`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
+cmd({ pattern: 'latency', alias: ['lat'], desc: 'Latency check', category: 'general' }, safe(async ({ conn, from, mek }) => {
+  const t1 = Date.now();
+  await conn.sendMessage(from, { text: `*🏓 Checking latency...*` }, { quoted: mek }).catch(() => {});
+  const ms = Date.now() - t1;
+  await conn.sendMessage(from, { text: detailsBox('🏓 LATENCY', [`⚡ Latency: ${ms}ms`, `📊 Status: ${getSpeedLabel(ms)}`, `⏱ Uptime: ${runtime(process.uptime())}`]) }, { quoted: mek });
+}));
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox(`✅ ${getBotName()} ${ver()} IS ALIVE`, [`📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `⚙️ Mode: ${getMode()}`, `👑 Owner Name: ${getOwnerName()}`]))));
 cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('🦋 POUNDZ-MD IS ONLINE ✅', [`📱 Bot: +${getBotNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `🤖 Bot: ${getBotName()}`]))));
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('✅ CONNECTION STATUS', [`🤖 Bot: ${getBotName()}`, `📱 Bot Number: +${getBotNum(conn)}`, `👑 Owner Number: +${getOwnerNum(conn)}`, `🖥️ Host: ${HOST}`, `⚙️ Mode: ${getMode()}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📜 Commands: ${commands.length}`, `👑 Owner Name: ${getOwnerName()}`, `✅ Status: Online ✅`]))));
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}`, `👥 Tap to join`] ))));
+cmd({ pattern: 'channel', alias: ['follow'], desc: 'Channel link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📢 CHANNEL', [`🔗 ${CHANNEL_LINK}`, `📢 Tap View Channel below 👇`]))));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📦 REPO', [`🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`, `⭐ Fork it!`]))));
-cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG - KHAN Keith first', category: 'ai' }, safe(async ({ reply, text }) => {
+cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - KHAN Keith first', category: 'ai' }, safe(async ({ reply, text }) => {
   if (!text) return reply(detailsBox('🤖 POUNDZ AI', [`⌨️ Usage: .ai What is the capital of Zim?`]));
   const ans = await getAiReply(text);
   if (!ans) return reply(detailsBox('🤖 POUNDZ AI 😭', [`😭 All AI APIs down right now, try again in 1 min`]));
@@ -209,7 +218,26 @@ cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/
   return reply(detailsBox(`❤️ AUTOREACT: ${isOn(settings.get('autoreact')) ? 'ON ✅' : 'OFF ❌'}`, [`⌨️ Usage: .autoreact on`, `⌨️ Usage: .autoreact off`, `🔥 Commands ALWAYS react, this is only for normal chat`]));
 }));
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(detailsBox(`📦 ${getBotName()} ${ver()}`, [`📦 Version: ${ver()}`, sha ? `🔖 SHA: ${sha.slice(0, 7)}` : `🔖 SHA: N/A`, `🦋 POUNDZ-MD`])); }));
-cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(detailsBox('🏓 LATENCY', [`🏓 Latency: ${Date.now() - s}ms`, `🦋 POUNDZ-MD`])); }));
-// ✅ FIX - Export getAiReply + Fix onConnected typo
-module.exports = { getAiReply, handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting };
-console.log('[POUNDZ] plugins/general/main.js loaded - FIXED - getAiReply exported - KHAN AI - Menu KHAN API');
+cmd({ pattern: 'apistatus', alias: ['health'], desc: 'Test APIs', category: 'general' }, safe(async ({ reply }) => {
+  const tests = [];
+  try { const d = await axios.get('https://apis-keith.vercel.app/ai/gpt?q=hi', { timeout: 10000 }).then(r => r.data); tests.push(`Keith AI: ${d?.result ? '✅ ONLINE' : '❌ DOWN'}`); } catch { tests.push(`Keith AI: ❌ DOWN`); }
+  try { const d = await axios.get('https://apis.davidcyril.name.ng/', { timeout: 10000 }).then(r => r.data); tests.push(`David API: ✅ ONLINE`); } catch { tests.push(`David API: ❌ DOWN`); }
+  reply(detailsBox('📡 API STATUS', [...tests, ``, `📡 Primary: KHAN (Keith)`, `📡 Backup: David`]));
+}));
+
+// ✅ FIX - Exports index.js needs - MUST BE AT END
+module.exports = {
+  handleAntiVV,
+  getAiReply,
+  initAutobio,
+  antiBanRejoin,
+  handleHidden,
+  handleChatbot,
+  onConnected,
+  onDisconnected,
+  onReconnecting,
+  revealVV,
+  buildMenu,
+  getBotNum,
+  getOwnerNum,
+};
