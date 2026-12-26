@@ -7,7 +7,8 @@ const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLat
 const config = require('./config');
 const settings = require('./lib/settings');
 const registry = require('./lib/registry');
-const { num, unwrap, getBody, getQuoted } = require('./lib/utils');
+// ✅ FIX - Import runtime from utils, delete local runtime() below
+const { num, unwrap, getBody, getQuoted, runtime } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
 const { onConnected } = require('./lib/connection');
@@ -23,7 +24,7 @@ const HOST = detectHost();
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
-function runtime(s) { s = Math.floor(s); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return `${h}h ${m}m ${sec}s`; }
+// ✅ FIX - Deleted local function runtime() - use utils runtime() (handles days)
 process.on('uncaughtException', (e) => console.log('[POUNDZ] Uncaught (bot stays online):', e.message));
 process.on('unhandledRejection', (e) => console.log('[POUNDZ] Unhandled rejection (bot stays online):', e?.message || e));
 const pluginDir = path.join(__dirname, 'plugins');
@@ -55,7 +56,6 @@ const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
 const CMD_REACTS = { ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋', alive: '✅', uptime: '⏱️', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵', fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦', sticker: '🎨', s: '🎨', save: '💾', savestatus: '💾', sv: '💾', take: '🎨', steal: '🎨', getpp: '🖼️', pp: '🖼️', profilepic: '🖼️', toimg: '🖼️', tovideo: '🎥', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️', group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦', hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦', apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖', autolikestatus: '❤️' };
 function normalizeQuoted(mek, message) { const q = getQuoted(mek, message); if (!q) return null; if (q.message) return q; return { message: q }; }
-// ✅ FIXED - Prefix helper: supports none ('') + multi (.!)
 function getPrefixes() {
   const p = settings.get('prefixes');
   if (Array.isArray(p) && p.length) return p;
@@ -66,7 +66,6 @@ function getPrefixes() {
 }
 function parseCommand(body) {
   const prefixes = getPrefixes();
-  // No prefix mode: first word must be a known command
   if (prefixes.includes('')) {
     const first = body.trim().split(/\s+/)[0]?.toLowerCase() || '';
     if (registry.find(first)) return { isCmd: true, prefix: '', name: first, args: body.trim().split(/\s+/).slice(1) };
@@ -87,7 +86,6 @@ async function handleMessage(conn, mek) {
   if (!from) return;
   const _earlyBody = getBody(unwrap(mek.message)) || '';
   if (mek.key.fromMe && _earlyBody.includes('𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃')) return;
-  // ✅ FIXED - AUTOLIKESTATUS + AUTOSTATUS
   if (from === 'status@broadcast') {
     try {
       if (isOn(settings.get('autolikestatus'))) {
