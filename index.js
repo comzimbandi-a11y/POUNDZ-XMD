@@ -1,4 +1,17 @@
-// index.js - POUNDZ-MD - MULTI-SESSION - FIXED
+ // AUTO-UPDATE ON RESTART - POUNDZ-MD
+const { execSync } = require('child_process');
+try {
+  if (process.env.AUTO_UPDATE !== 'off') {
+    console.log('[POUNDZ] AUTO-UPDATE: Checking GitHub...');
+    const out = execSync('git pull origin main 2>&1', { timeout: 60000, encoding: 'utf8' });
+    console.log('[POUNDZ] AUTO-UPDATE:', out.slice(0, 500));
+    if (!out.includes('Already up to date') && !out.includes('Already up-to-date')) {
+      console.log('[POUNDZ] AUTO-UPDATE: New code pulled, installing...');
+      try { execSync('npm install --omit=dev', { timeout: 120000, stdio: 'inherit' }); } catch {}
+    }
+  }
+} catch (e) { console.log('[POUNDZ] AUTO-UPDATE skipped (no git):', e.message.slice(0, 200)); }
+// index.js - POUNDZ-MD - MULTI-SESSION - FIXED + AUTO-UPDATE
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
@@ -137,7 +150,6 @@ async function handleMessage(conn, mek) {
   if (command.botAdmin && !isBotAdmin) return reply(detailsBox('⚠️ BOT NOT ADMIN', [`⚠️ Make me a group admin first.`, `📱 Bot: +${getBotNum(conn)}`]));
   try { await command.run(ctx); } catch (e) { console.error(`Command ${name} failed:`, e.message); reply(detailsBox('❌ FAILED', [`❌ Something went wrong running that command.`, `❌ Error: ${e.message}`])).catch(() => {}); }
 }
-// --- MULTI-SESSION ---
 const sessionsMap = new Map();
 const pairCodes = new Map();
 global.pairCodes = pairCodes;
