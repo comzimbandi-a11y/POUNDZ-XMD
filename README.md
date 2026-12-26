@@ -1,6 +1,5 @@
 <p align="center">
-  <!-- 🦋 JUST A FLYING BUTTERFLY - NO MAIN IMAGE -->
-  <img src="https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif" width="300" />
+  <img src="assets/butterfly.png" width="300" />
 </p>
 
 <h1 align="center">🦋 POUNDZ-MD 🦋</h1>
