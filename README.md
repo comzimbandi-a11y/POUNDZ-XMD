@@ -1,9 +1,8 @@
 <p align="center">
-  <!-- 🎬 VIDEO BANNER - Looks like video, auto-plays, loops -->
-  <video src="assets/menu.mp4" poster="assets/menu.jpg" width="100%" autoplay loop muted playsinline></video>
+  <!-- 🦋 FLYING BUTTERFLIES - GIF MOVES ON GITHUB -->
+  <img src="https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif" width="100%" />
 </p>
 
-<!-- Fallback if video doesn't load - shows photo -->
 <p align="center">
   <img src="assets/menu.jpg" width="100%" />
 </p>
