@@ -1,3 +1,4 @@
+require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const P = require('pino');
@@ -37,7 +38,8 @@ function loadPlugins(dir) {
 loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
 let mainHandler = null;
-try { mainHandler = require('./plugins/main'); } catch (e) { console.log('[POUNDZ] main.js handler not loaded:', e.message); }
+// ✅ FIXED PATH - File 7 is in plugins/general/main.js
+try { mainHandler = require('./plugins/general/main'); } catch (e) { console.log('[POUNDZ] main.js handler not loaded:', e.message); }
 const metaCache = new Map();
 async function getGroupMeta(conn, jid) { const hit = metaCache.get(jid); if (hit && Date.now() - hit.t < 60_000) return hit.data; const data = await conn.groupMetadata(jid).catch(() => null); if (data) metaCache.set(jid, { t: Date.now(), data }); return data; }
 function sameUser(p, jid) { const n = num(jid); return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n); }
@@ -88,10 +90,10 @@ async function handleMessage(conn, mek) {
   if (settings.get('mode') === 'private' && !isOwner) return;
   const command = registry.find(name);
   if (!command) return;
-  if (command.owner && !isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only command.`, `👑 Owner: Dev Poundz`])); 
-  if (command.group && !isGroup) return reply(detailsBox('⛔ GROUP ONLY', [`⛔ This command only works in groups.`])); 
-  if (command.admin && !(isAdmin || isOwner)) return reply(detailsBox('⛔ ADMINS ONLY', [`⛔ Group admins only.`])); 
-  if (command.botAdmin && !isBotAdmin) return reply(detailsBox('⚠️ BOT NOT ADMIN', [`⚠️ Make me a group admin first.`, `📱 Bot: +${getBotNum(conn)}`])); 
+  if (command.owner && !isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only command.`, `👑 Owner: Dev Poundz`]));
+  if (command.group && !isGroup) return reply(detailsBox('⛔ GROUP ONLY', [`⛔ This command only works in groups.`]));
+  if (command.admin && !(isAdmin || isOwner)) return reply(detailsBox('⛔ ADMINS ONLY', [`⛔ Group admins only.`]));
+  if (command.botAdmin && !isBotAdmin) return reply(detailsBox('⚠️ BOT NOT ADMIN', [`⚠️ Make me a group admin first.`, `📱 Bot: +${getBotNum(conn)}`]));
   try { await command.run(ctx); } catch (e) { console.error(`Command ${name} failed:`, e.message); reply(detailsBox('❌ FAILED', [`❌ Something went wrong running that command.`, `❌ Error: ${e.message}`])).catch(() => {}); }
 }
 let reconnects = 0;
