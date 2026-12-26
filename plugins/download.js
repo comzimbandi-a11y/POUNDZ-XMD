@@ -1,3 +1,4 @@
+// plugins/download/download.js - FINAL - Multi-API Fallback - If 1 API down, try next
 const axios = require('axios');
 const { cmd } = require('../lib/registry');
 const { num } = require('../lib/utils');
@@ -12,9 +13,36 @@ const getLink = (ctx) => extractUrl(getText(ctx));
 const getJid = (ctx) => ctx.from || ctx.mek?.key?.remoteJid;
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg || 'timeout')), ms))]);
 async function buf(u) { try { const { data } = await axios.get(u, { responseType: 'arraybuffer', timeout: 60000, maxContentLength: 200 * 1024 * 1024, headers: { 'User-Agent': 'Mozilla/5.0' } }); return Buffer.from(data); } catch { return null; } }
-async function getJson(u, timeout = 30000) { try { const { data } = await axios.get(u, { timeout, headers: { 'User-Agent': 'Mozilla/5.0' } }); return data; } catch (e) { console.log('[POUNDZ] API fail:', u.split('?')[0], e.message); return null; } }
+
+// ✅ FIXED - Multi-API fallback
+const APIS = [
+  'https://apis.davidcyril.name.ng',
+  'https://apis.davidcyril.tech',
+  'https://api.vreden.my.id',
+  'https://api.ryzendesu.vip'
+];
+const API = APIS[0];
+
+async function getJson(u, timeout = 30000) {
+  // Try main API first
+  try {
+    const { data } = await axios.get(u, { timeout, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (data && !data.error && (data.result || data.data || data.url || data.download || data.status === true || data.success)) return data;
+    if (data) return data;
+  } catch (e) { console.log('[POUNDZ] API 1 down, trying backup:', e.message); }
+  // Try backups - same path, different base
+  for (let i = 1; i < APIS.length; i++) {
+    try {
+      const backupUrl = u.replace(APIS[0], APIS[i]);
+      const { data } = await axios.get(backupUrl, { timeout, headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (data && !data.error) { console.log('[POUNDZ] Backup API worked:', APIS[i]); return data; }
+    } catch {}
+  }
+  console.log('[POUNDZ] ALL APIs down for:', u.split('?')[0]);
+  return null;
+}
+
 function cleanFb(url) { try { const u = new URL(url); if (u.hostname.includes('facebook.com')) return `https://www.facebook.com${u.pathname}`; if (u.hostname.includes('fb.watch')) return url.split('?')[0]; return url.split('?')[0]; } catch { return url.split('?')[0]; } }
-const API = 'https://apis.davidcyril.name.ng';
 const pickDl = (d) => {
   if (!d) return null;
   if (typeof d === 'string' && d.startsWith('http')) return d;
@@ -104,9 +132,9 @@ cmd({ pattern: 'play', alias: ['mp3', 'ytmp3'], desc: 'Play audio doc', category
   if (text.includes('youtube.com') || text.includes('youtu.be')) v = { title: 'YouTube Audio', url: extractUrl(text), channel: 'YouTube', duration: '', views: '' };
   else v = await getYt(text);
   if (!v?.url) return reply(`Not found${FOOT}`);
-  if (v.isSearchOnly) return reply(detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `⚠️ DavidCyril down`, `🔗 ${v.url}`]));
+  if (v.isSearchOnly) return reply(detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `⚠️ All APIs down`, `🔗 ${v.url}`]));
   const { dl } = await withTimeout(getYtMp3(v.url), 60000, 'mp3 timeout');
-  if (!dl) return reply(`DavidCyril down\n🎬 *${v.title}*\n🔗 ${v.url}\nTry again in 1 min${FOOT}`);
+  if (!dl) return reply(`All APIs down\n🎬 *${v.title}*\n🔗 ${v.url}\nTry again in 1 min${FOOT}`);
   const f = await buf(dl);
   const cap = detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `💾 Size: ${fmtSize(f?.length)}`, `🎧 Quality: HD`, `📄 Type: Audio Document (.mp3)`, `🔍 Searched: ${text}`, `🔗 Link: ${v.url}`]);
   if (f && f.length > 1000) { await conn.sendMessage(jid, { document: f, mimetype: 'audio/mpeg', fileName: `${clean(v.title)}.mp3`, caption: cap }, { quoted: mek }); return; }
@@ -121,9 +149,9 @@ cmd({ pattern: 'song', alias: ['songaudio'], desc: 'Song audio', category: 'down
   if (text.includes('youtube.com') || text.includes('youtu.be')) v = { title: 'YouTube Audio', url: extractUrl(text), channel: 'YouTube', duration: '', views: '' };
   else v = await getYt(text);
   if (!v?.url) return reply(`Not found${FOOT}`);
-  if (v.isSearchOnly) return reply(detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `⚠️ DavidCyril down`, `🔗 ${v.url}`]));
+  if (v.isSearchOnly) return reply(detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `⚠️ All APIs down`, `🔗 ${v.url}`]));
   const { dl } = await withTimeout(getYtMp3(v.url), 60000, 'mp3 timeout');
-  if (!dl) return reply(`DavidCyril down\n🎬 *${v.title}*\n🔗 ${v.url}${FOOT}`);
+  if (!dl) return reply(`All APIs down\n🎬 *${v.title}*\n🔗 ${v.url}${FOOT}`);
   const f = await buf(dl);
   if (f && f.length > 1000) { await conn.sendMessage(jid, { audio: f, mimetype: 'audio/mp4', fileName: `${clean(v.title)}.mp3` }, { quoted: mek }); await reply(detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `💾 Size: ${fmtSize(f?.length)}`, `🎧 Quality: HD`, `🎧 Type: Audio (.mp3)`, `🔍 Searched: ${text}`, `🔗 Link: ${v.url}`])); return; }
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
@@ -137,7 +165,7 @@ cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video', category:
   if (text.includes('youtube.com') || text.includes('youtu.be')) v = { title: 'YouTube Video', url: extractUrl(text), channel: 'YouTube', duration: '', views: '' };
   else v = await getYt(text);
   if (!v?.url) return reply(`Not found${FOOT}`);
-  if (v.isSearchOnly) return reply(detailsBox('🎬 DOWNLOAD DETAILS', [`🎬 Title: ${clean(v.title)}`, `⚠️ DavidCyril down`, `🔗 ${v.url}`]));
+  if (v.isSearchOnly) return reply(detailsBox('🎬 DOWNLOAD DETAILS', [`🎬 Title: ${clean(v.title)}`, `⚠️ All APIs down`, `🔗 ${v.url}`]));
   const { dl } = await withTimeout(getYtMp4(v.url), 60000, 'mp4 timeout');
   if (!dl) return reply(`Video failed\n🎬 *${v.title}*\n🔗 ${v.url}${FOOT}`);
   const f = await buf(dl);
@@ -151,7 +179,7 @@ cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc:
   if (!text) return reply(`Usage: .apk whatsapp${FOOT}`);
   await reply(`⏳ *Searching:* ${text}\n⏳ *Downloading APK...*${FOOT}`);
   const { dl, name, size } = await dlApk(text);
-  if (!dl) return reply(`APK not found / DavidCyril down\nTry: .apk ${text}${FOOT}`);
+  if (!dl) return reply(`APK not found / All APIs down\nTry: .apk ${text}${FOOT}`);
   const f = await buf(dl);
   const cap = detailsBox('📱 APK DETAILS', [`📱 App: ${clean(name)}`, `👤 Developer: Unknown`, `💾 Size: ${size || fmtSize(f?.length)}`, `📄 Type: APK (.apk)`, `🔍 Searched: ${text}`]);
   if (f && f.length > 1000) { await conn.sendMessage(jid, { document: f, mimetype: 'application/vnd.android.package-archive', fileName: `${clean(name)}.apk`, caption: cap }, { quoted: mek }); return; }
@@ -224,4 +252,4 @@ cmd({ pattern: 'yts', alias: ['ytsearch'], desc: 'YouTube search', category: 'do
   const v = await getYt(text);
   return reply(detailsBox('🔍 YT SEARCH', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `🔗 ${v.url}`]));
 }));
-console.log('[POUNDZ] plugins/download.js loaded - FINAL - DavidCyril - Play DOC / Song AUD / TikTok Video / TikTokAudio Audio - ALL with MORE DETAILS');
+console.log('[POUNDZ] plugins/download/download.js loaded - FINAL - Multi-API Fallback - Play DOC / Song AUD / TikTok Video / TikTokAudio Audio - ALL with MORE DETAILS');
