@@ -1,4 +1,4 @@
-// plugins/download/download.js - POUNDZ-MD - + XVIDEO / XNXX - name + link
+ // plugins/download/download.js - POUNDZ-MD - + XVIDEO / XNXX - name + link
 const axios = require('axios');
 const registry = require('../../lib/registry');
 const { extractUrl } = require('../../lib/utils');
@@ -57,7 +57,6 @@ async function trySendAudio(ctx, audioUrl, caption, label = 'Audio') {
   try { await ctx.conn.sendMessage(ctx.from, { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: false }, { quoted: ctx.mek }); if (caption) await ctx.reply(caption); return true; }
   catch { await ctx.conn.sendMessage(ctx.from, { document: { url: audioUrl }, fileName: 'poundz-audio.mp3', caption, mimetype: 'audio/mpeg' }, { quoted: ctx.mek }); return true; }
 }
-// --- 18+ search + download ---
 async function adultSearch(type, query) {
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
   const tries = [
