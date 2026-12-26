@@ -1,4 +1,4 @@
-// plugins/download/download.js - FINAL - Multi-API Fallback - If 1 API down, try next
+// plugins/download/download.js - FINAL FIXED - Multi-API + APK Fixed
 const axios = require('axios');
 const { cmd } = require('../lib/registry');
 const { num } = require('../lib/utils');
@@ -12,68 +12,116 @@ const extractUrl = (s) => { const m = String(s || '').match(/https?:\/\/[^\s]+/i
 const getLink = (ctx) => extractUrl(getText(ctx));
 const getJid = (ctx) => ctx.from || ctx.mek?.key?.remoteJid;
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg || 'timeout')), ms))]);
-async function buf(u) { try { const { data } = await axios.get(u, { responseType: 'arraybuffer', timeout: 60000, maxContentLength: 200 * 1024 * 1024, headers: { 'User-Agent': 'Mozilla/5.0' } }); return Buffer.from(data); } catch { return null; } }
 
-// ✅ FIXED - Multi-API fallback
-const APIS = [
-  'https://apis.davidcyril.name.ng',
-  'https://apis.davidcyril.tech',
-  'https://api.vreden.my.id',
-  'https://api.ryzendesu.vip'
-];
-const API = APIS[0];
-
-async function getJson(u, timeout = 30000) {
-  // Try main API first
+async function buf(u) {
   try {
-    const { data } = await axios.get(u, { timeout, headers: { 'User-Agent': 'Mozilla/5.0' } });
-    if (data && !data.error && (data.result || data.data || data.url || data.download || data.status === true || data.success)) return data;
-    if (data) return data;
-  } catch (e) { console.log('[POUNDZ] API 1 down, trying backup:', e.message); }
-  // Try backups - same path, different base
-  for (let i = 1; i < APIS.length; i++) {
+    const { data } = await axios.get(u, { responseType: 'arraybuffer', timeout: 90000, maxContentLength: 200 * 1024 * 1024, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    return Buffer.from(data);
+  } catch { return null; }
+}
+
+// ✅ FIXED - Each API has its OWN full URL pattern, not just base replace
+async function getJson(urls, timeout = 30000) {
+  const list = Array.isArray(urls) ? urls : [urls];
+  for (const u of list) {
     try {
-      const backupUrl = u.replace(APIS[0], APIS[i]);
-      const { data } = await axios.get(backupUrl, { timeout, headers: { 'User-Agent': 'Mozilla/5.0' } });
-      if (data && !data.error) { console.log('[POUNDZ] Backup API worked:', APIS[i]); return data; }
-    } catch {}
+      const { data } = await axios.get(u, { timeout, headers: { 'User-Agent': 'Mozilla/5.0' } });
+      // Only return if it actually has a result
+      const hasResult = data?.result || data?.data || data?.download || data?.url || data?.status === true || data?.success === true;
+      if (data && hasResult) return data;
+      // If API returned error message, try next, don't return empty
+      if (data?.error || data?.message?.toLowerCase?.().includes('not found')) continue;
+      if (data) return data;
+    } catch (e) { console.log('[POUNDZ] API failed:', u.split('?')[0], e.message); }
   }
-  console.log('[POUNDZ] ALL APIs down for:', u.split('?')[0]);
+  console.log('[POUNDZ] ALL APIs down');
   return null;
 }
 
 function cleanFb(url) { try { const u = new URL(url); if (u.hostname.includes('facebook.com')) return `https://www.facebook.com${u.pathname}`; if (u.hostname.includes('fb.watch')) return url.split('?')[0]; return url.split('?')[0]; } catch { return url.split('?')[0]; } }
+
+// ✅ FIXED - Check ALL possible download fields
 const pickDl = (d) => {
   if (!d) return null;
   if (typeof d === 'string' && d.startsWith('http')) return d;
   const r = d.result || d.data || d;
   if (typeof r === 'string' && r.startsWith('http')) return r;
   if (Array.isArray(r)) { for (const x of r) { const v = pickDl(x); if (v) return v; } return null; }
-  return r?.download_url || r?.download || r?.url || r?.link || r?.dl || r?.video || r?.play || r?.wmplay || r?.music || r?.audio || null;
+  return r?.download_url || r?.downloadUrl || r?.download || r?.apk || r?.apk_url || r?.url || r?.link || r?.dl || r?.video || r?.play || r?.wmplay || r?.music || r?.audio || r?.hd || r?.sd || null;
 };
 const pickFirst = (d) => { const r = d?.result || d?.data || []; return Array.isArray(r) ? r[0] : r; };
+
+const YT_SEARCH = (q) => [
+  `https://apis.davidcyril.tech/search/youtube?query=${encodeURIComponent(q)}`,
+  `https://apis.davidcyril.name.ng/search/youtube?query=${encodeURIComponent(q)}`,
+  `https://api.vreden.my.id/api/ytsearch?query=${encodeURIComponent(q)}`
+];
 async function getYt(q) {
-  const d = await getJson(`${API}/search/youtube?query=${encodeURIComponent(q)}`);
+  const d = await getJson(YT_SEARCH(q));
   const v = pickFirst(d);
-  if (!v?.url && !v?.link) return { title: q, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, channel: 'YouTube', duration: '', views: '', isSearchOnly: true };
-  return { title: v.title, url: v.url || v.link, channel: v.author || v.channel || 'Unknown', duration: v.duration || '', views: v.views || '', thumbnail: v.thumbnail };
+  if (!v?.url && !v?.link && !v?.id) return { title: q, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, channel: 'YouTube', duration: '', views: '', isSearchOnly: true };
+  const url = v.url || v.link || (v.id ? `https://www.youtube.com/watch?v=${v.id}` : null);
+  return { title: v.title, url, channel: v.author || v.channel || v.authorName || 'Unknown', duration: v.duration || v.timestamp || '', views: v.views || '', thumbnail: v.thumbnail };
 }
-async function getYtMp3(url) { const d = await getJson(`${API}/download/ytmp3?url=${encodeURIComponent(url)}`, 60000); return { dl: pickDl(d) }; }
-async function getYtMp4(url) { const d = await getJson(`${API}/download/ytmp4?url=${encodeURIComponent(url)}`, 60000); return { dl: pickDl(d) }; }
+const YT_MP3 = (url) => [
+  `https://apis.davidcyril.tech/download/ytmp3?url=${encodeURIComponent(url)}`,
+  `https://apis.davidcyril.name.ng/download/ytmp3?url=${encodeURIComponent(url)}`,
+  `https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(url)}`
+];
+const YT_MP4 = (url) => [
+  `https://apis.davidcyril.tech/download/ytmp4?url=${encodeURIComponent(url)}`,
+  `https://apis.davidcyril.name.ng/download/ytmp4?url=${encodeURIComponent(url)}`,
+  `https://api.vreden.my.id/api/ytmp4?url=${encodeURIComponent(url)}`
+];
+async function getYtMp3(url) { const d = await getJson(YT_MP3(url), 60000); return { dl: pickDl(d) }; }
+async function getYtMp4(url) { const d = await getJson(YT_MP4(url), 60000); return { dl: pickDl(d) }; }
+
 async function dlTikTok(url) {
-  const d = await getJson(`${API}/download/tiktokv2?url=${encodeURIComponent(url)}`, 30000);
+  const d = await getJson([
+    `https://apis.davidcyril.tech/download/tiktokv2?url=${encodeURIComponent(url)}`,
+    `https://apis.davidcyril.name.ng/download/tiktok?url=${encodeURIComponent(url)}`,
+    `https://api.vreden.my.id/api/tiktok?url=${encodeURIComponent(url)}`
+  ], 30000);
   const r = d?.result || d?.data || {};
-  return { video: r.video || r.play || r.wmplay || r.no_watermark || pickDl(d), audio: r.music || r.audio || null, data: { title: r.title, author: r.author } };
+  return { video: r.video || r.play || r.wmplay || r.no_watermark || r.nowm || pickDl(d), audio: r.music || r.audio || null, data: { title: r.title || r.desc, author: r.author?.nickname || r.author || r.nickname } };
 }
-async function dlFacebook(url) { const d = await getJson(`${API}/download/facebook?url=${encodeURIComponent(cleanFb(url))}`, 30000); return pickDl(d); }
-async function dlInstagram(url) { const d = await getJson(`${API}/download/instagram?url=${encodeURIComponent(url)}`, 30000); return pickDl(d); }
+async function dlFacebook(url) {
+  const d = await getJson([
+    `https://apis.davidcyril.tech/download/facebook?url=${encodeURIComponent(cleanFb(url))}`,
+    `https://apis.davidcyril.name.ng/download/facebook?url=${encodeURIComponent(cleanFb(url))}`
+  ], 30000);
+  return pickDl(d);
+}
+async function dlInstagram(url) {
+  const d = await getJson([
+    `https://apis.davidcyril.tech/download/instagram?url=${encodeURIComponent(url)}`,
+    `https://apis.davidcyril.name.ng/download/instagram?url=${encodeURIComponent(url)}`
+  ], 30000);
+  return pickDl(d);
+}
+
+// ✅ FIXED APK - Try query=, appName=, app= + Play Store fallback
 async function dlApk(q) {
-  let d = await getJson(`${API}/download/apk?appName=${encodeURIComponent(q)}`, 30000);
-  let dl = pickDl(d);
-  if (!dl) { d = await getJson(`${API}/download/apk?apk=${encodeURIComponent(q)}`, 30000); dl = pickDl(d); }
+  const lower = q.toLowerCase().trim();
+  // Whatsapp / WhatsApp Business are NOT on APK APIs - return special
+  if (lower === 'whatsapp' || lower === 'whatsapp business' || lower === 'wa') {
+    return { dl: null, name: q, size: '', isPlayStoreOnly: true };
+  }
+  const urls = [
+    `https://apis.davidcyril.tech/download/apk?query=${encodeURIComponent(q)}`,
+    `https://apis.davidcyril.tech/download/apk?appName=${encodeURIComponent(q)}`,
+    `https://apis.davidcyril.tech/download/apk?app=${encodeURIComponent(q)}`,
+    `https://apis.davidcyril.name.ng/download/apk?query=${encodeURIComponent(q)}`,
+    `https://api.vreden.my.id/api/apk?query=${encodeURIComponent(q)}`
+  ];
+  const d = await getJson(urls, 30000);
+  const dl = pickDl(d);
   const r = d?.result || d?.data || {};
-  return { dl, name: r.name || r.title || r.appName || q, size: r.size || '' };
+  // If result is array, take first
+  const first = Array.isArray(r) ? r[0] : r;
+  return { dl, name: first?.name || first?.title || first?.appName || q, size: first?.size || first?.appSize || '' };
 }
+
 async function sendFile(conn, jid, mek, f, dl, opts, caption) {
   if (f && f.length > 1000) { await conn.sendMessage(jid, { ...opts, caption }, { quoted: mek }); return true; }
   if (dl) { await conn.sendMessage(jid, { text: `${caption}\n\n📥 Direct Download:\n${dl}` }, { quoted: mek }); return true; }
@@ -153,7 +201,7 @@ cmd({ pattern: 'song', alias: ['songaudio'], desc: 'Song audio', category: 'down
   const { dl } = await withTimeout(getYtMp3(v.url), 60000, 'mp3 timeout');
   if (!dl) return reply(`All APIs down\n🎬 *${v.title}*\n🔗 ${v.url}${FOOT}`);
   const f = await buf(dl);
-  if (f && f.length > 1000) { await conn.sendMessage(jid, { audio: f, mimetype: 'audio/mp4', fileName: `${clean(v.title)}.mp3` }, { quoted: mek }); await reply(detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `💾 Size: ${fmtSize(f?.length)}`, `🎧 Quality: HD`, `🎧 Type: Audio (.mp3)`, `🔍 Searched: ${text}`, `🔗 Link: ${v.url}`])); return; }
+  if (f && f.length > 1000) { await conn.sendMessage(jid, { audio: f, mimetype: 'audio/mp4', fileName: `${clean(v.title)}.mp3` }, { quoted: mek }); await reply(detailsBox('🎵 DOWNLOAD DETAILS', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `💾 Size: ${fmtSize(f?.length)}`, `🎧 Quality: HD`, `🎧 Type: Audio (.mp3)`, `🔍 Searched: ${text}`, `🔗 Link: ${text}`])); return; }
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
 }));
 
@@ -174,14 +222,16 @@ cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video', category:
   await conn.sendMessage(jid, { text: cap + `\n\n📥 Direct Download:\n${dl}` }, { quoted: mek });
 }));
 
+// ✅ FIXED APK
 cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc: 'APK', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
-  if (!text) return reply(`Usage: .apk whatsapp${FOOT}`);
+  if (!text) return reply(`Usage: .apk YouTube\n.apk TikTok\n.apk Instagram${FOOT}`);
   await reply(`⏳ *Searching:* ${text}\n⏳ *Downloading APK...*${FOOT}`);
-  const { dl, name, size } = await dlApk(text);
-  if (!dl) return reply(`APK not found / All APIs down\nTry: .apk ${text}${FOOT}`);
+  const { dl, name, size, isPlayStoreOnly } = await dlApk(text);
+  if (isPlayStoreOnly) return reply(detailsBox('📱 APK DETAILS', [`📱 App: ${clean(name)}`, `❌ Not on APK API`, `📥 Download from Play Store:`, `https://play.google.com/store/search?q=${encodeURIComponent(text)}&c=apps`]));
+  if (!dl) return reply(`❌ APK not found: *${text}*\n\nTry exact name:\n.apk YouTube\n.apk TikTok\n.apk Instagram\n.apk Facebook Lite${FOOT}`);
   const f = await buf(dl);
-  const cap = detailsBox('📱 APK DETAILS', [`📱 App: ${clean(name)}`, `👤 Developer: Unknown`, `💾 Size: ${size || fmtSize(f?.length)}`, `📄 Type: APK (.apk)`, `🔍 Searched: ${text}`]);
+  const cap = detailsBox('📱 APK DETAILS', [`📱 App: ${clean(name)}`, `💾 Size: ${size || fmtSize(f?.length)}`, `📄 Type: APK (.apk)`, `🔍 Searched: ${text}`]);
   if (f && f.length > 1000) { await conn.sendMessage(jid, { document: f, mimetype: 'application/vnd.android.package-archive', fileName: `${clean(name)}.apk`, caption: cap }, { quoted: mek }); return; }
   await conn.sendMessage(jid, { text: cap + `\n\n📥 Direct Download:\n${dl}` }, { quoted: mek });
 }));
@@ -252,4 +302,4 @@ cmd({ pattern: 'yts', alias: ['ytsearch'], desc: 'YouTube search', category: 'do
   const v = await getYt(text);
   return reply(detailsBox('🔍 YT SEARCH', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `🔗 ${v.url}`]));
 }));
-console.log('[POUNDZ] plugins/download/download.js loaded - FINAL - Multi-API Fallback - Play DOC / Song AUD / TikTok Video / TikTokAudio Audio - ALL with MORE DETAILS');
+console.log('[POUNDZ] plugins/download/download.js loaded - FIXED - APK query= fix + Real Multi-API + Whatsapp Play Store');
