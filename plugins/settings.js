@@ -1,4 +1,5 @@
-// plugins/settings.js - FINAL STRONG - 33 settings + API HEALTH - ONE API ONLY (apk API)
+// plugins/settings/settings.js - FINAL STRONG - 33 settings + API HEALTH - ONE API ONLY (apk API)
+// FIXED: setprefix none + .! | antidelete both
 const { cmd } = require('../lib/registry');
 const settings = require('../lib/settings');
 const config = require('../config');
@@ -72,11 +73,18 @@ cmd({ pattern: 'bot', desc: 'Bot on/off', category: 'settings' }, safe(async (ct
   settings.set('botOff', isOffArg(a));
   return reply(toggleReply('BOT', '🤖', isOnArg(a), 'I am awake, bro! Dattebayo! 😤', 'Oyasumi... I am sleeping now, bro 💤'));
 }));
-cmd({ pattern: 'setprefix', desc: 'Change prefix', category: 'settings' }, safe(async (ctx) => {
+// ✅ FIXED - setprefix now supports none + 2 symbols
+cmd({ pattern: 'setprefix', desc: 'Change prefix - none / . / .!', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
-  const p = getArg(ctx); if (!p) return reply(detailsBox('⌨️ SETPREFIX', [`⌨️ Usage: .setprefix .`, `📊 Current: ${settings.get('prefix') || '.'}`]));
+  const p = getArg(ctx); if (!p) return reply(detailsBox('⌨️ SETPREFIX', [`⌨️ Usage:`, `.setprefix none - No prefix, just type ping`, `.setprefix . - Only .`, `.setprefix .! - Both . and !`, `📊 Current: ${settings.get('prefix') || '.'}`]));
+  if (p.toLowerCase() === 'none') {
+    settings.set('prefix', '');
+    settings.set('prefixes', ['']);
+    return reply(detailsBox('⌨️ PREFIX CHANGED', [`✅ New Prefix: NONE`, `💡 Now just type: ping, menu, alive`, `📊 No symbol needed!`]));
+  }
   settings.set('prefix', p);
-  return reply(detailsBox('⌨️ PREFIX CHANGED', [`✅ New Prefix: ${p}`, `💡 Example: ${p}ping`, `📊 Old Prefix: .`]));
+  settings.set('prefixes', p.split(''));
+  return reply(detailsBox('⌨️ PREFIX CHANGED', [`✅ New Prefix: ${p}`, `💡 Example: ${p[0]}ping`, `📊 Symbols: ${p.split('').join(' , ')}`]));
 }));
 cmd({ pattern: 'mode', desc: 'Mode public/private', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
@@ -87,13 +95,16 @@ cmd({ pattern: 'mode', desc: 'Mode public/private', category: 'settings' }, safe
 }));
 // ✅ NOTE - .autobio lives in main.js (it starts the 60s timer) - NOT here, or timer never starts
 toggleCmd('antivv', 'antivv', '👁️', 'ANTIVV', 'NANI?! No VV can hide now 😤', 'VV will stay hidden, bro.');
-cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/dm/chat/off', category: 'settings' }, safe(async (ctx) => {
+// ✅ FIXED - antidelete now supports both + on = both
+cmd({ pattern: 'antidelete', alias: ['antidel'], desc: 'Antidelete on/dm/chat/both/off', category: 'settings' }, safe(async (ctx) => {
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const a = getArgLow(ctx);
   if (a === 'dm') { settings.set('antidelete', 'dm'); return reply(detailsBox('👁️ ANTIDELETE DM ✅', [`✅ Mode: DM`, `📩 Deleted msgs will go to YOUR DM ✅`])); }
   if (a === 'chat') { settings.set('antidelete', 'chat'); return reply(detailsBox('👁️ ANTIDELETE CHAT ✅', [`✅ Mode: CHAT`, `📩 Deleted msgs will resend in same chat ✅`])); }
-  if (!isOnArg(a) && !isOffArg(a)) return reply(detailsBox('👁️ ANTIDELETE', [`📊 Current: ${settings.get('antidelete') || 'OFF ❌'}`, `⌨️ Usage:`, `.antidelete on`, `.antidelete dm`, `.antidelete chat`, `.antidelete off`]));
-  settings.set('antidelete', isOnArg(a) ? 'chat' : false);
+  if (a === 'both') { settings.set('antidelete', 'both'); return reply(detailsBox('👁️ ANTIDELETE BOTH ✅', [`✅ Mode: BOTH`, `📩 Deleted msgs go to DM + CHAT ✅`, `🌍 Works in ALL chats - DM, Group, Channel, Status`])); }
+  if (a === 'on') { settings.set('antidelete', 'both'); return reply(detailsBox('👁️ ANTIDELETE ON ✅', [`✅ Mode: BOTH`, `📩 Deleted msgs go to DM + CHAT ✅`])); }
+  if (!isOnArg(a) && !isOffArg(a)) return reply(detailsBox('👁️ ANTIDELETE', [`📊 Current: ${settings.get('antidelete') || 'OFF ❌'}`, `⌨️ Usage:`, `.antidelete on - DM + Chat`, `.antidelete dm`, `.antidelete chat`, `.antidelete both`, `.antidelete off`]));
+  settings.set('antidelete', isOnArg(a) ? 'both' : false);
   return reply(toggleReply('ANTIDELETE', '👁️', isOnArg(a), 'NANI?! No one can delete now 😤', 'Antidelete is off, bro.'));
 }));
 toggleCmd('autostatus', 'autostatus', '📱', 'AUTOSTATUS', 'I will view status automatically, bro!', 'I will stop viewing status.');
@@ -200,6 +211,7 @@ cmd({ pattern: 'settings', desc: 'Show all settings - REAL values', category: 's
   const { reply } = ctx; if (!checkOwner(ctx)) return;
   const s = (k) => settings.get(k) ? 'ON ✅' : 'OFF ❌';
   const all = settings.all ? settings.all() : {};
-  return reply(detailsBox('⚙️ SETTINGS, BRO!', [`🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`, `🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Prefix: ${settings.get('prefix') || '.'}`, `⚙️ Mode: ${settings.get('mode') || 'public'}`, `🖥️ Host: ${HOST} - Auto Detected ✅`, `📡 API: DavidCyril name.ng (apk API) | Use .apistatus to test`, `📝 Autobio: ${s('autobio')}`, `👁️ Antivv: ${s('antivv')}`, `👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}`, `📱 Autostatus: ${s('autostatus')}`, `⌨️ Autotyping: ${s('autotyping')}`, `🎙️ Autorecord: ${s('autorecord')}`, `🤖 Chatbot: ${s('chatbot')}`, `📵 Anticall: ${s('anticall')}`, `🟢 AlwaysOnline: ${s('alwaysOnline')}`, `👁️ Autoread: ${s('autoread')}`, `👁️ AutoreadStatus: ${s('autoreadstatus')}`, `🛡️ Antispam: ${s('antispam')}`, `👋 Welcome (global): ${s('welcome')}`, `👋 Goodbye (global): ${s('goodbye')}`, `🚫 Autoblock: ${s('autoblock')}`, `🏷️ Antitag: ${s('antitag')}`, `🤬 Antibadword: ${s('antibadword')}`, `🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}`, `📦 Total stored keys: ${Object.keys(all).length}`]));
+  const prefixShow = settings.get('prefix') === '' ? 'NONE - No prefix ✅' : (settings.get('prefix') || '.');
+  return reply(detailsBox('⚙️ SETTINGS, BRO!', [`🤖 BotName: ${settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD'}`, `🤖 Bot: ${settings.get('botOff') ? 'OFF ❌' : 'ON ✅'}`, `⌨️ Prefix: ${prefixShow}`, `⚙️ Mode: ${settings.get('mode') || 'public'}`, `🖥️ Host: ${HOST} - Auto Detected ✅`, `📡 API: DavidCyril name.ng (apk API) | Use .apistatus to test`, `📝 Autobio: ${s('autobio')}`, `👁️ Antivv: ${s('antivv')}`, `👁️ Antidelete: ${settings.get('antidelete') || 'OFF ❌'}`, `📱 Autostatus: ${s('autostatus')}`, `⌨️ Autotyping: ${s('autotyping')}`, `🎙️ Autorecord: ${s('autorecord')}`, `🤖 Chatbot: ${s('chatbot')}`, `📵 Anticall: ${s('anticall')}`, `🟢 AlwaysOnline: ${s('alwaysOnline')}`, `👁️ Autoread: ${s('autoread')}`, `👁️ AutoreadStatus: ${s('autoreadstatus')}`, `🛡️ Antispam: ${s('antispam')}`, `👋 Welcome (global): ${s('welcome')}`, `👋 Goodbye (global): ${s('goodbye')}`, `🚫 Autoblock: ${s('autoblock')}`, `🏷️ Antitag: ${s('antitag')}`, `🤬 Antibadword: ${s('antibadword')}`, `🎨 StickerPack: ${settings.get('stickerPack') || config.STICKER_PACK || 'POUNDZ-MD'}`, `🕑 Timezone: ${settings.get('timezone') || config.TIME_ZONE || 'Africa/Harare'}`, `👑 Boss: +${getOwnerNum(ctx)} | Extra: +${settings.get('ownerNumber') || 'none'}`, `📦 Total stored keys: ${Object.keys(all).length}`]));
 }));
-console.log(`[POUNDZ] plugins/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH FIXED + REAL UPDATE - Host: ${HOST} - NO DUPLICATES - NEW Footer + MORE DETAILS`);
+console.log(`[POUNDZ] plugins/settings/settings.js loaded - FINAL STRONG - 33 SETTINGS + API HEALTH FIXED + REAL UPDATE - Host: ${HOST} - NO DUPLICATES - NEW Footer + MORE DETAILS`);
