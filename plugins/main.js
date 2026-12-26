@@ -1,4 +1,4 @@
-// plugins/general/main.js - FINAL - MENU + PING RANDOM 6 TYPES + AUTOBIO FIXED
+// plugins/general/main.js - FIXED - Butterfly Menu + Real Ping + Version 1.0.2
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -23,22 +23,25 @@ const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈�
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
-const MENU_IMG_URL = 'https://raw.githubusercontent.com/comzimbandi-a11y/POUNDZ-XMD/main/assets/menu.jpg';
+// ✅ FIXED - Butterfly, not menu.jpg
+const MENU_IMG_URL = 'https://raw.githubusercontent.com/comzimbandi-a11y/POUNDZ-XMD/main/assets/butterfly.png';
 function getMenuImage() {
   try {
     const candidates = [
-      path.join(__dirname, '..', 'assets', 'menu.jpg'),
-      path.join(__dirname, '..', 'assets', 'menu.jpeg'),
-      path.join(__dirname, '..', 'assets', 'menu.png'),
-      path.join(__dirname, '..', 'assets', 'connected.jpg'),
-      path.join(__dirname, '..', 'media', 'menu.jpg'),
-      path.join(__dirname, '..', 'menu.jpg'),
+      path.join(__dirname, '..', '..', 'assets', 'butterfly.png'),
+      path.join(__dirname, '..', '..', 'assets', 'butterfly.jpg'),
+      path.join(__dirname, '..', 'assets', 'butterfly.png'),
+      path.join(__dirname, '..', 'assets', 'butterfly.jpg'),
+      path.join(__dirname, '..', 'media', 'butterfly.png'),
     ];
     for (const p of candidates) { if (fs.existsSync(p)) return { file: fs.readFileSync(p) }; }
   } catch {}
   return { url: MENU_IMG_URL };
 }
-const ver = () => `v${updater?.localVersion?.() || '1.0.1'}`;
+// ✅ FIXED - Version from package.json 1.0.2
+const ver = () => {
+  try { return `v${require('../../package.json').version || '1.0.2'}`; } catch { return `v${updater?.localVersion?.() || '1.0.2'}`; }
+};
 const getBotName = () => settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD';
 const getOwnerName = () => settings.get('ownerName') || config.OWNER_NAME || 'Dev Poundz';
 const getPrefix = () => settings.get('prefix') || config.DEFAULTS?.prefix || '.';
@@ -50,6 +53,7 @@ const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const channelButton = () => ({ contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_ID, serverMessageId: 1, newsletterName: 'POUNDZ-MD TECH SUPPORT', contentType: 1 } } });
 async function getAiReply(q) {
   const tries = [
+    async () => { const d = await axios.get(`https://apis.davidcyril.tech/ai/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
     async () => { const d = await axios.get(`https://apis.davidcyril.name.ng/ai/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
     async () => { const d = await axios.get(`https://api.vreden.my.id/api/chatbot?query=${encodeURIComponent(q)}`, { timeout: 15000 }).then(r => r.data).catch(() => null); return d?.result?.answer || d?.result || d?.answer || null; },
   ];
@@ -65,10 +69,16 @@ function getHarareDate() { return new Date().toLocaleDateString('en-GB', { day: 
 function unwrap(msg) { if (!msg) return null; if (msg.ephemeralMessage) return unwrap(msg.ephemeralMessage.message); if (msg.viewOnceMessage) return msg.viewOnceMessage.message; if (msg.viewOnceMessageV2) return msg.viewOnceMessageV2.message; if (msg.viewOnceMessageV2Extension) return msg.viewOnceMessageV2Extension.message; return msg; }
 function isViewOnce(msg) { if (!msg) return false; if (msg.viewOnceMessage || msg.viewOnceMessageV2 || msg.viewOnceMessageV2Extension) return true; if (msg.ephemeralMessage) return isViewOnce(msg.ephemeralMessage.message); return false; }
 async function downloadBuffer(conn, msgObj, type) { const stream = await downloadContentFromMessage(msgObj, type); let buf = Buffer.from([]); for await (const chunk of stream) buf = Buffer.concat([buf, chunk]); return buf; }
+
+// ✅ FIXED VV - Don't double-unwrap, handle both quoted shapes
 async function revealVV(conn, jid, mek, fullMsg) {
-  let inner = fullMsg; if (inner?.message) inner = inner.message; if (inner?.ephemeralMessage) inner = inner.ephemeralMessage.message; inner = unwrap(inner); if (inner?.viewOnceMessage || inner?.viewOnceMessageV2) inner = unwrap(inner); if (!inner) return false;
-  const caption = detailsBox('👁️ VIEW ONCE REVEALED', [`🦋 POUNDZ-MD`, `📱 Bot: +${getBotNum(conn)}`]);
   try {
+    let inner = fullMsg;
+    if (inner?.message) inner = inner.message;
+    if (inner?.ephemeralMessage) inner = inner.ephemeralMessage.message;
+    inner = unwrap(inner);
+    if (!inner) return false;
+    const caption = detailsBox('👁️ VIEW ONCE REVEALED', [`🦋 POUNDZ-MD`, `📱 Bot: +${getBotNum(conn)}`]);
     if (inner.imageMessage) { const b = await downloadBuffer(conn, inner.imageMessage, 'image'); await conn.sendMessage(jid, { image: b, caption }, { quoted: mek }); return true; }
     if (inner.videoMessage) { const b = await downloadBuffer(conn, inner.videoMessage, 'video'); await conn.sendMessage(jid, { video: b, caption }, { quoted: mek }); return true; }
     if (inner.audioMessage) { const b = await downloadBuffer(conn, inner.audioMessage, 'audio'); await conn.sendMessage(jid, { audio: b, mimetype: 'audio/mpeg' }, { quoted: mek }); await conn.sendMessage(jid, { text: caption }, { quoted: mek }); return true; }
@@ -89,8 +99,6 @@ async function handleAntiVV(conn, mek) {
 }
 async function onDisconnected(conn, reason) { return; }
 async function onReconnecting(conn) { return; }
-
-// ✅ FIXED AUTOBIO - Never gets stuck, try/catch + auto-retry
 let _bioTimer = null;
 let _bioConn = null;
 async function initAutobio(conn) {
@@ -103,10 +111,7 @@ async function initAutobio(conn) {
         const bio = `🦋 POUNDZ-MD Online ✅ | ⏱ ${runtime(process.uptime())} | 🕑 ${getHarareTime()} | 📅 ${getHarareDate()}`;
         await conn.updateProfileStatus(bio);
         console.log('[AUTOBIO] Updated:', bio);
-      } catch (e) {
-        console.log('[AUTOBIO] Failed, will retry in 60s:', e.message);
-        // Do NOT stop timer, just retry next time - this was the 49m bug
-      }
+      } catch (e) { console.log('[AUTOBIO] Failed, will retry in 60s:', e.message); }
     };
     await updateBio();
     _bioTimer = setInterval(updateBio, 60 * 1000);
@@ -120,6 +125,14 @@ function buildMenu(catFilter) {
   for (const c of commands) { const cat = (c.category || 'general').toLowerCase(); if (catFilter && cat !== catFilter) continue; if (!byCat[cat]) byCat[cat] = []; byCat[cat].push(c.pattern); }
   return byCat;
 }
+// ✅ FIXED - Speed from REAL ms, not random
+function getSpeedLabel(total) {
+  if (total < 300) return 'Ultra fast 🚀';
+  if (total < 800) return 'Fast ⚡';
+  if (total < 1500) return 'Normal 🙂';
+  if (total < 3000) return 'Slow 🐌';
+  return 'Too slow 🐢';
+}
 cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show menu', category: 'general' }, safe(async ({ conn, from, mek, reply }) => {
   try {
     await conn.sendMessage(from, { text: `*⏳ 𝙇𝙊𝘼𝘿𝙄𝙉𝙂 𝙈𝙀𝙉𝙐...*` }, { quoted: mek }).catch(() => {});
@@ -129,11 +142,11 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
     const emojis = { general: '🏠', main: '👑', download: '📥', owner: '🔐', group: '👥', fun: '🎮', tools: '🛠️', ai: '🤖', sticker: '🎨', search: '🔍', settings: '⚙️', anime: '🎌', game: '🎯', music: '🎵' };
     const getEmoji = (cat) => emojis[cat] || '✨';
     let text = `╭━━━〔 🦋 *POUNDZ-MD* 🦋 〕━━━┈⊷\n`;
-    text += `┃ 🤖 *BOT:* ${getBotName()} ${ver()}\n┃ 📱 *BOT:* +${botNum}\n┃ 👑 *OWNER:* ${getOwnerName()} +${getOwnerNum(conn)}\n┃ ⚙️ *MODE:* ${getMode().toUpperCase()}\n┃ 🖥️ *HOST:* ${HOST}\n┃ ⏱ *UPTIME:* ${runtime(process.uptime())}\n┃ 🕑 *TIME:* ${getHarareTime()} | 📅 ${getHarareDate()}\n┃ 📜 *COMMANDS:* ${commands.length}\n┃ 📡 *API:* DavidCyril name.ng (.apk API) ✅\n╰━━━━━━━━━━━━━━━━━━┈⊷\n\n`;
+    text += `┃ 🤖 *BOT:* ${getBotName()} ${ver()}\n┃ 📱 *BOT:* +${botNum}\n┃ 👑 *OWNER:* ${getOwnerName()} +${getOwnerNum(conn)}\n┃ ⚙️ *MODE:* ${getMode().toUpperCase()}\n┃ 🖥️ *HOST:* ${HOST}\n┃ ⏱ *UPTIME:* ${runtime(process.uptime())}\n┃ 🕑 *TIME:* ${getHarareTime()} | 📅 ${getHarareDate()}\n┃ 📜 *COMMANDS:* ${commands.length}\n┃ 📡 *API:* DavidCyril ✅\n╰━━━━━━━━━━━━━━━━━━┈⊷\n\n`;
     const order = ['general', 'main', 'download', 'group', 'fun', 'tools', 'ai', 'sticker', 'search', 'settings', 'anime', 'game', 'music', 'owner'];
     const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
     for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
-    text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command>\n┃ ➤ Example: *.ping*  *.play faded*\n┃ ➤ *.apk whatsapp*  *.menu*\n┃ ➤ *.menugroup* for group only\n┃ ➤ *.apistatus* to test API\n╰━━━━━━━━━━━━━━━┈⊷\n╭━━━〔 📢 *CHANNEL* 〕━━━┈⊷\n┃ 📢 Tap View Channel below 👇\n╰━━━━━━━━━━━━━━━┈⊷` + FOOT;
+    text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command>\n┃ ➤ Example: *.ping*  *.play faded*\n┃ ➤ *.apk YouTube*  *.menu*\n┃ ➤ *.menugroup* for group only\n┃ ➤ *.apistatus* to test API\n╰━━━━━━━━━━━━━━━┈⊷\n╭━━━〔 📢 *CHANNEL* 〕━━━┈⊷\n┃ 📢 Tap View Channel below 👇\n╰━━━━━━━━━━━━━━━┈⊷` + FOOT;
     const img = getMenuImage();
     if (img?.file) { try { await conn.sendMessage(from, { image: img.file, caption: text, ...channelButton() }, { quoted: mek }); return; } catch {} }
     if (img?.url) { try { await conn.sendMessage(from, { image: { url: img.url }, caption: text, ...channelButton() }, { quoted: mek }); return; } catch {} }
@@ -153,8 +166,7 @@ cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'reveal'], desc: 'Retrieve view
   if (ok) return reply(detailsBox('✅ REVEALED', [`✅ Revealed successfully`]));
   return reply(detailsBox('❌ VV FAILED', [`❌ ERROR OPENING VIEW ONCE 🥺`, `⌨️ Reply to a PHOTO / VIDEO / AUDIO, not text`]));
 }));
-// ✅ PING - RANDOM 6 TYPES - Too slow / Slow / Fast / Ultra fast / Normal / Abnormal
-cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed - RANDOM 6 TYPES', category: 'general' }, safe(async ({ conn, from, mek }) => {
+cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed - REAL', category: 'general' }, safe(async ({ conn, from, mek }) => {
   const t1 = Date.now();
   await conn.sendMessage(from, { text: `*🏓 PINGING...*` }, { quoted: mek }).catch(() => {});
   const sendMs = Date.now() - t1;
@@ -162,9 +174,7 @@ cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed - RANDOM 6 
   await fetch('https://api.github.com').catch(() => {});
   const apiMs = Date.now() - t2;
   const total = sendMs + apiMs;
-  const SPEEDS = ['Too slow 🐢', 'Slow 🐌', 'Fast ⚡', 'Ultra fast 🚀', 'Normal 🙂', 'Abnormal 👽'];
-  const randomSpeed = SPEEDS[Math.floor(Math.random() * SPEEDS.length)];
-  const text = detailsBox('🏓 PONG!', [`⚡ Send Speed: ${sendMs}ms`, `📡 API Speed: ${apiMs}ms`, `🚀 Total: ${total}ms`, `📊 Status: ${randomSpeed}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
+  const text = detailsBox('🏓 PONG!', [`⚡ Send Speed: ${sendMs}ms`, `📡 API Speed: ${apiMs}ms`, `🚀 Total: ${total}ms`, `📊 Status: ${getSpeedLabel(total)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
 cmd({ pattern: 'speedtest', desc: 'Full speed test - REAL', category: 'general' }, safe(async ({ conn, from, mek }) => {
@@ -180,7 +190,6 @@ cmd({ pattern: 'speedtest', desc: 'Full speed test - REAL', category: 'general' 
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox(`✅ ${getBotName()} ${ver()} IS ALIVE`, [`📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `⚙️ Mode: ${getMode()}`, `👑 Owner Name: ${getOwnerName()}`]))));
 cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('🦋 POUNDZ-MD IS ONLINE ✅', [`📱 Bot: +${getBotNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `🤖 Bot: ${getBotName()}`]))));
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('✅ CONNECTION STATUS', [`🤖 Bot: ${getBotName()}`, `📱 Bot Number: +${getBotNum(conn)}`, `👑 Owner Number: +${getOwnerNum(conn)}`, `🖥️ Host: ${HOST}`, `⚙️ Mode: ${getMode()}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📜 Commands: ${commands.length}`, `👑 Owner Name: ${getOwnerName()}`, `✅ Status: Online ✅`]))));
-// ✅ REMOVED duplicate .channel / .follow - Now ONLY in plugins/general/newsletter.js
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}`, `👥 Tap to join`] ))));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📦 REPO', [`🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`, `⭐ Fork it!`]))));
 cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, safe(async ({ reply, text }) => {
@@ -205,4 +214,4 @@ cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(detailsBox(`📦 ${getBotName()} ${ver()}`, [`📦 Version: ${ver()}`, sha ? `🔖 SHA: ${sha.slice(0, 7)}` : `🔖 SHA: N/A`, `🦋 POUNDZ-MD`])); }));
 cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(detailsBox('🏓 LATENCY', [`🏓 Latency: ${Date.now() - s}ms`, `🦋 POUNDZ-MD`])); }));
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum, getAiReply, getAllOwners };
-console.log(`[POUNDZ] plugins/general/main.js loaded - FINAL - MENU assets + PING RANDOM 6 TYPES + AUTOBIO FIXED`);
+console.log(`[POUNDZ] plugins/general/main.js loaded - FIXED - Butterfly Menu + Real Ping + v1.0.2`);
