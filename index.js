@@ -1,3 +1,4 @@
+// index.js - POUNDZ-MD - MULTI-SESSION - FIXED
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
@@ -44,7 +45,7 @@ function loadPlugins(dir) {
 loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
 let mainHandler = null;
-try { mainHandler = require('./plugins/main'); } catch (e) { try { mainHandler = require('./plugins/general/main'); } catch (e2) { console.log('[POUNDZ] main.js handler not loaded:', e2.message); } }
+try { mainHandler = require('./plugins/general/main'); } catch (e) { try { mainHandler = require('./plugins/main'); } catch (e2) { console.log('[POUNDZ] main.js handler not loaded:', e2.message); } }
 const metaCache = new Map();
 async function getGroupMeta(conn, jid) { const hit = metaCache.get(jid); if (hit && Date.now() - hit.t < 60_000) return hit.data; const data = await conn.groupMetadata(jid).catch(() => null); if (data) metaCache.set(jid, { t: Date.now(), data }); return data; }
 function sameUser(p, jid) { const n = num(jid); return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n); }
@@ -52,7 +53,7 @@ const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
-const CMD_REACTS = { ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋', alive: '✅', uptime: '⏱️', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵', fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦', sticker: '🎨', s: '🎨', save: '💾', savestatus: '💾', sv: '💾', take: '🎨', steal: '🎨', getpp: '🖼️', pp: '🖼️', profilepic: '🖼️', toimg: '🖼️', tovideo: '🎥', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️', group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦', hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦', apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖', autolikestatus: '❤️' };
+const CMD_REACTS = { ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋', alive: '✅', uptime: '⏱️', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵', fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦', sticker: '🎨', s: '🎨', save: '💾', savestatus: '💾', sv: '💾', take: '🎨', steal: '🎨', getpp: '🖼️', pp: '🖼️', profilepic: '🖼️', toimg: '🖼️', tovideo: '🎥', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️', group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦', hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦', apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖', autolikestatus: '❤️', xvideo: '🔞', xv: '🔞', xnxx: '🔞', xn: '🔞', connect: '🔗', paircode: '🔗', listsessions: '🤖', disconnect: '🔗' };
 function normalizeQuoted(mek, message) { const q = getQuoted(mek, message); if (!q) return null; if (q.message) return q; return { message: q }; }
 function getPrefixes() {
   const p = settings.get('prefixes');
@@ -136,37 +137,38 @@ async function handleMessage(conn, mek) {
   if (command.botAdmin && !isBotAdmin) return reply(detailsBox('⚠️ BOT NOT ADMIN', [`⚠️ Make me a group admin first.`, `📱 Bot: +${getBotNum(conn)}`]));
   try { await command.run(ctx); } catch (e) { console.error(`Command ${name} failed:`, e.message); reply(detailsBox('❌ FAILED', [`❌ Something went wrong running that command.`, `❌ Error: ${e.message}`])).catch(() => {}); }
 }
-let reconnects = 0;
+// --- MULTI-SESSION ---
+const sessionsMap = new Map();
+const pairCodes = new Map();
+global.pairCodes = pairCodes;
+global.sessionsMap = sessionsMap;
 let _onlineTimer = null;
-let currentConn = null;
-async function start() {
-  if (currentConn) { try { currentConn.ev.removeAllListeners(); currentConn.ws?.close(); } catch {} }
-  const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, 'sessions'));
+async function startSession(sessionName, pairNumber) {
+  if (sessionsMap.has(sessionName)) return sessionsMap.get(sessionName);
+  const sessionDir = sessionName === 'main' ? path.join(__dirname, 'sessions') : path.join(__dirname, `sessions-${sessionName}`);
+  const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
   const { version } = await fetchLatestBaileysVersion();
   const logger = P({ level: 'silent' });
   const conn = makeWASocket({ version, logger, browser: Browsers.ubuntu('Chrome'), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) }, markOnlineOnConnect: true });
-  currentConn = conn;
-  if (!state.creds.registered && config.PAIR_NUMBER && !process.env.SESSION_ID) { setTimeout(async () => { try { const code = await conn.requestPairingCode(config.PAIR_NUMBER); console.log(`\n🔗 Pairing code: ${code}\nWhatsApp > Linked devices > Link with phone number\n`); } catch (e) { console.error('Could not request pairing code:', e.message); } }, 3000); }
+  sessionsMap.set(sessionName, conn);
+  if (!state.creds.registered && pairNumber && !process.env.SESSION_ID) { setTimeout(async () => { try { const code = await conn.requestPairingCode(pairNumber); pairCodes.set(sessionName, code); console.log(`\n🔗 [${sessionName}] Pairing code for +${pairNumber}: ${code}\nWhatsApp > Linked devices > Link with phone number\n`); } catch (e) { console.error(`[${sessionName}] Could not request pairing code:`, e.message); } }, 3000); }
   conn.ev.on('creds.update', saveCreds);
   conn.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-    if (qr && !config.PAIR_NUMBER) qrcode.generate(qr, { small: true });
+    if (qr && !pairNumber) qrcode.generate(qr, { small: true });
     if (connection === 'open') {
-      reconnects = 0;
-      console.log(`✅ ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
+      console.log(`✅ [${sessionName}] ${config.BOT_NAME} connected as ${num(conn.user.id)} on ${HOST}`);
       setTimeout(async () => {
         try { await onConnected(conn, settings, runtime); } catch (e) { console.log('[POUNDZ] onConnected failed:', e.message); }
         try { if (mainHandler && typeof mainHandler.initAutobio === 'function') { await mainHandler.initAutobio(conn); console.log('[POUNDZ] Autobio done'); } } catch (e) { console.log('[POUNDZ] Autobio failed:', e.message); }
       }, 5000);
-      if (isOn(settings.get('alwaysOnline')) && !_onlineTimer) { _onlineTimer = setInterval(() => conn.sendPresenceUpdate('available').catch(() => {}), 30000); }
+      if (isOn(settings.get('alwaysOnline')) && !_onlineTimer) { _onlineTimer = setInterval(() => { for (const c of sessionsMap.values()) c.sendPresenceUpdate('available').catch(() => {}); }, 30000); }
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
-      if (code === DisconnectReason.loggedOut) { console.log('❌ Logged out. Delete the sessions/ folder and pair again.'); return; }
-      reconnects++;
-      if (reconnects > 10) { console.log('🛑 Too many reconnects, exiting so Panel restarts fresh...'); return process.exit(0); }
-      const delay = Math.min(3000 * reconnects, 15000);
-      console.log(`Connection closed (${code}), reconnecting in ${delay / 1000}s... (${reconnects}/10)`);
-      setTimeout(start, delay);
+      if (code === DisconnectReason.loggedOut) { console.log(`❌ [${sessionName}] Logged out. Delete sessions-${sessionName}/ and .connect again.`); sessionsMap.delete(sessionName); return; }
+      console.log(`[${sessionName}] Connection closed (${code}), reconnecting in 5s...`);
+      sessionsMap.delete(sessionName);
+      setTimeout(() => startSession(sessionName, pairNumber), 5000);
     }
   });
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
@@ -187,6 +189,15 @@ async function start() {
     if (!isOn(settings.get('anticall'))) return;
     for (const call of calls) { if (call.status !== 'offer') continue; await conn.rejectCall(call.id, call.from).catch(() => {}); await conn.sendMessage(call.from, { text: detailsBox('📵 CALL REJECTED', [`📵 ${config.BOT_NAME} can't take calls. Please send a text.`, `👑 Owner: Dev Poundz`]) }).catch(() => {}); if (isOn(settings.get('autoblock'))) { await conn.updateBlockStatus(call.from, 'block').catch(() => {}); console.log(`[POUNDZ] Autoblocked caller ${call.from}`); } }
   });
+  return conn;
+}
+global.startSession = startSession;
+async function start() {
+  await startSession('main', config.PAIR_NUMBER);
+  try {
+    const list = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'sessions.json'), 'utf8') || '[]');
+    for (const n of list) { if (String(n) !== String(config.PAIR_NUMBER)) await startSession(String(n), String(n)); }
+  } catch {}
 }
 startServer(config.BOT_NAME);
 (async () => { if (process.env.SESSION_ID) { await loadSession(process.env.SESSION_ID, path.join(__dirname, 'sessions')); } start(); })();
