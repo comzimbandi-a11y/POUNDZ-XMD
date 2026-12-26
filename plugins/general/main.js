@@ -1,13 +1,13 @@
-// plugins/general/main.js - FIXED - FULL
+// plugins/general/main.js - FIXED - FULL - MULTI-SESSION .connect
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 const registry = require('../../lib/registry');
 const commands = registry.commands;
-// FIX: map old cmd(pattern) -> new registry.command(name)
 function cmd(opts, fn) {
   registry.command({
     name: opts.pattern, aliases: opts.alias || [], desc: opts.desc || '',
+    category: opts.category || 'general',
     owner: opts.owner || false, group: opts.group || false, admin: opts.admin || false,
     run: fn
   });
@@ -58,7 +58,7 @@ async function getAiReply(q) {
   for (const fn of tries) { try { const r = await fn(); if (r) { console.log(`[AI] SUCCESS`); return String(r); } } catch (e) { console.log(`[AI] Try failed:`, e.message); } }
   return null;
 }
-const CMD_REACTS = { menu: '🦋', help: '🦋', ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', alive: '✅', uptime: '⏱️', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', connect: '✅', connection: '✅', status: '✅', channel: '📢', follow: '📢', grouplink: '👥', supportgroup: '👥', repo: '📦', sc: '📦', script: '📦', version: '📦', ver: '📦', latency: '🏓', autoreact: '❤️', autobio: '📝', apistatus: '📡', health: '💚', ai: '🤖', ask: '🤖' };
+const CMD_REACTS = { menu: '🦋', help: '🦋', ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', alive: '✅', uptime: '⏱️', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', connect: '🔗', connection: '✅', status: '✅', channel: '📢', follow: '📢', grouplink: '👥', supportgroup: '👥', repo: '📦', sc: '📦', script: '📦', version: '📦', ver: '📦', latency: '🏓', autoreact: '❤️', autobio: '📝', apistatus: '📡', health: '💚', ai: '🤖', ask: '🤖' };
 async function reactToCmd(conn, mek, name) { try { if (!mek?.key) return; const emoji = CMD_REACTS[(name || '').toLowerCase()] || '🔥'; await conn.sendMessage(mek.key.remoteJid, { react: { text: emoji, key: mek.key } }).catch(() => {}); } catch {} }
 function safe(fn) { return async (args) => { await reactToCmd(args.conn, args.mek, args.name); try { await fn(args); } catch (e) { console.log('[POUNDZ] cmd failed:', e.message); try { await args.reply(detailsBox('❌ FAILED', [`❌ Command failed, try again`, `❌ Error: ${e.message}`])); } catch {} } }; }
 function getHarareTime() { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Harare' }); }
@@ -183,9 +183,54 @@ cmd({ pattern: 'latency', alias: ['lat'], desc: 'Latency check', category: 'gene
 }));
 cmd({ pattern: 'alive', desc: 'Check bot is online', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox(`✅ ${getBotName()} ${ver()} IS ALIVE`, [`📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`]))));
 cmd({ pattern: 'uptime', desc: 'Uptime', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('🦋 POUNDZ-MD IS ONLINE ✅', [`📱 Bot: +${getBotNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`]))));
-cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('✅ CONNECTION STATUS', [`🤖 Bot: ${getBotName()}`, `📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `🖥️ Host: ${HOST}`, `⚙️ Mode: ${getMode()}`, `⏱ Uptime: ${runtime(process.uptime())}`, `📜 Commands: ${commands.length}`, `✅ Status: Online ✅`]))));
+cmd({ pattern: 'connection', alias: ['status'], desc: 'Connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('✅ CONNECTION STATUS', [`🤖 Bot: ${getBotName()}`, `📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `🖥️ Host: ${HOST}`, `⚙️ Mode: ${getMode()}`, `⏱ Uptime: ${runtime(process.uptime())}`, `📜 Commands: ${commands.length}`, `🤖 Sessions: ${(global.sessionsMap?.size || 1)}`, `✅ Status: Online ✅`]))));
+cmd({ pattern: 'connect', alias: ['pair', 'link', 'addbot'], desc: 'Add another bot number - multi-session', category: 'general' }, safe(async ({ reply, text, isOwner }) => {
+  if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Only owner can add a session`]));
+  const numRaw = (text || '').replace(/[^0-9]/g, '');
+  if (!numRaw || numRaw.length < 10) return reply(detailsBox('🔗 CONNECT - MULTI SESSION', [
+    `📌 Usage: .connect 263771234567`,
+    ``,
+    `✅ This ADDS a new number`,
+    `✅ Main bot stays online`,
+    `✅ Both numbers will reply to commands`,
+    ``,
+    `📋 .listsessions - see all connected numbers`,
+    `📋 .paircode <number> - get pairing code`,
+  ]));
+  try {
+    const f = path.join(__dirname, '..', '..', 'data', 'sessions.json');
+    let list = []; try { list = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
+    if (!list.includes(numRaw)) { list.push(numRaw); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(list)); }
+  } catch {}
+  await reply(detailsBox('🔗 CONNECT - STARTING NEW SESSION', [`📱 New number: +${numRaw}`, `⏳ Generating pairing code...`, `⏳ Wait 5s then send .paircode ${numRaw}`]));
+  try { if (global.startSession) await global.startSession(String(numRaw), String(numRaw)); else return reply(detailsBox('❌ CONNECT FAILED', [`❌ Multi-session not enabled in index.js yet`, `📌 Paste the multi-session index.js I gave you, then Restart, then .connect again`])); } catch (e) { return reply(detailsBox('❌ CONNECT FAILED', [`❌ ${e.message}`])); }
+}));
+cmd({ pattern: 'paircode', alias: ['getcode', 'code'], desc: 'Get pairing code for a session', category: 'general' }, safe(async ({ reply, text, isOwner }) => {
+  if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only`]));
+  const numRaw = (text || '').replace(/[^0-9]/g, '');
+  const code = global.pairCodes?.get(numRaw) || global.pairCodes?.get('main');
+  if (!code) return reply(detailsBox('🔗 PAIR CODE', [`❌ No code yet. Wait 5s and try again.`, `📌 Usage: .paircode 263771234567`]));
+  return reply(detailsBox('🔗 PAIRING CODE', [`📱 Number: +${numRaw || 'main'}`, `🔗 Code: ${code}`, `📱 WhatsApp > Linked devices > Link with phone number`, `⌨️ Enter this code on that phone`]));
+}));
+cmd({ pattern: 'listsessions', alias: ['sessions', 'bots'], desc: 'List all connected bots', category: 'general' }, safe(async ({ reply, isOwner }) => {
+  if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only`]));
+  const list = [...(global.sessionsMap?.keys() || ['main'])];
+  reply(detailsBox('🤖 CONNECTED SESSIONS', [...list.map((s, i) => `${i + 1}. ${s}`), ``, `📊 Total: ${list.length}`]));
+}));
+cmd({ pattern: 'disconnect', alias: ['removesession', 'logout'], desc: 'Remove a session', category: 'general' }, safe(async ({ reply, text, isOwner }) => {
+  if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only`]));
+  const numRaw = (text || '').replace(/[^0-9]/g, '');
+  if (!numRaw) return reply(detailsBox('🔗 DISCONNECT', [`📌 Usage: .disconnect 263771234567`, `⚠️ This logs out that number only`]));
+  try {
+    const f = path.join(__dirname, '..', '..', 'data', 'sessions.json');
+    let list = []; try { list = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
+    list = list.filter(n => String(n) !== numRaw); fs.writeFileSync(f, JSON.stringify(list));
+    const c = global.sessionsMap?.get(numRaw); if (c) { try { await c.logout(); } catch {} try { c.ws?.close(); } catch {} global.sessionsMap.delete(numRaw); }
+    fs.rmSync(path.join(__dirname, '..', '..', `sessions-${numRaw}`), { recursive: true, force: true });
+  } catch {}
+  reply(detailsBox('✅ DISCONNECTED', [`📱 Removed: +${numRaw}`, `✅ Main bot still online`]));
+}));
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}`]))));
-cmd({ pattern: 'channel', alias: ['follow'], desc: 'Channel link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📢 CHANNEL', [`🔗 ${CHANNEL_LINK}`]))));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📦 REPO', [`🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`, `⭐ Fork it!`]))));
 cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI', category: 'ai' }, safe(async ({ reply, text }) => {
   if (!text) return reply(detailsBox('🤖 POUNDZ AI', [`⌨️ Usage: .ai What is the capital of Zim?`]));
