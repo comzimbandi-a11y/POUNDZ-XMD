@@ -1,3 +1,4 @@
+// plugins/tools/tools.js - FINAL - FIXED - Sticker + Tools
 const axios = require('axios');
 const crypto = require('crypto');
 const sharp = require('sharp');
@@ -15,10 +16,11 @@ function tcmd(opts, fn) {
     try { await fn(ctx); } catch (e) { console.log('[POUNDZ] tools failed:', e.message); try { await ctx.reply(detailsBox('❌ FAILED', [`❌ Failed, try again`, `❌ Error: ${e.message}`])); } catch {} }
   });
 }
+// ✅ FIX - fromMe correct for bot's own quoted msg
 function getQuotedFull(ctx) {
   const ctxInfo = ctx.mek?.message?.extendedTextMessage?.contextInfo;
   if (!ctxInfo?.quotedMessage) return null;
-  return { key: { remoteJid: ctx.from, id: ctxInfo.stanzaId, participant: ctxInfo.participant, fromMe: false }, message: ctxInfo.quotedMessage };
+  return { key: { remoteJid: ctx.from, id: ctxInfo.stanzaId, participant: ctxInfo.participant, fromMe: ctxInfo.participant ? false : true }, message: ctxInfo.quotedMessage };
 }
 function getQuotedMsg(ctx) {
   if (ctx.quoted?.message) { const full = getQuotedFull(ctx); if (full) return full; return { key: ctx.mek.key, message: ctx.quoted.message }; }
@@ -34,7 +36,7 @@ tcmd({ pattern: 'sticker', alias: ['s'], desc: 'Image/video → sticker (reply o
     const buffer = await downloadMediaMessage(source, 'buffer', {});
     const sticker = new Sticker(buffer, { pack: getPack(), author: config.STICKER_AUTHOR || 'Dev Poundz', type: StickerTypes.FULL, quality: 60 });
     await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
-    await reply(detailsBox('🎨 STICKER DONE', [`✅ Sticker created ✅`, `🎨 Pack: ${getPack()}`, `👤 Author: ${config.STICKER_AUTHOR || 'Dev Poundz'}`, `📄 Type: FULL`])); 
+    await reply(detailsBox('🎨 STICKER DONE', [`✅ Sticker created ✅`, `🎨 Pack: ${getPack()}`, `👤 Author: ${config.STICKER_AUTHOR || 'Dev Poundz'}`, `📄 Type: FULL`]));
   });
 tcmd({ pattern: 'save', alias: ['savestatus', 'sv'], desc: 'Save status / image / video - reply to it', category: 'tools' },
   async ({ conn, mek, from, message, quoted, reply }) => {
@@ -87,12 +89,10 @@ tcmd({ pattern: 'toimg', alias: ['toimage'], desc: 'Sticker → image', category
     const buffer = await downloadMediaMessage(q, 'buffer', {});
     await conn.sendMessage(from, { image: buffer, caption: detailsBox('🖼️ CONVERTED', [`✅ Sticker → Image`, `📄 Type: Image (.jpg)`, `💾 Size: ${(buffer.length / 1024).toFixed(0)} KB`]) }, { quoted: mek });
   });
-tcmd({ pattern: 'tovideo', desc: 'Sticker → video', category: 'tools' },
-  async ({ conn, mek, from, quoted, reply }) => {
-    const q = getQuotedMsg({ mek, quoted, from });
-    if (!q?.message?.stickerMessage) return reply(detailsBox('🎥 TOVIDEO', [`❌ Reply to sticker with .tovideo`, `⌨️ Usage: Reply to sticker + .tovideo`]));
-    const buffer = await downloadMediaMessage(q, 'buffer', {});
-    await conn.sendMessage(from, { video: buffer, caption: detailsBox('🎥 CONVERTED', [`✅ Sticker → Video`, `📄 Type: Video (.mp4)`]) }, { quoted: mek });
+// ✅ FIX 2 - tovideo: WebP is NOT MP4, don't fake it
+tcmd({ pattern: 'tovideo', desc: 'Sticker → video (needs ffmpeg)', category: 'tools' },
+  async ({ reply }) => {
+    return reply(detailsBox('🎥 TOVIDEO', [`❌ Sticker → Video needs ffmpeg on server`, `💡 Use .toimg instead - Sticker → Image works ✅`, `⌨️ .toimg reply to sticker`]));
   });
 tcmd({ pattern: 'weather', desc: 'Weather for a place: .weather Harare', category: 'tools' },
   async ({ text, reply }) => {
@@ -145,7 +145,7 @@ tcmd({ pattern: 'translate', alias: ['trt'], desc: 'Translate: .translate en hel
   });
 tcmd({ pattern: 'shortlink', alias: ['short'], desc: 'Shorten link: .shortlink https://...', category: 'tools' },
   async ({ text, reply }) => {
-    if (!text || !text.startsWith('http')) return reply(detailsBox('🔗 SHORTLINK', [`⌨️ Usage: .shortlink https://example.com`])); 
+    if (!text || !text.startsWith('http')) return reply(detailsBox('🔗 SHORTLINK', [`⌨️ Usage: .shortlink https://example.com`]));
     try {
       const { data } = await axios.get(`https://is.gd/create.php?format=simple&url=${encodeURIComponent(text)}`, { timeout: 15000 });
       reply(detailsBox('🔗 SHORT LINK', [`🔗 Original: ${text}`, `✅ Short: ${data}`, `📄 Service: is.gd`]));
@@ -153,7 +153,7 @@ tcmd({ pattern: 'shortlink', alias: ['short'], desc: 'Shorten link: .shortlink h
   });
 tcmd({ pattern: 'screenshot', alias: ['ss'], desc: 'Screenshot website: .ss https://google.com', category: 'tools' },
   async ({ conn, mek, from, text, reply }) => {
-    if (!text || !text.startsWith('http')) return reply(detailsBox('📸 SCREENSHOT', [`⌨️ Usage: .ss https://google.com`])); 
+    if (!text || !text.startsWith('http')) return reply(detailsBox('📸 SCREENSHOT', [`⌨️ Usage: .ss https://google.com`]));
     const url = `https://image.thum.io/get/width/800/fullpage/${encodeURIComponent(text)}`;
     await conn.sendMessage(from, { image: { url }, caption: detailsBox('📸 SCREENSHOT', [`📸 Website: ${text}`, `📏 Size: 800px Full Page`, `📄 Type: Screenshot`]) }, { quoted: mek });
   });
@@ -178,7 +178,7 @@ tcmd({ pattern: 'enhance', desc: 'Enhance image - reply to image', category: 'to
   async ({ conn, mek, from, quoted, reply }) => {
     const q = getQuotedMsg({ mek, quoted, from });
     if (!q?.message?.imageMessage) return reply(detailsBox('✨ ENHANCE', [`❌ Reply to image with .enhance`, `⌨️ Usage: Reply to image + .enhance`]));
-    await reply(detailsBox('✨ ENHANCING', [`⏳ Enhancing...`, `✨ Brighter + Sharper + More colour`])); 
+    await reply(detailsBox('✨ ENHANCING', [`⏳ Enhancing...`, `✨ Brighter + Sharper + More colour`]));
     try {
       const buffer = await downloadMediaMessage(q, 'buffer', {});
       const out = await sharp(buffer).modulate({ brightness: 1.08, saturation: 1.25 }).sharpen().jpeg({ quality: 92 }).toBuffer();
@@ -189,25 +189,30 @@ tcmd({ pattern: 'ocr', desc: 'Read text from image - reply to image', category: 
   async ({ conn, mek, from, quoted, reply }) => {
     const q = getQuotedMsg({ mek, quoted, from });
     if (!q?.message?.imageMessage) return reply(detailsBox('📝 OCR', [`❌ Reply to image with .ocr`, `⌨️ Usage: Reply to image + .ocr`]));
-    await reply(detailsBox('📝 OCR', [`⏳ Reading text...`, `📸 Processing image...`])); 
+    await reply(detailsBox('📝 OCR', [`⏳ Reading text...`, `📸 Processing image...`]));
     try {
       const buffer = await downloadMediaMessage(q, 'buffer', {});
       const b64 = buffer.toString('base64');
       const { data } = await axios.post('https://api.ocr.space/parse/image', new URLSearchParams({ apikey: 'helloworld', base64Image: `data:image/jpeg;base64,${b64}`, language: 'eng', isOverlayRequired: 'false' }), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000 });
       const txt = data?.ParsedResults?.[0]?.ParsedText?.trim();
-      if (!txt) return reply(detailsBox('📝 OCR', [`❌ No text found in image`])); 
+      if (!txt) return reply(detailsBox('📝 OCR', [`❌ No text found in image`]));
       await reply(detailsBox('📝 OCR RESULT', [`📝 Text Found:`, ``, `${txt}`, ``, `📊 Chars: ${txt.length}`]));
     } catch { reply(detailsBox('📝 OCR', [`❌ OCR failed, try again`])); }
   });
+// ✅ FIX 3 - Emojimix correct Google URL + try both orders
 tcmd({ pattern: 'emojimix', desc: 'Mix 2 emojis: .emojimix 😂 + ❤️', category: 'tools' },
   async ({ conn, mek, from, text, reply }) => {
     const parts = text?.split('+').map(s => s.trim()).filter(Boolean);
     if (!parts || parts.length < 2) return reply(detailsBox('😂 EMOJIMIX', [`⌨️ Usage: .emojimix 😂 + ❤️`, `💡 Example: .emojimix 😂 + 😍`]));
     try {
-      const e1 = parts[0].codePointAt(0).toString(16);
-      const e2 = parts[1].codePointAt(0).toString(16);
-      const url = `https://www.gstatic.com/android/keyboard/emojikitchen/${e1}/${e1}_${e2}.png`;
-      const { data } = await axios.get(url, { responseType: 'arraybuffer', timeout: 15000 }).catch(() => ({ data: null }));
+      const u1 = 'u' + parts[0].codePointAt(0).toString(16);
+      const u2 = 'u' + parts[1].codePointAt(0).toString(16);
+      const urls = [
+        `https://www.gstatic.com/android/keyboard/emojikitchen/20231018/${u1}/${u1}_${u2}.png`,
+        `https://www.gstatic.com/android/keyboard/emojikitchen/20231018/${u2}/${u2}_${u1}.png`,
+      ];
+      let data = null;
+      for (const url of urls) { const r = await axios.get(url, { responseType: 'arraybuffer', timeout: 15000 }).catch(() => null); if (r?.data && r.data.length > 100) { data = r.data; break; } }
       if (!data) throw new Error('no mix');
       const sticker = new Sticker(Buffer.from(data), { pack: getPack(), author: 'Dev Poundz', type: StickerTypes.FULL, quality: 60 });
       await conn.sendMessage(from, { sticker: await sticker.toBuffer() }, { quoted: mek });
@@ -217,7 +222,7 @@ tcmd({ pattern: 'emojimix', desc: 'Mix 2 emojis: .emojimix 😂 + ❤️', categ
 tcmd({ pattern: 'currency', desc: 'Currency: .currency 100 USD ZWL', category: 'tools' },
   async ({ args, reply }) => {
     const amount = parseFloat(args[0]); const from = (args[1] || 'USD').toUpperCase(); const to = (args[2] || 'ZWL').toUpperCase();
-    if (!amount || !from || !to) return reply(detailsBox('💱 CURRENCY', [`⌨️ Usage: .currency 100 USD ZWL`])); 
+    if (!amount || !from || !to) return reply(detailsBox('💱 CURRENCY', [`⌨️ Usage: .currency 100 USD ZWL`]));
     try {
       const { data } = await axios.get(`https://open.er-api.com/v6/latest/${from}`, { timeout: 15000 });
       const rate = data.rates[to];
@@ -236,29 +241,30 @@ tcmd({ pattern: 'fact', desc: 'Random fact', category: 'tools' },
   async ({ reply }) => {
     try {
       const { data } = await axios.get('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en', { timeout: 10000 });
-      reply(detailsBox('🧠 RANDOM FACT', [`🧠 Fact: ${data.text}`, `🔗 Source: ${data.source || 'uselessfacts'}`])); 
+      reply(detailsBox('🧠 RANDOM FACT', [`🧠 Fact: ${data.text}`, `🔗 Source: ${data.source || 'uselessfacts'}`]));
     } catch { reply(detailsBox('🧠 RANDOM FACT', [`🧠 Fact: Zimbabwe has 16 official languages`])); }
   });
 tcmd({ pattern: 'age', desc: 'Calculate age: .age 2005-05-10', category: 'tools' },
   async ({ text, reply }) => {
-    if (!text) return reply(detailsBox('🎂 AGE', [`⌨️ Usage: .age 2005-05-10`, `💡 Format: YYYY-MM-DD`])); 
+    if (!text) return reply(detailsBox('🎂 AGE', [`⌨️ Usage: .age 2005-05-10`, `💡 Format: YYYY-MM-DD`]));
     const birth = new Date(text); if (isNaN(birth)) return reply(detailsBox('🎂 AGE', [`❌ Use YYYY-MM-DD`, `⌨️ You sent: ${text}`]));
     const now = new Date(); let age = now.getFullYear() - birth.getFullYear();
     if (now < new Date(now.getFullYear(), birth.getMonth(), birth.getDate())) age--;
-    reply(detailsBox('🎂 AGE CALCULATOR', [`🎂 Age: ${age} years`, `📅 Born: ${text}`, `📅 Today: ${now.toLocaleDateString('en-GB')}`, `💡 Days lived: ~${Math.floor((now - birth) / 86400000)} days`])); 
+    reply(detailsBox('🎂 AGE CALCULATOR', [`🎂 Age: ${age} years`, `📅 Born: ${text}`, `📅 Today: ${now.toLocaleDateString('en-GB')}`, `💡 Days lived: ~${Math.floor((now - birth) / 86400000)} days`]));
   });
 tcmd({ pattern: 'count', desc: 'Count characters: .count hello world', category: 'tools' },
   async ({ text, reply }) => {
-    if (!text) return reply(detailsBox('🔢 COUNT', [`⌨️ Usage: .count <text>`])); 
+    if (!text) return reply(detailsBox('🔢 COUNT', [`⌨️ Usage: .count <text>`]));
     reply(detailsBox('🔢 COUNT', [`🔢 Text: ${text}`, `🔢 Characters: ${text.length}`, `📝 Words: ${text.split(/\s+/).length}`, `🔢 No spaces: ${text.replace(/\s/g, '').length}`]));
   });
 tcmd({ pattern: 'reverse', desc: 'Reverse text: .reverse hello', category: 'tools' },
   async ({ text, reply }) => {
-    if (!text) return reply(detailsBox('🔄 REVERSE', [`⌨️ Usage: .reverse hello`])); 
+    if (!text) return reply(detailsBox('🔄 REVERSE', [`⌨️ Usage: .reverse hello`]));
     reply(detailsBox('🔄 REVERSE', [`🔄 Original: ${text}`, `✅ Reversed: ${text.split('').reverse().join('')}`]));
   });
 tcmd({ pattern: 'binary', desc: 'Text to binary: .binary hi', category: 'tools' },
   async ({ text, reply }) => {
-    if (!text) return reply(detailsBox('💻 BINARY', [`⌨️ Usage: .binary hi`])); 
-    reply(detailsBox('💻 BINARY', [`💻 Original: ${text}`, `✅ Binary: ${text.split('').map(c => c.charCodeAt(0).toString(2).padStart(8, '0')).join(' ')}`, `📊 Chars: ${text.length}`])); 
+    if (!text) return reply(detailsBox('💻 BINARY', [`⌨️ Usage: .binary hi`]));
+    reply(detailsBox('💻 BINARY', [`💻 Original: ${text}`, `✅ Binary: ${text.split('').map(c => c.charCodeAt(0).toString(2).padStart(8, '0')).join(' ')}`, `📊 Chars: ${text.length}`]));
   });
+console.log('[POUNDZ] plugins/tools/tools.js loaded - FIXED - tovideo + emojimix + quoted fromMe');
