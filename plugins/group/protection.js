@@ -1,18 +1,22 @@
-// plugins/group/protection.js - FIXED - antilink + antibug + antiforeign + antidelete BOTH + antispam
+// plugins/group/protection.js - FULL - FIXED
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
-const { cmd, onMessage, onGroupUpdate } = require('../lib/registry');
-const settings = require('../lib/settings');
-const config = require('../config');
-const { num, LINK_RE } = require('../lib/utils');
+const registry = require('../../lib/registry');
+const settings = require('../../lib/settings');
+const config = require('../../config');
+const { num, LINK_RE } = require('../../lib/utils');
+// FIX: map old API -> new registry API
+function cmd(opts, fn) {
+  registry.command({ name: opts.pattern, aliases: opts.alias || [], desc: opts.desc || '', owner: opts.owner || false, group: opts.group || false, admin: opts.admin || false, run: fn });
+}
+function onMessage(fn) { if (registry.messageHooks) registry.messageHooks.push(fn); }
+function onGroupUpdate(fn) { if (registry.groupHandlers) registry.groupHandlers.push(fn); }
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const isOwnerCtx = (ctx) => ctx.isOwner === true || ctx.mek?.key?.fromMe;
-// ✅ FIXED - Fresh regex each time, no lastIndex bug
 const hasLink = (s) => { const re = new RegExp(LINK_RE.source, LINK_RE.flags.replace('g','')); return re.test(s || ''); };
-// ✅ FIXED - Mode normalizer: true / 'on' / 'delete' all = delete mode
 const normMode = (m) => { if (m === true || m === 'on' || m === 'true' || m === 1) return 'delete'; if (!m || m === 'off' || m === false || m === 'false') return null; return String(m).toLowerCase(); };
 
-cmd({ pattern: 'antilink', desc: 'Antilink on/warn/kick/off - per-group', category: 'group', group: true, admin: true }, async ({ from, args, reply, isOwner }) => {
+cmd({ pattern: 'antilink', desc: 'Antilink on/warn/kick/off', category: 'group', group: true, admin: true }, async ({ from, args, reply }) => {
   const v = (args[0] || '').toLowerCase();
   if (!['on', 'warn', 'kick', 'off'].includes(v)) return reply(detailsBox('🔗 ANTILINK', [`📊 Current: ${settings.get(`antilink_${from}`) || settings.get('antilink') || 'off'}`, `⌨️ Usage: .antilink on / warn / kick / off`, `👥 Group ID: ${from}`]));
   settings.set(`antilink_${from}`, v === 'on' ? 'delete' : v);
@@ -32,8 +36,6 @@ cmd({ pattern: 'antiforeign', desc: 'Antiforeign on/kick/off', category: 'settin
   settings.set('antiforeign', v === 'on' ? 'warn' : v);
   return reply(detailsBox('🌍 ANTIFOREIGN CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `🌍 Foreign numbers will be ${v === 'kick' ? 'removed' : v === 'off' ? 'allowed' : 'warned'}`]));
 });
-
-// ---------- anti-link ----------
 onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   if (!isGroup || mek.key.fromMe) return;
   if (isAdmin || isOwner) return;
@@ -51,8 +53,6 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
     await conn.sendMessage(from, { text: detailsBox('🚫 ANTILINK - DELETED', [`🚫 User: @${num(sender)}`, `❌ Reason: Link deleted`, `🛡️ Action: Message deleted - antilink ON`]), mentions: [sender] });
   }
 });
-
-// ---------- anti-tag ----------
 onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sender, message }) => {
   if (!isGroup || mek.key.fromMe) return;
   if (isAdmin || isOwner || !isBotAdmin) return;
@@ -63,8 +63,6 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
     await conn.sendMessage(from, { text: detailsBox('🏷️ ANTITAG - BLOCKED', [`🏷️ User: @${num(sender)}`, `📊 Tagged: ${mentioned.length} people`, `❌ Reason: Mass-tag blocked`, `🛡️ Action: Message deleted`]), mentions: [sender] });
   }
 });
-
-// ---------- anti-badword ----------
 const BAD = ['fuck', 'shit', 'bitch', 'porn', 'xxx', 'dick', 'pussy', 'fuck you', 'motherfucker'];
 onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   if (!isGroup || mek.key.fromMe) return;
@@ -81,14 +79,11 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
     await conn.sendMessage(from, { text: detailsBox('🤬 ANTIBADWORD - DELETED', [`🤬 User: @${num(sender)}`, `❌ Reason: Bad word`, `🛡️ Action: Message deleted`]), mentions: [sender] });
   }
 });
-
-// ---------- anti-delete ----------
 const cache = new Map();
 const MAX_CACHE = 500;
 onMessage(async ({ conn, mek, message, from, sender, isGroup }) => {
   const modeRaw = settings.get('antidelete');
   const mode = modeRaw === true || modeRaw === 'on' ? 'both' : modeRaw;
-  // ✅ FIXED - Check protocolMessage in ORIGINAL mek.message, not unwrapped ctx.message
   const proto = mek?.message?.protocolMessage || mek?.message?.ephemeralMessage?.message?.protocolMessage;
   if (proto && proto.type === 0) {
     if (!mode || mode === 'off' || mode === false) return;
@@ -108,7 +103,6 @@ onMessage(async ({ conn, mek, message, from, sender, isGroup }) => {
       if (text) { for (const target of targets) { await conn.sendMessage(target, { text: header + text, mentions }).catch(() => {}); } return; }
       const kind = ['imageMessage', 'videoMessage', 'audioMessage', 'stickerMessage', 'documentMessage'].find((k) => m[k]);
       if (!kind) return;
-      // ✅ FIXED - downloadMediaMessage needs full mek-like object
       const buffer = await downloadMediaMessage({ key: old.key, message: m }, 'buffer', {}).catch(() => null);
       if (!buffer) return;
       const field = kind.replace('Message', '');
@@ -126,12 +120,9 @@ onMessage(async ({ conn, mek, message, from, sender, isGroup }) => {
   if (mek.key.fromMe) return;
   const b = message?.conversation || message?.extendedTextMessage?.text || '';
   if (b.includes('Powered by') && b.includes('POUNDZ-MD')) return;
-  // ✅ FIXED - Store ORIGINAL message (mek.message) not unwrapped, so media can be downloaded later
   cache.set(mek.key.id, { key: mek.key, message: mek.message, from, sender });
   if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
 });
-
-// ---------- antibug ----------
 const bugCache = new Map();
 onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin, sender, message }) => {
   const mode = normMode(settings.get('antibug')) || settings.get('antibug');
@@ -160,11 +151,8 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
     if (count >= 3 && mode === 'block') await conn.updateBlockStatus(sender, 'block').catch(() => {});
   }
 });
-
-// ---------- antiforeign ----------
 const ALLOWED_CODES = ['263', '27', '260', '267', '258', '254', '255', '256', '234', '91', '44', '1'];
 const isAllowedNumber = (number) => {
-  // ✅ FIXED - Longest code first, and '1' must be exactly 11 digits (USA 1 + 10)
   for (const c of ALLOWED_CODES) {
     if (c === '1') { if (number.startsWith('1') && number.length === 11) return true; continue; }
     if (number.startsWith(c)) return true;
@@ -198,13 +186,10 @@ onGroupUpdate(async (conn, { id, participants, action }) => {
     await conn.sendMessage(id, { text: detailsBox('🌍 ANTIFOREIGN - REMOVED ON JOIN', [`🌍 User: @${number}`, `📱 Number: +${number}`, `❌ Reason: Foreign number`, `🛡️ Action: Removed on join`]), mentions: [jid] }).catch(() => {});
   }
 });
-
-// ---------- antispam ----------
 const spamCache = new Map();
 onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   const rawMode = settings.get('antispam');
   const mode = normMode(rawMode);
-  // ✅ FIXED - .antispam on saves true, treat true as 'warn' (delete + warn), not off
   if (!rawMode || rawMode === 'off' || rawMode === false) return;
   if (mek.key.fromMe) return;
   if (isOwner || isAdmin) return;
@@ -224,4 +209,4 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
     }
   }
 });
-console.log('[POUNDZ] plugins/group/protection.js loaded - FIXED - antilink regex + antispam boolean + antidelete cache + antiforeign 1');
+console.log('[POUNDZ] plugins/group/protection.js loaded - FIXED');
