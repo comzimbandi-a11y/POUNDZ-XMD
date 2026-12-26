@@ -1,8 +1,17 @@
-// plugins/general/main.js - FIXED PATHS + COMPLETE
+// plugins/general/main.js - FIXED - FULL
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
-const { cmd, commands } = require('../../lib/registry');
+const registry = require('../../lib/registry');
+const commands = registry.commands;
+// FIX: map old cmd(pattern) -> new registry.command(name)
+function cmd(opts, fn) {
+  registry.command({
+    name: opts.pattern, aliases: opts.alias || [], desc: opts.desc || '',
+    owner: opts.owner || false, group: opts.group || false, admin: opts.admin || false,
+    run: fn
+  });
+}
 const config = require('../../config');
 const settings = require('../../lib/settings');
 const { runtime, num } = require('../../lib/utils');
@@ -104,7 +113,7 @@ async function handleHidden(conn, mek) { return false; }
 async function handleChatbot(conn, mek) { return false; }
 function buildMenu(catFilter) {
   const byCat = {};
-  for (const c of commands) { const cat = (c.category || 'general').toLowerCase(); if (catFilter && cat !== catFilter) continue; if (!byCat[cat]) byCat[cat] = []; byCat[cat].push(c.pattern); }
+  for (const c of commands) { const cat = (c.category || 'general').toLowerCase(); if (catFilter && cat !== catFilter) continue; if (!byCat[cat]) byCat[cat] = []; byCat[cat].push(c.name || c.pattern); }
   return byCat;
 }
 function getSpeedLabel(total) {
