@@ -7,7 +7,6 @@ const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLat
 const config = require('./config');
 const settings = require('./lib/settings');
 const registry = require('./lib/registry');
-// ✅ FIX - Import runtime from utils, delete local runtime() below
 const { num, unwrap, getBody, getQuoted, runtime } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
@@ -24,7 +23,6 @@ const HOST = detectHost();
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
-// ✅ FIX - Deleted local function runtime() - use utils runtime() (handles days)
 process.on('uncaughtException', (e) => console.log('[POUNDZ] Uncaught (bot stays online):', e.message));
 process.on('unhandledRejection', (e) => console.log('[POUNDZ] Unhandled rejection (bot stays online):', e?.message || e));
 const pluginDir = path.join(__dirname, 'plugins');
