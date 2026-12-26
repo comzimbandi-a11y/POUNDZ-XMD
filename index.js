@@ -44,7 +44,7 @@ function loadPlugins(dir) {
 loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
 let mainHandler = null;
-try { mainHandler = require('./plugins/general/main'); } catch (e) { console.log('[POUNDZ] main.js handler not loaded:', e.message); }
+try { mainHandler = require('./plugins/main'); } catch (e) { try { mainHandler = require('./plugins/general/main'); } catch (e2) { console.log('[POUNDZ] main.js handler not loaded:', e2.message); } }
 const metaCache = new Map();
 async function getGroupMeta(conn, jid) { const hit = metaCache.get(jid); if (hit && Date.now() - hit.t < 60_000) return hit.data; const data = await conn.groupMetadata(jid).catch(() => null); if (data) metaCache.set(jid, { t: Date.now(), data }); return data; }
 function sameUser(p, jid) { const n = num(jid); return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n); }
