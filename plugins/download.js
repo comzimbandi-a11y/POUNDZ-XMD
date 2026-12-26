@@ -1,8 +1,7 @@
-// plugins/download/download.js - FINAL - POUNDZ + KHAN APIs - All Downloads Fixed
+// plugins/download/download.js - FINAL - KHAN APIs PRIMARY + DavidCyril BACKUP
 const axios = require('axios');
 const { cmd } = require('../lib/registry');
 const { num } = require('../lib/utils');
-
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const clean = (s) => String(s || 'file').replace(/[\\/:*?"<>|]/g, '').slice(0, 60) || 'file';
 const fmtSize = (b) => !b ? 'N/A' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(0) + ' KB';
@@ -12,15 +11,9 @@ const extractUrl = (s) => { const m = String(s || '').match(/https?:\/\/[^\s]+/i
 const getLink = (ctx) => extractUrl(getText(ctx));
 const getJid = (ctx) => ctx.from || ctx.mek?.key?.remoteJid;
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg || 'timeout')), ms))]);
+async function buf(u) { try { const { data } = await axios.get(u, { responseType: 'arraybuffer', timeout: 90000, maxContentLength: 200 * 1024 * 1024, headers: { 'User-Agent': 'Mozilla/5.0' } }); return Buffer.from(data); } catch { return null; } }
 
-async function buf(u) {
-  try {
-    const { data } = await axios.get(u, { responseType: 'arraybuffer', timeout: 90000, maxContentLength: 200 * 1024 * 1024, headers: { 'User-Agent': 'Mozilla/5.0' } });
-    return Buffer.from(data);
-  } catch { return null; }
-}
-
-// ===== APIS - POUNDZ + KHAN =====
+// ✅ KHAN PRIMARY, DAVID BACKUP
 const DAVID = 'https://apis.davidcyril.tech';
 const DAVID2 = 'https://apis.davidcyril.name.ng';
 const KEITH = 'https://apis-keith.vercel.app';
@@ -33,8 +26,7 @@ async function getJson(urls, timeout = 30000) {
   for (const u of list) {
     try {
       const { data } = await axios.get(u, { timeout, headers: { 'User-Agent': 'Mozilla/5.0' } });
-      if (!data) continue;
-      if (data.error) continue;
+      if (!data || data.error) continue;
       const has = data.result || data.data || data.download || data.url || data.status === true || data.success === true;
       if (has) return data;
       return data;
@@ -42,7 +34,6 @@ async function getJson(urls, timeout = 30000) {
   }
   return null;
 }
-
 const pickDl = (d) => {
   if (!d) return null;
   if (typeof d === 'string' && d.startsWith('http')) return d;
@@ -52,7 +43,6 @@ const pickDl = (d) => {
   return r?.download_url || r?.downloadUrl || r?.download || r?.apk || r?.apk_url || r?.url || r?.link || r?.dl || r?.video || r?.play || r?.wmplay || r?.music || r?.audio || r?.hd || r?.sd || r?.media?.video_url_hd || r?.media?.video_url_sd || r?.media?.url || null;
 };
 const pickFirst = (d) => { const r = d?.result || d?.data || []; return Array.isArray(r) ? r[0] : r; };
-
 async function getYt(q) {
   const d = await getJson([`${DAVID}/search/youtube?query=${encodeURIComponent(q)}`, `${DAVID2}/search/youtube?query=${encodeURIComponent(q)}`]);
   const v = pickFirst(d);
@@ -60,90 +50,80 @@ async function getYt(q) {
   const url = v.url || v.link || (v.id ? `https://www.youtube.com/watch?v=${v.id}` : null);
   return { title: v.title, url, channel: v.author || v.channel || 'Unknown', duration: v.duration || '', views: v.views || '' };
 }
-
+// ✅ PLAY - Keith FIRST
 async function getYtMp3(url) {
-  let d = await getJson([`${DAVID}/download/ytmp3?url=${encodeURIComponent(url)}`, `${DAVID2}/download/ytmp3?url=${encodeURIComponent(url)}`], 40000);
-  let dl = pickDl(d);
+  let d = await getJson(`${KEITH}/download/dlmp3?url=${encodeURIComponent(url)}`, 40000);
+  let dl = d?.result?.data?.downloadUrl || pickDl(d);
+  if (dl) return { dl, api: 'Keith (KHAN)' };
+  console.log('[POUNDZ] Keith down, trying DavidCyril...');
+  d = await getJson([`${DAVID}/download/ytmp3?url=${encodeURIComponent(url)}`, `${DAVID2}/download/ytmp3?url=${encodeURIComponent(url)}`], 40000);
+  dl = pickDl(d);
   if (dl) return { dl, api: 'DavidCyril' };
-  console.log('[POUNDZ] MP3 DavidCyril down, trying Keith...');
-  d = await getJson(`${KEITH}/download/dlmp3?url=${encodeURIComponent(url)}`, 40000);
-  dl = d?.result?.data?.downloadUrl || pickDl(d);
-  if (dl) return { dl, api: 'Keith' };
   return { dl: null, api: 'None' };
 }
-
+// ✅ VIDEO - GTech FIRST
 async function getYtMp4(url) {
-  let d = await getJson([`${DAVID}/download/ytmp4?url=${encodeURIComponent(url)}`, `${DAVID2}/download/ytmp4?url=${encodeURIComponent(url)}`], 40000);
-  let dl = pickDl(d);
+  let d = await getJson(`${GTECH}/api/video/yt?apikey=APIKEY&url=${encodeURIComponent(url)}`, 40000);
+  let dl = d?.result?.media?.video_url_hd || d?.result?.media?.video_url_sd || pickDl(d);
+  if (dl) return { dl, api: 'GTech (KHAN)' };
+  console.log('[POUNDZ] GTech down, trying DavidCyril...');
+  d = await getJson([`${DAVID}/download/ytmp4?url=${encodeURIComponent(url)}`, `${DAVID2}/download/ytmp4?url=${encodeURIComponent(url)}`], 40000);
+  dl = pickDl(d);
   if (dl) return { dl, api: 'DavidCyril' };
-  console.log('[POUNDZ] MP4 DavidCyril down, trying GTech...');
-  d = await getJson(`${GTECH}/api/video/yt?apikey=APIKEY&url=${encodeURIComponent(url)}`, 40000);
-  dl = d?.result?.media?.video_url_hd || d?.result?.media?.video_url_sd || pickDl(d);
-  if (dl) return { dl, api: 'GTech' };
   return { dl: null, api: 'None' };
 }
-
+// ✅ TIKTOK - Delirius FIRST
 async function dlTikTok(url) {
-  let d = await getJson([`${DAVID}/download/tiktokv2?url=${encodeURIComponent(url)}`, `${DAVID2}/download/tiktok?url=${encodeURIComponent(url)}`], 30000);
+  let d = await getJson(`${DELIRIUS}/download/tiktok?url=${encodeURIComponent(url)}`, 30000);
   let r = d?.result || d?.data || {};
-  let video = r.video || r.play || r.wmplay || r.no_watermark || pickDl(d);
-  let audio = r.music || r.audio || null;
-  if (video) return { video, audio, data: { title: r.title, author: r.author?.nickname || r.author }, api: 'DavidCyril' };
-  console.log('[POUNDZ] TikTok DavidCyril down, trying Delirius...');
-  d = await getJson(`${DELIRIUS}/download/tiktok?url=${encodeURIComponent(url)}`, 30000);
-  r = d?.result || d?.data || {};
   let delVideo = null;
   if (Array.isArray(r?.meta?.media)) { const vid = r.meta.media.find(m => m.type === 'video'); delVideo = vid?.url; }
-  video = delVideo || r.video || pickDl(d);
-  if (video) return { video, audio: r.music || null, data: { title: r.title, author: r.author?.nickname || r.author }, api: 'Delirius' };
+  let video = delVideo || r.video || pickDl(d);
+  if (video) return { video, audio: r.music || null, data: { title: r.title, author: r.author?.nickname || r.author }, api: 'Delirius (KHAN)' };
+  console.log('[POUNDZ] Delirius down, trying DavidCyril...');
+  d = await getJson([`${DAVID}/download/tiktokv2?url=${encodeURIComponent(url)}`, `${DAVID2}/download/tiktok?url=${encodeURIComponent(url)}`], 30000);
+  r = d?.result || d?.data || {};
+  video = r.video || r.play || r.wmplay || r.no_watermark || pickDl(d);
+  if (video) return { video, audio: r.music || r.audio || null, data: { title: r.title, author: r.author?.nickname || r.author }, api: 'DavidCyril' };
   return { video: null, audio: null, data: {}, api: 'None' };
 }
-
+// ✅ FB - Delirius FIRST
 async function dlFacebook(url) {
   const cleanFb = url.split('?')[0];
-  let d = await getJson([`${DAVID}/download/facebook?url=${encodeURIComponent(cleanFb)}`, `${DAVID2}/download/facebook?url=${encodeURIComponent(cleanFb)}`], 30000);
+  let d = await getJson(`${DELIRIUS}/download/facebook?url=${encodeURIComponent(cleanFb)}`, 30000);
   let dl = pickDl(d);
   if (dl) return dl;
-  d = await getJson(`${DELIRIUS}/download/facebook?url=${encodeURIComponent(cleanFb)}`, 30000);
+  d = await getJson([`${DAVID}/download/facebook?url=${encodeURIComponent(cleanFb)}`, `${DAVID2}/download/facebook?url=${encodeURIComponent(cleanFb)}`], 30000);
   return pickDl(d);
 }
-
+// ✅ IG - Aswin FIRST
 async function dlInstagram(url) {
-  let d = await getJson([`${DAVID}/download/instagram?url=${encodeURIComponent(url)}`, `${DAVID2}/download/instagram?url=${encodeURIComponent(url)}`], 30000);
-  let dl = pickDl(d);
-  if (dl) return dl;
-  console.log('[POUNDZ] IG DavidCyril down, trying Aswin...');
-  d = await getJson(`${ASWIN}/api/downloader/igdl?url=${encodeURIComponent(url)}`, 30000);
+  let d = await getJson(`${ASWIN}/api/downloader/igdl?url=${encodeURIComponent(url)}`, 30000);
   if (Array.isArray(d?.result?.data) && d.result.data[0]?.url) return d.result.data[0].url;
   if (Array.isArray(d?.data) && d.data[0]?.url) return d.data[0].url;
+  let dl = pickDl(d);
+  if (dl) return dl;
+  console.log('[POUNDZ] Aswin down, trying DavidCyril...');
+  d = await getJson([`${DAVID}/download/instagram?url=${encodeURIComponent(url)}`, `${DAVID2}/download/instagram?url=${encodeURIComponent(url)}`], 30000);
   return pickDl(d);
 }
-
 async function dlApk(q) {
   const lower = q.toLowerCase().trim();
   if (lower === 'whatsapp' || lower === 'whatsapp business' || lower === 'wa') return { dl: null, name: q, size: '', isPlayStoreOnly: true };
-  const d = await getJson([
-    `${DAVID}/download/apk?query=${encodeURIComponent(q)}`,
-    `${DAVID}/download/apk?appName=${encodeURIComponent(q)}`,
-    `${DAVID2}/download/apk?query=${encodeURIComponent(q)}`,
-    `https://api.vreden.my.id/api/apk?query=${encodeURIComponent(q)}`
-  ], 30000);
+  const d = await getJson([`${DAVID}/download/apk?query=${encodeURIComponent(q)}`, `${DAVID}/download/apk?appName=${encodeURIComponent(q)}`, `${DAVID2}/download/apk?query=${encodeURIComponent(q)}`, `https://api.vreden.my.id/api/apk?query=${encodeURIComponent(q)}`], 30000);
   const dl = pickDl(d);
   const r = d?.result || d?.data || {};
   const first = Array.isArray(r) ? r[0] : r;
   return { dl, name: first?.name || first?.title || first?.appName || q, size: first?.size || '' };
 }
-
 async function sendFile(conn, jid, mek, f, dl, opts, caption) {
   if (f && f.length > 1000) { await conn.sendMessage(jid, { ...opts, caption }, { quoted: mek }); return true; }
   if (dl) { await conn.sendMessage(jid, { text: `${caption}\n\n📥 Direct Download:\n${dl}` }, { quoted: mek }); return true; }
   return false;
 }
-
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const safeDl = (fn) => async (ctx) => { try { await fn(ctx); } catch (e) { console.log('[POUNDZ] download failed:', e.message); try { await ctx.reply(detailsBox('❌ DOWNLOAD FAILED', [`❌ Error: ${e.message}`, `⚠️ All APIs down - Try .apistatus`, `🔁 Try again in 1 min`])); } catch {} } };
 
-// ===== .dl UNIVERSAL =====
 cmd({ pattern: 'dl', alias: ['download', 'dlall'], desc: 'Universal downloader', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const link = getLink(ctx); const jid = getJid(ctx);
   if (!link || !link.startsWith('http')) return reply(`*POUNDZ-MD* ✨\n\nDrop a link\nUsage: .dl <tiktok / fb / ig / youtube link>${FOOT}`);
@@ -184,8 +164,7 @@ cmd({ pattern: 'dl', alias: ['download', 'dlall'], desc: 'Universal downloader',
   return reply(`I don't know this link\nSupported: TikTok / Facebook / Instagram / YouTube${FOOT}`);
 }));
 
-// ===== .play =====
-cmd({ pattern: 'play', alias: ['mp3', 'ytmp3'], desc: 'Play audio doc', category: 'download' }, safeDl(async (ctx) => {
+cmd({ pattern: 'play', alias: ['mp3', 'ytmp3'], desc: 'Play audio - Keith (KHAN) primary', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply(`Usage: .play Faded${FOOT}`);
   await reply(`⏳ *Searching:* ${text}\n⏳ *Downloading audio doc...*${FOOT}`);
@@ -202,8 +181,7 @@ cmd({ pattern: 'play', alias: ['mp3', 'ytmp3'], desc: 'Play audio doc', category
   await conn.sendMessage(jid, { text: cap + `\n\n📥 Direct Download:\n${dl}` }, { quoted: mek });
 }));
 
-// ===== .song =====
-cmd({ pattern: 'song', alias: ['songaudio'], desc: 'Song audio', category: 'download' }, safeDl(async (ctx) => {
+cmd({ pattern: 'song', alias: ['songaudio'], desc: 'Song audio - Keith primary', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply(`Usage: .song Faded${FOOT}`);
   await reply(`⏳ *Searching:* ${text}\n⏳ *Downloading audio...*${FOOT}`);
@@ -219,8 +197,7 @@ cmd({ pattern: 'song', alias: ['songaudio'], desc: 'Song audio', category: 'down
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
 }));
 
-// ===== .video =====
-cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video', category: 'download' }, safeDl(async (ctx) => {
+cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video - GTech (KHAN) primary', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply(`Usage: .video Faded${FOOT}`);
   await reply(`⏳ *Searching:* ${text}\n⏳ *Downloading video...*${FOOT}`);
@@ -237,7 +214,6 @@ cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytmp4'], desc: 'Video', category:
   await conn.sendMessage(jid, { text: cap + `\n\n📥 Direct Download:\n${dl}` }, { quoted: mek });
 }));
 
-// ===== .apk =====
 cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc: 'APK', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getText(ctx); const jid = getJid(ctx);
   if (!text) return reply(`Usage: .apk YouTube\n.apk TikTok\n.apk Instagram${FOOT}`);
@@ -251,7 +227,6 @@ cmd({ pattern: 'apk', alias: ['app', 'playstore', 'application', 'apkdl'], desc:
   await conn.sendMessage(jid, { text: cap + `\n\n📥 Direct Download:\n${dl}` }, { quoted: mek });
 }));
 
-// ===== .fb =====
 cmd({ pattern: 'fb', desc: 'Facebook video', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .fb <link>${FOOT}`);
@@ -262,7 +237,6 @@ cmd({ pattern: 'fb', desc: 'Facebook video', category: 'download' }, safeDl(asyn
   await conn.sendMessage(jid, { text: `📘 Facebook Video\n\n📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
 }));
 
-// ===== .facebook =====
 cmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .facebook <link>${FOOT}`);
@@ -273,8 +247,7 @@ cmd({ pattern: 'facebook', desc: 'Facebook audio', category: 'download' }, safeD
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
 }));
 
-// ===== .tiktok =====
-cmd({ pattern: 'tiktok', alias: ['tt', 'ttdl', 'tiktokvideo'], desc: 'TikTok video', category: 'download' }, safeDl(async (ctx) => {
+cmd({ pattern: 'tiktok', alias: ['tt', 'ttdl', 'tiktokvideo'], desc: 'TikTok - Delirius (KHAN) primary', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .tiktok <link>${FOOT}`);
   const { video, data, api } = await dlTikTok(text);
@@ -284,7 +257,6 @@ cmd({ pattern: 'tiktok', alias: ['tt', 'ttdl', 'tiktokvideo'], desc: 'TikTok vid
   await conn.sendMessage(jid, { text: `🎵 TikTok\n\n📥 Direct Download:\n${video}${FOOT}` }, { quoted: mek });
 }));
 
-// ===== .tiktokaudio =====
 cmd({ pattern: 'tiktokaudio', alias: ['ttaudio', 'ttmp3', 'tiktokmp3'], desc: 'TikTok audio', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .tiktokaudio <link>${FOOT}`);
@@ -295,8 +267,7 @@ cmd({ pattern: 'tiktokaudio', alias: ['ttaudio', 'ttmp3', 'tiktokmp3'], desc: 'T
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${audio}${FOOT}` }, { quoted: mek });
 }));
 
-// ===== .insta =====
-cmd({ pattern: 'insta', desc: 'Instagram video', category: 'download' }, safeDl(async (ctx) => {
+cmd({ pattern: 'insta', desc: 'Instagram - Aswin (KHAN) primary', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .insta <link>${FOOT}`);
   const dl = await withTimeout(dlInstagram(text), 30000, 'ig timeout');
@@ -306,7 +277,6 @@ cmd({ pattern: 'insta', desc: 'Instagram video', category: 'download' }, safeDl(
   await conn.sendMessage(jid, { text: `📸 Instagram\n\n📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
 }));
 
-// ===== .ig =====
 cmd({ pattern: 'ig', desc: 'Instagram audio', category: 'download' }, safeDl(async (ctx) => {
   const { conn, mek, reply } = ctx; const text = getLink(ctx); const jid = getJid(ctx);
   if (!text || !text.startsWith('http')) return reply(`Usage: .ig <link>${FOOT}`);
@@ -317,12 +287,10 @@ cmd({ pattern: 'ig', desc: 'Instagram audio', category: 'download' }, safeDl(asy
   await conn.sendMessage(jid, { text: `📥 Direct Download:\n${dl}${FOOT}` }, { quoted: mek });
 }));
 
-// ===== .yts =====
 cmd({ pattern: 'yts', alias: ['ytsearch'], desc: 'YouTube search', category: 'download' }, safeDl(async (ctx) => {
   const { reply } = ctx; const text = getText(ctx);
   if (!text) return reply(`Usage: .yts faded${FOOT}`);
   const v = await getYt(text);
   return reply(detailsBox('🔍 YT SEARCH', [`🎵 Title: ${clean(v.title)}`, `👤 Author: ${v.channel}`, `⏱ Duration: ${fmtDur(v.duration)}`, `👁 Views: ${v.views || 'N/A'}`, `🔗 ${v.url}`]));
 }));
-
-console.log('[POUNDZ] plugins/download/download.js loaded - FINAL - POUNDZ + KHAN APIs');
+console.log('[POUNDZ] plugins/download/download.js loaded - KHAN APIs PRIMARY + DavidCyril BACKUP');
