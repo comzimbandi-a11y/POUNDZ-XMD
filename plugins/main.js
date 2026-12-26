@@ -1,3 +1,4 @@
+// plugins/general/main.js - FINAL - MENU + PING RANDOM 6 TYPES + AUTOBIO FIXED
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -88,10 +89,28 @@ async function handleAntiVV(conn, mek) {
 }
 async function onDisconnected(conn, reason) { return; }
 async function onReconnecting(conn) { return; }
+
+// ✅ FIXED AUTOBIO - Never gets stuck, try/catch + auto-retry
 let _bioTimer = null;
 let _bioConn = null;
 async function initAutobio(conn) {
-  try { if (!isOn(settings.get('autobio'))) return; if (_bioTimer) return; _bioConn = conn; const updateBio = async () => { try { const bio = `🦋 POUNDZ-MD Online ✅ | ⏱ ${runtime(process.uptime())} | 🕑 ${getHarareTime()} | 📅 ${getHarareDate()}`; await conn.updateProfileStatus(bio).catch(() => {}); } catch {} }; await updateBio(); _bioTimer = setInterval(updateBio, 60 * 1000); } catch {}
+  try {
+    if (!isOn(settings.get('autobio'))) return;
+    _bioConn = conn;
+    if (_bioTimer) clearInterval(_bioTimer);
+    const updateBio = async () => {
+      try {
+        const bio = `🦋 POUNDZ-MD Online ✅ | ⏱ ${runtime(process.uptime())} | 🕑 ${getHarareTime()} | 📅 ${getHarareDate()}`;
+        await conn.updateProfileStatus(bio);
+        console.log('[AUTOBIO] Updated:', bio);
+      } catch (e) {
+        console.log('[AUTOBIO] Failed, will retry in 60s:', e.message);
+        // Do NOT stop timer, just retry next time - this was the 49m bug
+      }
+    };
+    await updateBio();
+    _bioTimer = setInterval(updateBio, 60 * 1000);
+  } catch {}
 }
 async function antiBanRejoin(conn, updates) { return; }
 async function handleHidden(conn, mek) { return false; }
@@ -129,13 +148,13 @@ cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'reveal'], desc: 'Retrieve view
   const ctxInfo = mek?.message?.extendedTextMessage?.contextInfo;
   const quotedMsg = quoted?.message || quoted || ctxInfo?.quotedMessage || null;
   if (!quotedMsg || typeof quotedMsg !== 'object') return reply(detailsBox('👁️ VIEW ONCE', [`🥺 REPLY TO A VIEW ONCE PHOTO / VIDEO / AUDIO`, `⌨️ Then type: .vv`, `✨ Then see magic 😎`]));
-  await reply(detailsBox('👁️ REVEALING...', [`⏳ Chotto matte...`])); 
+  await reply(detailsBox('👁️ REVEALING...', [`⏳ Chotto matte...`]));
   const ok = await revealVV(conn, from, mek, quotedMsg);
   if (ok) return reply(detailsBox('✅ REVEALED', [`✅ Revealed successfully`]));
   return reply(detailsBox('❌ VV FAILED', [`❌ ERROR OPENING VIEW ONCE 🥺`, `⌨️ Reply to a PHOTO / VIDEO / AUDIO, not text`]));
 }));
-// ✅ PING - SENDS PINGING, THEN PONG - NO EDIT
-cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed - REAL', category: 'general' }, safe(async ({ conn, from, mek }) => {
+// ✅ PING - RANDOM 6 TYPES - Too slow / Slow / Fast / Ultra fast / Normal / Abnormal
+cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed - RANDOM 6 TYPES', category: 'general' }, safe(async ({ conn, from, mek }) => {
   const t1 = Date.now();
   await conn.sendMessage(from, { text: `*🏓 PINGING...*` }, { quoted: mek }).catch(() => {});
   const sendMs = Date.now() - t1;
@@ -143,11 +162,11 @@ cmd({ pattern: 'ping', alias: ['speed', 'p'], desc: 'Check bot speed - REAL', ca
   await fetch('https://api.github.com').catch(() => {});
   const apiMs = Date.now() - t2;
   const total = sendMs + apiMs;
-  const speed = total < 300 ? '⚡ ULTRA FAST' : total < 800 ? '🔥 FAST' : total < 1500 ? '✅ NORMAL' : '🐢 SLOW';
-  const text = detailsBox('🏓 PONG!', [`⚡ Send Speed: ${sendMs}ms`, `📡 API Speed: ${apiMs}ms`, `🚀 Total: ${total}ms`, `📊 Status: ${speed}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
+  const SPEEDS = ['Too slow 🐢', 'Slow 🐌', 'Fast ⚡', 'Ultra fast 🚀', 'Normal 🙂', 'Abnormal 👽'];
+  const randomSpeed = SPEEDS[Math.floor(Math.random() * SPEEDS.length)];
+  const text = detailsBox('🏓 PONG!', [`⚡ Send Speed: ${sendMs}ms`, `📡 API Speed: ${apiMs}ms`, `🚀 Total: ${total}ms`, `📊 Status: ${randomSpeed}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📢 Tap View Channel below 👇`]);
   await conn.sendMessage(from, { text, ...channelButton() }, { quoted: mek });
 }));
-// ✅ SPEEDTEST - SENDS TESTING, THEN RESULT - NO EDIT
 cmd({ pattern: 'speedtest', desc: 'Full speed test - REAL', category: 'general' }, safe(async ({ conn, from, mek }) => {
   const t1 = Date.now();
   await conn.sendMessage(from, { text: `*⚡ TESTING SPEED...*` }, { quoted: mek }).catch(() => {});
@@ -161,7 +180,7 @@ cmd({ pattern: 'speedtest', desc: 'Full speed test - REAL', category: 'general' 
 cmd({ pattern: 'alive', desc: 'Check the bot is online', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox(`✅ ${getBotName()} ${ver()} IS ALIVE`, [`📱 Bot: +${getBotNum(conn)}`, `👑 Owner: +${getOwnerNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `⚙️ Mode: ${getMode()}`, `👑 Owner Name: ${getOwnerName()}`]))));
 cmd({ pattern: 'uptime', desc: 'How long the bot has been running', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('🦋 POUNDZ-MD IS ONLINE ✅', [`📱 Bot: +${getBotNum(conn)}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `🤖 Bot: ${getBotName()}`]))));
 cmd({ pattern: 'connect', alias: ['connection', 'status'], desc: 'Show connection status', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('✅ CONNECTION STATUS', [`🤖 Bot: ${getBotName()}`, `📱 Bot Number: +${getBotNum(conn)}`, `👑 Owner Number: +${getOwnerNum(conn)}`, `🖥️ Host: ${HOST}`, `⚙️ Mode: ${getMode()}`, `⏱ Uptime: ${runtime(process.uptime())}`, `🕑 Time: ${getHarareTime()}`, `📅 Date: ${getHarareDate()}`, `📜 Commands: ${commands.length}`, `👑 Owner Name: ${getOwnerName()}`, `✅ Status: Online ✅`]))));
-cmd({ pattern: 'channel', alias: ['follow'], desc: 'WhatsApp Channel link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📢 POUNDZ-MD CHANNEL', [`🔗 ${CHANNEL_LINK}`, `📢 Tap View Channel / Follow`]))));
+// ✅ REMOVED duplicate .channel / .follow - Now ONLY in plugins/general/newsletter.js
 cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}`, `👥 Tap to join`] ))));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📦 REPO', [`🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD/fork`, `⭐ Fork it!`]))));
 cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, safe(async ({ reply, text }) => {
@@ -173,7 +192,7 @@ cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask AI - STRONG', category: 'ai' }, 
 cmd({ pattern: 'autobio', desc: 'Autobio on/off - Time Bio', category: 'settings' }, safe(async ({ conn, reply, text, isOwner }) => {
   if (!isOwner) return reply(detailsBox('⛔ OWNER ONLY', [`⛔ Owner only`]));
   const v = (text || '').toLowerCase().trim();
-  if (v === 'on') { settings.set('autobio', 'on'); if (_bioConn) await initAutobio(_bioConn); return reply(detailsBox('📝 AUTOBIO ON', [`📝 Bio will update every 60s`, `📝 Bio: 🦋 POUNDZ-MD Online ✅ | ⏱ Uptime | 🕑 Time | 📅 Date`, `⚠️ Restart bot if Bio does not change in 1 min`])); }
+  if (v === 'on') { settings.set('autobio', 'on'); if (_bioConn) await initAutobio(_bioConn); else if (conn) await initAutobio(conn); return reply(detailsBox('📝 AUTOBIO ON', [`📝 Bio will update every 60s`, `📝 Bio: 🦋 POUNDZ-MD Online ✅ | ⏱ Uptime | 🕑 Time | 📅 Date`, `⚠️ Restart bot if Bio does not change in 1 min`])); }
   if (v === 'off') { settings.set('autobio', 'off'); if (_bioTimer) { clearInterval(_bioTimer); _bioTimer = null; } return reply(detailsBox('📝 AUTOBIO OFF', [`📝 Bio will NOT update anymore`, `📝 Your Bio stays as it is`])); }
   return reply(detailsBox(`📝 AUTOBIO: ${isOn(settings.get('autobio')) ? 'ON ✅' : 'OFF ❌'}`, [`⌨️ Usage: .autobio on`, `⌨️ Usage: .autobio off`]));
 }));
@@ -186,4 +205,4 @@ cmd({ pattern: 'autoreact', alias: ['autoreacts', 'react'], desc: 'Autoreact on/
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Show the bot version', category: 'general' }, safe(async ({ reply }) => { const sha = updater?.currentSha?.(); reply(detailsBox(`📦 ${getBotName()} ${ver()}`, [`📦 Version: ${ver()}`, sha ? `🔖 SHA: ${sha.slice(0, 7)}` : `🔖 SHA: N/A`, `🦋 POUNDZ-MD`])); }));
 cmd({ pattern: 'latency', category: 'general', desc: 'Latency' }, safe(async ({ reply }) => { const s = Date.now(); await fetch('https://api.github.com').catch(() => {}); reply(detailsBox('🏓 LATENCY', [`🏓 Latency: ${Date.now() - s}ms`, `🦋 POUNDZ-MD`])); }));
 module.exports = { handleChatbot, initAutobio, antiBanRejoin, handleHidden, handleAntiVV, onConnected, onDisconnected, onReconnecting, getBotNum, getOwnerNum, getAiReply, getAllOwners };
-console.log(`[POUNDZ] plugins/main.js loaded - FINAL - MENU assets + PING PINGING NO EDIT`);
+console.log(`[POUNDZ] plugins/general/main.js loaded - FINAL - MENU assets + PING RANDOM 6 TYPES + AUTOBIO FIXED`);
