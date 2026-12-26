@@ -1,4 +1,4 @@
-// plugins/download/download.js - POUNDZ-MD - FIXED - URL fallback if CDN blocks buffer
+// plugins/download/download.js - POUNDZ-MD - + XVIDEO / XNXX - name + link
 const axios = require('axios');
 const registry = require('../../lib/registry');
 const { extractUrl } = require('../../lib/utils');
@@ -40,13 +40,11 @@ async function dlBuffer(url, label = 'file') {
   throw lastErr || new Error('Empty file from CDN');
 }
 async function trySendVideo(ctx, videoUrl, caption, label = 'Video') {
-  // 1. Try buffer (best quality)
   try {
     const buf = await dlBuffer(videoUrl, label);
     try { await ctx.conn.sendMessage(ctx.from, { video: buf, caption, mimetype: 'video/mp4' }, { quoted: ctx.mek }); return true; }
     catch { await ctx.conn.sendMessage(ctx.from, { document: buf, fileName: 'poundz-video.mp4', caption, mimetype: 'video/mp4' }, { quoted: ctx.mek }); return true; }
   } catch (e) { console.log(`[DOWNLOAD] ${label} buffer failed: ${e.message} - trying URL send`); }
-  // 2. FALLBACK: Send by URL directly - WhatsApp downloads it, bypasses Panel CDN block
   try { await ctx.conn.sendMessage(ctx.from, { video: { url: videoUrl }, caption, mimetype: 'video/mp4' }, { quoted: ctx.mek }); return true; }
   catch (e2) { await ctx.conn.sendMessage(ctx.from, { document: { url: videoUrl }, fileName: 'poundz-video.mp4', caption, mimetype: 'video/mp4' }, { quoted: ctx.mek }); return true; }
 }
@@ -58,6 +56,66 @@ async function trySendAudio(ctx, audioUrl, caption, label = 'Audio') {
   } catch (e) { console.log(`[DOWNLOAD] ${label} buffer failed: ${e.message} - trying URL send`); }
   try { await ctx.conn.sendMessage(ctx.from, { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: false }, { quoted: ctx.mek }); if (caption) await ctx.reply(caption); return true; }
   catch { await ctx.conn.sendMessage(ctx.from, { document: { url: audioUrl }, fileName: 'poundz-audio.mp3', caption, mimetype: 'audio/mpeg' }, { quoted: ctx.mek }); return true; }
+}
+// --- 18+ search + download ---
+async function adultSearch(type, query) {
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  const tries = [
+    `https://apis-keith.vercel.app/search/${type}?query=${encodeURIComponent(query)}`,
+    `https://apis-keith.vercel.app/search/${type}?q=${encodeURIComponent(query)}`,
+    `https://apis.davidcyril.name.ng/search/${type}?query=${encodeURIComponent(query)}`,
+    `https://apis.davidcyril.name.ng/search/${type}?q=${encodeURIComponent(query)}`,
+    `https://delirius-apiofc.vercel.app/search/${type}?query=${encodeURIComponent(query)}`,
+  ];
+  for (const u of tries) {
+    try {
+      const { data } = await axios.get(u, { timeout: 30000, headers: { 'User-Agent': UA } });
+      const list = data?.result || data?.data || data?.results || [];
+      if (Array.isArray(list) && list.length) {
+        const first = list[0];
+        const url = first?.url || first?.link || first;
+        if (typeof url === 'string' && url.includes(type)) return { url, title: first?.title || query };
+      }
+      if (typeof data?.url === 'string') return { url: data.url, title: data.title || query };
+    } catch {}
+  }
+  throw new Error('Search failed - try a direct link instead');
+}
+async function adultDl(type, url) {
+  try { const d = await api(type, { url }); const v = [d.video, d.download, d.url].filter(isMediaUrl); if (v.length) return { video: v[0], title: d.title || '', api: d._api || 'KHAN' }; } catch {}
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  const tries = [
+    `https://apis-keith.vercel.app/download/${type}?url=${encodeURIComponent(url)}`,
+    `https://apis.davidcyril.name.ng/download/${type}?url=${encodeURIComponent(url)}`,
+    `https://delirius-apiofc.vercel.app/download/${type}?url=${encodeURIComponent(url)}`,
+  ];
+  for (const u of tries) {
+    try {
+      const { data } = await axios.get(u, { timeout: 30000, headers: { 'User-Agent': UA } });
+      const m = data?.result || data?.data || data || {};
+      const v = [m.video, m.download, m.url, m.link, m.hd, m.sd].filter(isMediaUrl);
+      if (v.length) return { video: v[0], title: m.title || '', api: 'API' };
+    } catch {}
+  }
+  throw new Error('All adult APIs failed - try another link');
+}
+async function adultRun(ctx, type, label) {
+  if (ctx.isGroup) return ctx.reply(box(`🔞 18+ ONLY`, [`❌ ${label} is 18+ only.`, `📌 Use in DM, not in groups.`]));
+  const link = getUrlFromCtx(ctx, type) || getUrlFromCtx(ctx, type + 's');
+  if (link && link.includes(type)) {
+    await ctx.reply(box(`🔞 ${label}`, [`⏳ Downloading link... 18+ only.`]));
+    try { const d = await adultDl(type, link); await trySendVideo(ctx, d.video, box(`🔞 ${label}`, [d.title ? `🎬 ${String(d.title).slice(0, 80)}` : '', `🔞 18+ ONLY`, `📡 API: ${d.api}`]), label); }
+    catch (e) { return ctx.reply(box(`❌ ${label} FAILED`, [`❌ ${e.message}`, `🔁 Try another link.`])); }
+    return;
+  }
+  if (!ctx.text) return ctx.reply(box(`🔞 ${label}`, [`❌ Send name OR link.`, `📌 Ex: .${type} big tits`, `📌 Ex: .${type} https://www.${type}.com/video...`]));
+  await ctx.reply(box(`🔞 ${label}`, [`⏳ Searching "${ctx.text}"... 18+ only.`]));
+  try {
+    const found = await adultSearch(type, ctx.text);
+    await ctx.reply(box(`🔞 ${label}`, [`🎬 Found: ${String(found.title).slice(0, 80)}`, `⏳ Downloading...`]));
+    const d = await adultDl(type, found.url);
+    await trySendVideo(ctx, d.video, box(`🔞 ${label}`, [`🎬 ${String(found.title).slice(0, 80)}`, `🔞 18+ ONLY`, `📡 API: ${d.api}`]), label);
+  } catch (e) { return ctx.reply(box(`❌ ${label} FAILED`, [`❌ ${e.message}`, `🔁 Try a direct link instead.`])); }
 }
 registry.command({
   name: 'tiktok', aliases: ['tt', 'tiktokdl'], desc: 'Download TikTok',
@@ -157,5 +215,13 @@ registry.command({
       catch { await ctx.conn.sendMessage(ctx.from, { document: { url: dl }, fileName: `${(d.name || ctx.text).replace(/[^a-z0-9]/gi, '_')}.apk`, caption: box('📦 APK', [`📦 ${d.name || ctx.text}`, d.version ? `🔢 v${d.version}` : '', `📡 API: ${d._api || 'KHAN'}`]), mimetype: 'application/vnd.android.package-archive' }, { quoted: ctx.mek }); }
     } catch (e) { return ctx.reply(box('❌ APK FAILED', [`❌ ${e.message}`])); }
   }
+});
+registry.command({
+  name: 'xvideo', aliases: ['xv', 'xvid'], desc: 'XVideo by name or link (18+)',
+  async run(ctx) { await adultRun(ctx, 'xvideo', 'XVIDEO'); }
+});
+registry.command({
+  name: 'xnxx', aliases: ['xn'], desc: 'XNXX by name or link (18+)',
+  async run(ctx) { await adultRun(ctx, 'xnxx', 'XNXX'); }
 });
 module.exports = { dlBuffer, trySendVideo, trySendAudio, getUrlFromCtx };
