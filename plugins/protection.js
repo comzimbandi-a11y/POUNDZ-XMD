@@ -1,3 +1,4 @@
+// plugins/group/protection.js - FINAL STRONG - antilink + antibug + antiforeign + antidelete BOTH + antispam
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const { cmd, onMessage, onGroupUpdate } = require('../lib/registry');
 const settings = require('../lib/settings');
@@ -18,17 +19,17 @@ cmd({ pattern: 'antibug', desc: 'Antibug on/warn/kick/block/off', category: 'set
   const v = (text || '').toLowerCase();
   if (!['on', 'warn', 'kick', 'block', 'off'].includes(v)) return reply(detailsBox('🐛 ANTIBUG', [`📊 Current: ${settings.get('antibug') || 'off'}`, `⌨️ Usage: .antibug on / warn / kick / block / off`]));
   settings.set('antibug', v === 'on' ? 'warn' : v);
-  return reply(detailsBox('🐛 ANTIBUG CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `🛡️ Bug / crash messages will be blocked`])); 
+  return reply(detailsBox('🐛 ANTIBUG CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `🛡️ Bug / crash messages will be blocked`]));
 });
 cmd({ pattern: 'antiforeign', desc: 'Antiforeign on/kick/off', category: 'settings' }, async ({ reply, isOwner, text }) => {
   if (!isOwner) return reply(detailsBox('📛 OWNER ONLY', [`📛 I only listen to my Boss - Dev Poundz 🦋`]));
   const v = (text || '').toLowerCase();
   if (!['on', 'kick', 'off'].includes(v)) return reply(detailsBox('🌍 ANTIFOREIGN', [`📊 Current: ${settings.get('antiforeign') || 'off'}`, `⌨️ Usage: .antiforeign on / kick / off`, `✅ Allowed: 263, 27, 260, 267, 258, 254, 255, 256, 234, 91, 1, 44`]));
   settings.set('antiforeign', v === 'on' ? 'warn' : v);
-  return reply(detailsBox('🌍 ANTIFOREIGN CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `🌍 Foreign numbers will be ${v === 'kick' ? 'removed' : v === 'off' ? 'allowed' : 'warned'}`])); 
+  return reply(detailsBox('🌍 ANTIFOREIGN CHANGED', [`✅ Mode: ${v.toUpperCase()}`, `🌍 Foreign numbers will be ${v === 'kick' ? 'removed' : v === 'off' ? 'allowed' : 'warned'}`]));
 });
 
-// ---------- anti-link - STRONG: per-group + global ----------
+// ---------- anti-link ----------
 onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin, sender }) => {
   if (!isGroup || mek.key.fromMe) return;
   if (isAdmin || isOwner) return;
@@ -77,34 +78,52 @@ onMessage(async ({ conn, mek, from, body, isGroup, isAdmin, isOwner, isBotAdmin,
   }
 });
 
-// ---------- anti-delete ----------
+// ---------- anti-delete - ✅ FIXED - Supports dm / chat / both / on ----------
 const cache = new Map();
 const MAX_CACHE = 500;
 onMessage(async ({ conn, mek, message, from, sender, isGroup }) => {
   const mode = settings.get('antidelete');
   const proto = mek?.message?.protocolMessage || message?.protocolMessage;
   if (proto && proto.type === 0) {
-    if (!mode || mode === 'off') return;
+    if (!mode || mode === 'off' || mode === false) return;
     const old = cache.get(proto.key?.id);
     if (!old) return;
     cache.delete(proto.key.id);
-    const target = mode === 'dm' ? `${num(conn.user.id)}@s.whatsapp.net` : from;
+
+    // ✅ FIXED - BOTH mode sends to 2 places
+    const targets = [];
+    const ownerDM = `${num(conn.user.id)}@s.whatsapp.net`;
+    if (mode === 'dm' || mode === 'both' || mode === 'on') targets.push(ownerDM);
+    if (mode === 'chat' || mode === 'both' || mode === 'on') {
+      // Don't double-send if from is already owner DM
+      if (from !== ownerDM) targets.push(from);
+    }
+    if (!targets.length) targets.push(from);
+
     const header = detailsBox('🛡 DELETED MESSAGE RECOVERED', [`👤 Sender: @${num(old.sender)}`, `📱 Number: +${num(old.sender)}`, `💬 Chat: ${isGroup ? 'Group' : 'Private chat'}`, `🛡️ Mode: ${mode}`]) + `\n\n`;
     const m = old.message;
     const mentions = [old.sender];
     try {
       const text = m.conversation || m.extendedTextMessage?.text;
-      if (text) return void (await conn.sendMessage(target, { text: header + text, mentions }));
+      // TEXT - send to ALL targets
+      if (text) {
+        for (const target of targets) {
+          await conn.sendMessage(target, { text: header + text, mentions }).catch(() => {});
+        }
+        return;
+      }
       const kind = ['imageMessage', 'videoMessage', 'audioMessage', 'stickerMessage', 'documentMessage'].find((k) => m[k]);
       if (!kind) return;
       const buffer = await downloadMediaMessage({ key: old.key, message: m }, 'buffer', {});
       const field = kind.replace('Message', '');
-      const payload = { [field]: buffer, mentions };
-      if (['image', 'video', 'document'].includes(field)) payload.caption = header + (m[kind].caption || '');
-      if (field === 'document') { payload.mimetype = m[kind].mimetype; payload.fileName = m[kind].fileName; }
-      if (field === 'audio') payload.mimetype = m[kind].mimetype || 'audio/mp4';
-      await conn.sendMessage(target, payload);
-      if (field === 'audio' || field === 'sticker') await conn.sendMessage(target, { text: header, mentions });
+      for (const target of targets) {
+        const payload = { [field]: buffer, mentions };
+        if (['image', 'video', 'document'].includes(field)) payload.caption = header + (m[kind].caption || '');
+        if (field === 'document') { payload.mimetype = m[kind].mimetype; payload.fileName = m[kind].fileName; }
+        if (field === 'audio') payload.mimetype = m[kind].mimetype || 'audio/mp4';
+        await conn.sendMessage(target, payload).catch(() => {});
+        if (field === 'audio' || field === 'sticker') await conn.sendMessage(target, { text: header, mentions }).catch(() => {});
+      }
     } catch (e) { console.error(`[${config.BOT_NAME}] antidelete recovery failed:`, e.message); }
     return;
   }
@@ -202,4 +221,4 @@ onMessage(async ({ conn, mek, from, isGroup, isAdmin, isOwner, isBotAdmin, sende
 });
 
 // ---------- anticall - handled in index.js call event, not here ----------
-console.log('[POUNDZ] plugins/protection.js loaded - FINAL - STRONG - antilink + antibug + antiforeign - NEW Footer + MORE DETAILS box');
+console.log('[POUNDZ] plugins/group/protection.js loaded - FINAL - STRONG - antilink + antibug + antiforeign + antidelete BOTH - NEW Footer + MORE DETAILS box');
