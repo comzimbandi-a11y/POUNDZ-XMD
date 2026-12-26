@@ -1,3 +1,4 @@
+// plugins/owner/owner.js - FINAL - owner + 30 REAL COMMANDS
 const axios = require('axios');
 const { cmd } = require('../lib/registry');
 const settings = require('../lib/settings');
@@ -106,4 +107,4 @@ rcmd({ pattern: 'uptime2', alias: ['ping2'], desc: 'Real ping + uptime', categor
 rcmd({ pattern: 'speedtest2', desc: 'Real speed test', category: 'general' }, async ({ reply }) => { const t = Date.now(); await axios.get('https://api.github.com', { timeout: 10000 }).catch(() => {}); const a = Date.now() - t; const t2 = Date.now(); await axios.get('https://google.com', { timeout: 10000 }).catch(() => {}); reply(detailsBox('⚡ SPEED TEST', [`⚡ GitHub: ${a}ms`, `⚡ Google: ${Date.now() - t2}ms`, `⚡ Total: ${a + (Date.now() - t2)}ms`])); });
 rcmd({ pattern: 'time2', alias: ['hararetime'], desc: 'Harare time - REAL', category: 'general' }, async ({ reply }) => { reply(detailsBox('🕑 HARARE TIME', [`🕑 Time: ${new Date().toLocaleString('en-GB', { timeZone: 'Africa/Harare' })}`, `📅 Date: ${new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Harare', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, `🌍 Timezone: Africa/Harare (GMT+2)`])); });
 rcmd({ pattern: 'date2', desc: 'Date in many zones - REAL', category: 'general' }, async ({ reply }) => { const f = (tz) => new Date().toLocaleString('en-GB', { timeZone: tz }); reply(detailsBox('📅 DATE / TIME - WORLD', [`🇿🇼 Harare: ${f('Africa/Harare')}`, `🇿🇦 Joburg: ${f('Africa/Johannesburg')}`, `🇬🇧 London: ${f('Europe/London')}`, `🇺🇸 New York: ${f('America/New_York')}`, `🇦🇪 Dubai: ${f('Asia/Dubai')}`])); });
-console.log('[POUNDZ] plugins/owner.js loaded - FINAL - owner + 30 REAL COMMANDS - NEW Footer + MORE DETAILS box');
+console.log('[POUNDZ] plugins/owner/owner.js loaded - FINAL - owner + 30 REAL COMMANDS - NEW Footer + MORE DETAILS box');
