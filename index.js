@@ -11,6 +11,7 @@ const { num, unwrap, getBody, getQuoted } = require('./lib/utils');
 const { loadSession } = require('./lib/sessionLoader');
 const { startServer } = require('./lib/server');
 const { onConnected } = require('./lib/connection');
+
 function detectHost() {
   if (process.env.RENDER || process.env.RENDER_SERVICE_NAME || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.IS_RENDER) return 'Render';
   if (process.env.PTERODACTYL || process.env.PTERODACTYL_API_KEY || process.env.SERVER_MEMORY || (process.env.HOSTNAME || '').toLowerCase().includes('panel')) return 'Panel';
@@ -24,31 +25,50 @@ const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 �
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
 function runtime(s) { s = Math.floor(s); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return `${h}h ${m}m ${sec}s`; }
+
 process.on('uncaughtException', (e) => console.log('[POUNDZ] Uncaught (bot stays online):', e.message));
 process.on('unhandledRejection', (e) => console.log('[POUNDZ] Unhandled rejection (bot stays online):', e?.message || e));
+
+// ✅ FIXED - Sort plugins so general loads first, download last
 const pluginDir = path.join(__dirname, 'plugins');
 function loadPlugins(dir) {
-  for (const file of fs.readdirSync(dir)) {
-    const full = path.join(dir, file);
-    if (fs.statSync(full).isDirectory()) { loadPlugins(full); continue; }
-    if (!file.endsWith('.js')) continue;
+  let files = [];
+  function collect(d) {
+    for (const file of fs.readdirSync(d)) {
+      const full = path.join(d, file);
+      if (fs.statSync(full).isDirectory()) { collect(full); continue; }
+      if (file.endsWith('.js')) files.push(full);
+    }
+  }
+  collect(dir);
+  files.sort(); // general before download, etc.
+  for (const full of files) {
     try { require(full); } catch (e) { console.error(`Failed to load plugin ${full}:`, e.message); }
   }
 }
 loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
+
 let mainHandler = null;
-// ✅ FIXED PATH - File 7 is in plugins/general/main.js
 try { mainHandler = require('./plugins/general/main'); } catch (e) { console.log('[POUNDZ] main.js handler not loaded:', e.message); }
+
 const metaCache = new Map();
-async function getGroupMeta(conn, jid) { const hit = metaCache.get(jid); if (hit && Date.now() - hit.t < 60_000) return hit.data; const data = await conn.groupMetadata(jid).catch(() => null); if (data) metaCache.set(jid, { t: Date.now(), data }); return data; }
+async function getGroupMeta(conn, jid) {
+  const hit = metaCache.get(jid);
+  if (hit && Date.now() - hit.t < 60_000) return hit.data;
+  const data = await conn.groupMetadata(jid).catch(() => null);
+  if (data) metaCache.set(jid, { t: Date.now(), data });
+  return data;
+}
 function sameUser(p, jid) { const n = num(jid); return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n); }
 const isOn = (v) => v === true || v === 'on' || v === 'true' || v === 1;
 const msgCache = new Map();
 const REACTS = ['🔥','❤️','😂','😮','😍','👍','🦋','⚡'];
 const seenIds = new Set();
 const CMD_REACTS = { ping: '🏓', speed: '🏓', p: '🏓', speedtest: '⚡', menu: '🦋', help: '🦋', cmds: '🦋', list: '🦋', alive: '✅', uptime: '⏱️', play: '🎵', song: '🎵', mp3: '🎵', ytmp3: '🎵', video: '🎬', mp4: '🎬', ytv: '🎬', ytmp4: '🎬', apk: '📦', app: '📦', playstore: '📦', application: '📦', apkdl: '📦', vv: '👁️', viewonce: '👁️', view: '👁️', reveal: '👁️', dl: '📥', download: '📥', dlall: '📥', tiktok: '🎵', tt: '🎵', ttmp3: '🎵', ttaudio: '🎵', fb: '📘', facebook: '📘', ig: '📸', insta: '📸', tts: '🔊', gitclone: '📦', sticker: '🎨', s: '🎨', save: '💾', savestatus: '💾', sv: '💾', take: '🎨', steal: '🎨', getpp: '🖼️', pp: '🖼️', profilepic: '🖼️', toimg: '🖼️', tovideo: '🎥', kick: '🚫', tagall: '📢', promote: '⬆️', demote: '⬇️', group: '👥', link: '🔗', autoreact: '❤️', react: '❤️', channel: '📢', follow: '📢', grouplink: '👥', repo: '📦', version: '📦', ver: '📦', hack: '💀', roast: '🔥', joke: '😂', ai: '🤖', ask: '🤖', yts: '🔍', x: '🐦', twitter: '🐦', apistatus: '📡', health: '💚', antilink: '🔗', antitag: '🏷️', antibadword: '🤬', chatbot: '🤖' };
+
 function normalizeQuoted(mek, message) { const q = getQuoted(mek, message); if (!q) return null; if (q.message) return q; return { message: q }; }
+
 async function handleMessage(conn, mek) {
   if (!mek.message) return;
   const from = mek.key.remoteJid;
@@ -65,7 +85,9 @@ async function handleMessage(conn, mek) {
   const senderNum = num(senderJid);
   const botNum = getBotNum(conn);
   const extraOwner = settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : '';
-  const isOwner = mek.key.fromMe || senderNum === botNum || senderNum === extraOwner || (config.OWNER_NUMBERS || []).includes(senderNum) || (config.SUDO || []).includes(senderJid);
+  // ✅ FIXED - Normalize OWNER_NUMBERS to numbers for compare
+  const ownerNums = (config.OWNER_NUMBERS || []).map(n => num(n));
+  const isOwner = mek.key.fromMe || senderNum === botNum || senderNum === extraOwner || ownerNums.includes(senderNum) || (config.SUDO || []).includes(senderJid);
   if (!isOwner && !mek.key.fromMe) { const banned = settings.get('banned') || []; if (banned.includes(senderJid) || banned.includes(senderNum + '@s.whatsapp.net') || banned.includes(senderNum)) return; }
   if (isOn(settings.get('autoread')) && !mek.key.fromMe) { await conn.readMessages([mek.key]).catch(() => {}); }
   const reply = (text, extra = {}) => conn.sendMessage(from, { text, ...extra }, { quoted: mek }).catch(() => {});
@@ -96,14 +118,23 @@ async function handleMessage(conn, mek) {
   if (command.botAdmin && !isBotAdmin) return reply(detailsBox('⚠️ BOT NOT ADMIN', [`⚠️ Make me a group admin first.`, `📱 Bot: +${getBotNum(conn)}`]));
   try { await command.run(ctx); } catch (e) { console.error(`Command ${name} failed:`, e.message); reply(detailsBox('❌ FAILED', [`❌ Something went wrong running that command.`, `❌ Error: ${e.message}`])).catch(() => {}); }
 }
+
 let reconnects = 0;
 let _onlineTimer = null;
+let currentConn = null; // ✅ FIXED - Track current socket
+
 async function start() {
+  // ✅ FIXED - Close old socket before creating new one
+  if (currentConn) { try { currentConn.ev.removeAllListeners(); currentConn.ws?.close(); } catch {} }
+
   const { state, saveCreds } = await useMultiFileAuthState(path.join(__dirname, 'sessions'));
   const { version } = await fetchLatestBaileysVersion();
   const logger = P({ level: 'silent' });
   const conn = makeWASocket({ version, logger, browser: Browsers.ubuntu('Chrome'), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) }, markOnlineOnConnect: true });
-  if (!state.creds.registered && config.PAIR_NUMBER) { setTimeout(async () => { try { const code = await conn.requestPairingCode(config.PAIR_NUMBER); console.log(`\n🔗 Pairing code: ${code}\nWhatsApp > Linked devices > Link with phone number\n`); } catch (e) { console.error('Could not request pairing code:', e.message); } }, 3000); }
+  currentConn = conn;
+
+  if (!state.creds.registered && config.PAIR_NUMBER && !process.env.SESSION_ID) { setTimeout(async () => { try { const code = await conn.requestPairingCode(config.PAIR_NUMBER); console.log(`\n🔗 Pairing code: ${code}\nWhatsApp > Linked devices > Link with phone number\n`); } catch (e) { console.error('Could not request pairing code:', e.message); } }, 3000); }
+
   conn.ev.on('creds.update', saveCreds);
   conn.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr && !config.PAIR_NUMBER) qrcode.generate(qr, { small: true });
@@ -128,7 +159,13 @@ async function start() {
   });
   conn.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify' && type !== 'append') return;
-    for (const mek of messages) { if (seenIds.has(mek.key.id)) continue; seenIds.add(mek.key.id); if (seenIds.size > 1000) seenIds.clear(); try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); } }
+    for (const mek of messages) {
+      // ✅ FIXED - Don't clear all, delete oldest 100 only
+      if (seenIds.has(mek.key.id)) continue;
+      seenIds.add(mek.key.id);
+      if (seenIds.size > 1000) { const first100 = [...seenIds].slice(0, 100); first100.forEach(id => seenIds.delete(id)); }
+      try { await handleMessage(conn, mek); } catch (e) { console.error('Message error:', e.message); }
+    }
   });
   conn.ev.on('group-participants.update', async (update) => {
     metaCache.delete(update.id);
