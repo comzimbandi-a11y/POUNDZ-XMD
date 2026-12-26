@@ -1,10 +1,6 @@
 <p align="center">
-  <!-- 🦋 FLYING BUTTERFLIES - GIF MOVES ON GITHUB -->
-  <img src="https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif" width="100%" />
-</p>
-
-<p align="center">
-  <img src="assets/menu.jpg" width="100%" />
+  <!-- 🦋 JUST A FLYING BUTTERFLY - NO MAIN IMAGE -->
+  <img src="https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif" width="300" />
 </p>
 
 <h1 align="center">🦋 POUNDZ-MD 🦋</h1>
