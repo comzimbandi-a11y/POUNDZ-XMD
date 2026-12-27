@@ -1,30 +1,15 @@
 {
-  "name": "poundz-md",
-  "version": "1.0.2",
-  "description": "POUNDZ-MD - Fastest WhatsApp Bot in Zim | Dev Poundz | KHAN APIs PRIMARY (Keith/GTech/Delirius/Aswin) + DavidCyril Backup",
+  "name": "poundzmd",
+  "version": "1.0.0",
+  "description": "POUNDZMD - No API Bot",
   "main": "index.js",
-  "scripts": {
-    "start": "node index.js",
-    "dev": "node --watch index.js",
-    "install-deps": "npm install"
-  },
-  "engines": {
-    "node": ">=20"
-  },
+  "scripts": { "start": "node index.js" },
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.24",
-    "axios": "^1.7.9",
-    "chalk": "^4.1.2",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "file-type": "^19.0.0",
-    "form-data": "^4.0.0",
-    "moment-timezone": "^0.5.45",
-    "pino": "^9.6.0",
-    "qrcode": "^1.5.4",
-    "qrcode-terminal": "^0.12.0",
-    "sharp": "^0.34.2",
-    "wa-sticker-formatter": "^4.4.4",
-    "ws": "^8.18.0"
+    "@whiskeysockets/baileys": "^6.7.0",
+    "axios": "^1.7.0",
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.0",
+    "pino": "^9.0.0",
+    "qrcode-terminal": "^0.12.0"
   }
 }
