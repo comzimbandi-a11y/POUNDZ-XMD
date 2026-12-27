@@ -1,152 +1,103 @@
-const axios = require('axios');
+// plugins/download/download.js - POUNDZ-MD - DIRECT ONLY - NO API - NO 2 - 40 COMMANDS - WITH SUNOAI + XNXX + XVIDEO + CONSOLE LOG
 const { execFile } = require('child_process');
 const fs2 = require('fs');
-const registry = require('../../lib/registry');
+const axios = require('axios');
+const { cmd } = require('../../lib/registry');
 const { extractUrl } = require('../../lib/utils');
-const { api } = require('../../lib/api');
+const { ytSearch, ytdlp } = require('../../lib/direct');
+
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*`;
 const box = (t, lines) => `╭━━━〔 ${t} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-function getUrlFromCtx(ctx, needDomain) {
-  let url = extractUrl(ctx.text) || extractUrl(ctx.body) || '';
-  if ((!url || (needDomain && !url.includes(needDomain))) && ctx.quoted) {
-    try { const q = ctx.quoted.message || ctx.quoted; const qText = q?.extendedTextMessage?.text || q?.conversation || q?.imageMessage?.caption || q?.videoMessage?.caption || JSON.stringify(q || {}); const qUrl = extractUrl(qText) || ''; if (qUrl && (!needDomain || qUrl.includes(needDomain))) url = qUrl; } catch {}
+
+function getUrlFromCtx(ctx) {
+  let url = extractUrl(ctx.body || '') || extractUrl(ctx.args ? ctx.args.join(' ') : '') || '';
+  if (!url && ctx.m) {
+    try {
+      const q = ctx.m.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+      const qText = q?.extendedTextMessage?.text || q?.conversation || q?.imageMessage?.caption || q?.videoMessage?.caption || '';
+      const qUrl = extractUrl(qText) || '';
+      if (qUrl) url = qUrl;
+    } catch {}
   }
   return url;
 }
-function isImageUrl(u) { return /\.(jpg|jpeg|png|webp)(\?|$)/i.test(String(u)); }
-function isMediaUrl(u) { return typeof u === 'string' && u.startsWith('http') && !isImageUrl(u); }
-async function dlBuffer(url, label = 'file') {
-  if (!url) throw new Error('No URL');
-  try { if (url.includes('%3A')) url = decodeURIComponent(url); } catch {}
-  const headersList = [{ 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'video/*,audio/*,*/*' }];
-  let lastErr = null;
-  for (const headers of headersList) {
-    try {
-      const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 90000, maxContentLength: Infinity, maxBodyLength: Infinity, headers, maxRedirects: 5, validateStatus: s => s < 400 });
-      const ctype = String(res.headers['content-type'] || '');
-      if (ctype.includes('text/html')) throw new Error('CDN gave HTML');
-      const buf = Buffer.from(res.data);
-      if (!buf || buf.length < 5000) throw new Error('Empty file');
-      return buf;
-    } catch (e) { lastErr = e; }
-  }
-  throw lastErr || new Error('Empty file');
-}
-async function trySendVideo(ctx, videoUrl, caption, label = 'Video') {
-  try { const buf = await dlBuffer(videoUrl, label); await ctx.conn.sendMessage(ctx.from, { video: buf, caption, mimetype: 'video/mp4' }, { quoted: ctx.mek }); return true; }
-  catch { await ctx.conn.sendMessage(ctx.from, { video: { url: videoUrl }, caption, mimetype: 'video/mp4' }, { quoted: ctx.mek }); return true; }
-}
-async function trySendAudio(ctx, audioUrl, caption, label = 'Audio') {
-  try { const buf = await dlBuffer(audioUrl, label); await ctx.conn.sendMessage(ctx.from, { audio: buf, mimetype: 'audio/mpeg' }, { quoted: ctx.mek }); if (caption) await ctx.reply(caption); return true; }
-  catch { await ctx.conn.sendMessage(ctx.from, { audio: { url: audioUrl }, mimetype: 'audio/mpeg' }, { quoted: ctx.mek }); if (caption) await ctx.reply(caption); return true; }
-}
-async function genericDl(ctx, key, label) {
-  const q = getUrlFromCtx(ctx) || ctx.text;
-  if (!q) return ctx.reply(box(label, [`❌ Send name or link.`]));
-  await ctx.reply(box(label, [`⏳ Downloading "${String(q).slice(0,60)}"...`]));
+
+async function directDl(ctx, label, q, isAudio) {
+  if (!q) return ctx.reply(box(label, [`❌ Please send a name or link to download - Example: .play Faded by Alan Walker - Without a name or link POUNDZ-MD cannot know what to download for you directly`]));
+  await ctx.reply(box(label, [`⏳ Downloading "${String(q).slice(0,60)}" directly now - Please wait a few seconds while POUNDZ-MD fetches your file directly with yt-dlp, no API needed`])); 
   try {
-    const d = await api(key, { url: q, q });
-    let video = [d.video, d.url, d.download].find(isMediaUrl) || null;
-    let audio = [d.audio, d.url, d.download].find(u => typeof u === 'string' && u.startsWith('http')) || null;
-    let image = d.image || d.thumbnail || null;
-    let title = d.title || '';
-    const AUDIO_KEYS = ['mp3','spotify','soundcloud','shazam','tiktokmp3','fbmp3','ytaudio','audio','play2','deezer','applemusic','jiosaavn','audiomack','boomplay','mixcloud','memeaudio','ringtone'];
-    if (AUDIO_KEYS.includes(key) || key.includes('mp3')) {
-      if (!audio && video) audio = video;
-      if (!audio) { const fb = await api('play', { q }).catch(() => null); audio = fb ? [fb.audio, fb.url, fb.download].find(u => typeof u === 'string' && u.startsWith('http')) : null; if (fb?.title) title = fb.title; }
-      if (audio) return await trySendAudio(ctx, audio, box(label, [`🎵 ${title || q}`, `📡 API`]), label);
+    let url = q;
+    let title = q;
+    if (!q.startsWith('http')) {
+      const res = await ytSearch(q);
+      if (!res.length) return ctx.reply(box(`❌ ${label} FAILED`, [`❌ No results found directly for "${q}" - Please try again with a different name or spelling, POUNDZ-MD searched directly on YouTube`])); 
+      url = res[0].url; title = res[0].title;
     }
-    if (video) return await trySendVideo(ctx, video, box(label, [title ? `🎬 ${String(title).slice(0,80)}` : '', `📡 API`]), label);
-    if (image) { await ctx.conn.sendMessage(ctx.from, { image: { url: image }, caption: box(label, [`🖼️ ${q}`]) }, { quoted: ctx.mek }); return; }
-    if (audio) return await trySendAudio(ctx, audio, box(label, [`🎵 ${title || q}`]), label);
-  } catch (e) { console.log(`[DL] API failed for ${key}, trying yt-dlp: ${e.message}`); }
-  // yt-dlp fallback - REAL download from link / search
-  const isAudio = ['play','spotify','soundcloud','deezer','applemusic','boomplay','audiomack','tiktokmp3','fbmp3','ytaudio','audio','play2','ytmp3','shazam','ringtone','memeaudio','mixcloud','jiosaavn'].includes(key) || key.includes('mp3');
-  const outFile = `/tmp/poundz_${Date.now()}.${isAudio ? 'mp3' : 'mp4'}`;
-  const searchQ = q.startsWith('http') ? q : `ytsearch1:${q}`;
-  const args = isAudio ? ['-x', '--audio-format', 'mp3', '--audio-quality', '0', '-o', outFile, searchQ] : ['-f', 'mp4/best[height<=720]/best', '-o', outFile, searchQ];
-  execFile('yt-dlp', args, { timeout: 120000 }, async (err) => {
-    if (err || !fs2.existsSync(outFile)) return ctx.reply(box(`❌ ${label} FAILED`, [`❌ yt-dlp could not download`, `📌 Link may be private / DRM / needs login`, `🔁 Try .play for audio`])); 
-    try {
-      const buf = fs2.readFileSync(outFile);
-      if (isAudio) await ctx.conn.sendMessage(ctx.from, { audio: buf, mimetype: 'audio/mpeg' }, { quoted: ctx.mek });
-      else await ctx.conn.sendMessage(ctx.from, { video: buf, caption: box(label, [`✅ Downloaded via yt-dlp`]), mimetype: 'video/mp4' }, { quoted: ctx.mek });
-      await ctx.reply(box(label, [`✅ Sent via yt-dlp`])); 
-    } catch (e) { await ctx.reply(box(`❌ ${label} FAILED`, [`❌ ${e.message}`])); }
-    try { fs2.unlinkSync(outFile); } catch {}
-  });
+    const buf = await ytdlp(url, isAudio);
+    if (!buf || buf.length < 5000) throw new Error('Direct download gave empty file');
+    if (isAudio) await ctx.conn.sendMessage(ctx.from, { audio: buf, mimetype: 'audio/mpeg', fileName: title + '.mp3' }, { quoted: ctx.m });
+    else await ctx.conn.sendMessage(ctx.from, { video: buf, caption: box(label, [`✅ ${title} - Downloaded directly by POUNDZ-MD, no API used, Dev Poundz`]), mimetype: 'video/mp4' }, { quoted: ctx.m });
+    await ctx.reply(box(label, [`✅ Your file has been sent successfully directly via yt-dlp - Enjoy it from POUNDZ-MD, no API was used at all`])); 
+  } catch (e) {
+    const outFile = `/tmp/poundz_${Date.now()}.${isAudio ? 'mp3' : 'mp4'}`;
+    const searchQ = q.startsWith('http') ? q : `ytsearch1:${q}`;
+    const args = isAudio ? ['-x', '--audio-format', 'mp3', '--audio-quality', '0', '-o', outFile, searchQ] : ['-f', 'mp4/best[height<=720]/best', '-o', outFile, searchQ];
+    execFile('yt-dlp', args, { timeout: 120000 }, async (err) => {
+      if (err || !fs2.existsSync(outFile)) return ctx.reply(box(`❌ ${label} FAILED`, [`❌ Direct yt-dlp could not download this file - The link may be private or DRM protected or needs login to download directly`, `📌 Please try .play for audio instead - It works directly for most songs and videos on YouTube`])); 
+      try {
+        const buf = fs2.readFileSync(outFile);
+        if (isAudio) await ctx.conn.sendMessage(ctx.from, { audio: buf, mimetype: 'audio/mpeg' }, { quoted: ctx.m });
+        else await ctx.conn.sendMessage(ctx.from, { video: buf, caption: box(label, [`✅ Downloaded directly via yt-dlp by POUNDZ-MD, no API used`]), mimetype: 'video/mp4' }, { quoted: ctx.m });
+        await ctx.reply(box(label, [`✅ Your file has been sent successfully directly via yt-dlp - Enjoy it from POUNDZ-MD, Dev Poundz`])); 
+      } catch (er) { await ctx.reply(box(`❌ ${label} FAILED`, [`❌ Failed to send file directly because: ${er.message} - Please try again with another link or name directly`])); }
+      try { fs2.unlinkSync(outFile); } catch {}
+    });
+  }
 }
-registry.command({ name: 'play', aliases: ['song', 'mp3'], desc: 'Download song', async run(ctx) {
-  if (!ctx.text) return ctx.reply(box('🎵 PLAY', [`❌ Ex: .play Faded`]));
-  await ctx.reply(box('🎵 PLAY', [`⏳ Searching "${ctx.text}"...`]));
-  try { const d = await api('play', { q: ctx.text }); const c = [d.audio, d.url, d.download].filter(u => typeof u === 'string' && u.startsWith('http')); if (!c.length) throw new Error('No audio'); await trySendAudio(ctx, c[0], box('🎵 PLAY', [`🎵 ${d.title || ctx.text}`]), 'Play'); } catch { return genericDl(ctx, 'play', '🎵 PLAY'); }
-}});
-registry.command({ name: 'video', aliases: ['mp4', 'ytv'], desc: 'Download YT video', async run(ctx) {
-  if (!ctx.text) return ctx.reply(box('🎬 VIDEO', [`❌ Ex: .video faded`]));
-  return genericDl(ctx, 'video', '🎬 VIDEO');
-}});
-registry.command({ name: 'tiktok', aliases: ['tt', 'tiktokdl'], desc: 'TikTok', async run(ctx) {
-  const url = getUrlFromCtx(ctx, 'tiktok');
-  if (!url || !url.includes('tiktok')) return ctx.reply(box('🎵 TIKTOK', [`❌ Send TikTok link.`]));
-  return genericDl(ctx, 'tiktok', '🎵 TIKTOK');
-}});
-registry.command({ name: 'fb', aliases: ['facebook'], desc: 'FB', async run(ctx) {
-  const url = getUrlFromCtx(ctx, 'facebook') || getUrlFromCtx(ctx, 'fb');
-  if (!url) return ctx.reply(box('📘 FB', [`❌ Send FB link.`]));
-  return genericDl(ctx, 'fb', '📘 FB');
-}});
-registry.command({ name: 'ig', aliases: ['insta', 'instagram'], desc: 'IG', async run(ctx) {
-  const url = getUrlFromCtx(ctx, 'instagram') || getUrlFromCtx(ctx, 'instagr');
-  if (!url) return ctx.reply(box('📸 IG', [`❌ Send IG link.`]));
-  return genericDl(ctx, 'ig', '📸 IG');
-}});
-registry.command({ name: 'x', aliases: ['twitter'], desc: 'X', async run(ctx) {
-  const url = getUrlFromCtx(ctx, 'x.com') || getUrlFromCtx(ctx, 'twitter');
-  if (!url) return ctx.reply(box('🐦 X', [`❌ Send X link.`]));
-  return genericDl(ctx, 'x', '🐦 X');
-}});
-registry.command({ name: 'apk', aliases: ['app', 'playstore', 'apkdl'], desc: 'APK', async run(ctx) {
-  if (!ctx.text) return ctx.reply(box('📦 APK', [`❌ Ex: .apk WhatsApp`]));
-  await ctx.reply(box('📦 APK', [`⏳ Searching "${ctx.text}"...`]));
-  try { const d = await api('apk', { q: ctx.text }); const dl = d.download || d.url || d.apk; if (!dl) throw new Error('No APK'); await ctx.conn.sendMessage(ctx.from, { document: { url: dl }, fileName: `${ctx.text}.apk`, caption: box('📦 APK', [`📦 ${ctx.text}`]), mimetype: 'application/vnd.android.package-archive' }, { quoted: ctx.mek }); } catch (e) { return ctx.reply(box('❌ APK FAILED', [`❌ ${e.message}`])); }
-}});
-registry.command({ name: 'spotify', aliases: ['spot', 'spdl'], desc: 'Spotify', async run(ctx) { return genericDl(ctx, 'spotify', '🎧 SPOTIFY'); }});
-registry.command({ name: 'pinterest', aliases: ['pin', 'pindl'], desc: 'Pinterest', async run(ctx) { return genericDl(ctx, 'pinterest', '📌 PINTEREST'); }});
-registry.command({ name: 'mediafire', aliases: ['mf', 'mfdl'], desc: 'Mediafire', async run(ctx) { return genericDl(ctx, 'mediafire', '📁 MEDIAFIRE'); }});
-registry.command({ name: 'gdrive', aliases: ['drive', 'gd'], desc: 'GDrive', async run(ctx) { return genericDl(ctx, 'gdrive', '💾 GDRIVE'); }});
-registry.command({ name: 'threads', aliases: ['threadsdl'], desc: 'Threads', async run(ctx) { return genericDl(ctx, 'threads', '🧵 THREADS'); }});
-registry.command({ name: 'reddit', aliases: ['redditdl'], desc: 'Reddit', async run(ctx) { return genericDl(ctx, 'reddit', '🟠 REDDIT'); }});
-registry.command({ name: 'soundcloud', aliases: ['scdl', 'sounddl'], desc: 'SoundCloud', async run(ctx) { return genericDl(ctx, 'soundcloud', '🎧 SOUNDCLOUD'); }});
-registry.command({ name: 'ytmp3', aliases: ['ytmp3dl'], desc: 'YT to MP3', async run(ctx) { return genericDl(ctx, 'ytmp3', '🎵 YTMP3'); }});
-registry.command({ name: 'ytmp4', aliases: ['ytmp4dl'], desc: 'YT to MP4', async run(ctx) { return genericDl(ctx, 'ytmp4', '🎬 YTMP4'); }});
-registry.command({ name: 'ytshorts', aliases: ['shorts'], desc: 'YT Shorts', async run(ctx) { return genericDl(ctx, 'ytshorts', '📱 YT SHORTS'); }});
-registry.command({ name: 'lyrics', aliases: ['lyric'], desc: 'Lyrics', async run(ctx) {
-  if (!ctx.text) return ctx.reply(box('🎤 LYRICS', [`❌ Ex: .lyrics faded`]));
-  try { const d = await api('lyrics', { q: ctx.text }); const txt = d.lyrics || d.result || d.text; if (!txt) throw new Error('No lyrics'); return ctx.reply(box('🎤 LYRICS', [String(txt).slice(0,3000)])); } catch (e) { return ctx.reply(box('❌ LYRICS FAILED', [`❌ ${e.message}`])); }
-}});
-registry.command({ name: 'ytaudio', aliases: ['yta'], desc: 'YT Audio', async run(ctx) { return genericDl(ctx, 'ytaudio', '🎵 YT AUDIO'); }});
-registry.command({ name: 'ytsearch', aliases: ['yts','ytsrch'], desc: 'YT Search', async run(ctx) {
-  if (!ctx.text) return ctx.reply(box('🔍 YT SEARCH', [`❌ Ex: .ytsearch faded`]));
-  try { const d = await api('ytsearch', { q: ctx.text }); const list = d.results || d.result || []; if (!Array.isArray(list) || !list.length) throw new Error('No results'); return ctx.reply(box('🔍 YT SEARCH', list.slice(0,5).map((v,i)=>`${i+1}. ${v.title || v} - ${v.url || ''}`))); } catch(e){ return ctx.reply(box('❌ YT SEARCH FAILED', [`❌ ${e.message}`])); }
-}});
-registry.command({ name: 'play2', aliases: ['song2','mp32'], desc: 'Play backup', async run(ctx) { return genericDl(ctx, 'play2', '🎵 PLAY 2'); }});
-registry.command({ name: 'video2', aliases: ['mp42'], desc: 'Video backup', async run(ctx) { return genericDl(ctx, 'video2', '🎬 VIDEO 2'); }});
-registry.command({ name: 'audio', aliases: ['audiodl'], desc: 'Audio', async run(ctx) { return genericDl(ctx, 'audio', '🎵 AUDIO'); }});
-registry.command({ name: 'twitch', aliases: ['twitchdl'], desc: 'Twitch', async run(ctx) { return genericDl(ctx, 'twitch', '🟣 TWITCH'); }});
-registry.command({ name: 'vimeo', aliases: ['vimeodl'], desc: 'Vimeo', async run(ctx) { return genericDl(ctx, 'vimeo', '🎬 VIMEO'); }});
-registry.command({ name: 'dailymotion', aliases: ['dm','dmdll'], desc: 'Dailymotion', async run(ctx) { return genericDl(ctx, 'dailymotion', '🎬 DAILYMOTION'); }});
-registry.command({ name: 'mixcloud', aliases: ['mixdl'], desc: 'Mixcloud', async run(ctx) { return genericDl(ctx, 'mixcloud', '🎧 MIXCLOUD'); }});
-registry.command({ name: 'audiomack', aliases: ['amdl'], desc: 'Audiomack', async run(ctx) { return genericDl(ctx, 'audiomack', '🎵 AUDIOMACK'); }});
-registry.command({ name: 'boomplay', aliases: ['bpdl'], desc: 'Boomplay', async run(ctx) { return genericDl(ctx, 'boomplay', '🎵 BOOMPLAY'); }});
-registry.command({ name: 'deezer', aliases: ['dzdl'], desc: 'Deezer', async run(ctx) { return genericDl(ctx, 'deezer', '🎵 DEEZER'); }});
-registry.command({ name: 'applemusic', aliases: ['amusic','appledl'], desc: 'Apple Music', async run(ctx) { return genericDl(ctx, 'applemusic', '🍎 APPLE MUSIC'); }});
-registry.command({ name: 'jiosaavn', aliases: ['saavn'], desc: 'JioSaavn', async run(ctx) { return genericDl(ctx, 'jiosaavn', '🎵 JIOSAAVN'); }});
-registry.command({ name: 'ringtone', aliases: ['tone'], desc: 'Ringtone', async run(ctx) { return genericDl(ctx, 'ringtone', '🔔 RINGTONE'); }});
-registry.command({ name: 'memeaudio', aliases: ['memesound'], desc: 'Meme sound', async run(ctx) { return genericDl(ctx, 'memeaudio', '😂 MEME SOUND'); }});
-registry.command({ name: 'tiktokmp3', aliases: ['ttmp3','ttaudio'], desc: 'TikTok MP3', async run(ctx) { return genericDl(ctx, 'tiktokmp3', '🎵 TIKTOK MP3'); }});
-registry.command({ name: 'tiktokmp4', aliases: ['ttmp4','ttvideo'], desc: 'TikTok MP4', async run(ctx) { return genericDl(ctx, 'tiktokmp4', '🎬 TIKTOK MP4'); }});
-registry.command({ name: 'igreel', aliases: ['reel','reels'], desc: 'IG Reel', async run(ctx) { return genericDl(ctx, 'igreel', '🎬 IG REEL'); }});
-registry.command({ name: 'fbmp3', aliases: ['fbaudio'], desc: 'FB MP3', async run(ctx) { return genericDl(ctx, 'fbmp3', '🎵 FB MP3'); }});
-registry.command({ name: 'tiktokdl2', aliases: ['tt2'], desc: 'TikTok backup', async run(ctx) { return genericDl(ctx, 'tiktok', '🎵 TIKTOK 2'); }});
-registry.command({ name: 'ytdl', aliases: ['ytdownload'], desc: 'YT Downloader', async run(ctx) { return genericDl(ctx, 'ytdl', '🎬 YTDL'); }});
-module.exports = { dlBuffer, trySendVideo, trySendAudio, getUrlFromCtx };
+
+// ===== 40 DOWNLOAD COMMANDS - DIRECT ONLY - NO 2 - WITH SUNOAI + XNXX + XVIDEO =====
+cmd({pattern:'play', alias:['song','mp3'], desc:'Download song direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 PLAY', [`❌ Please send a song name to download directly - Example: .play Faded by Alan Walker - Without a song name POUNDZ-MD cannot search directly for it`])); await directDl(ctx,'🎵 PLAY',ctx.args.join(' '),true); });
+cmd({pattern:'video', alias:['mp4','ytv'], desc:'Download YT video direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎬 VIDEO', [`❌ Please send a video name or link to download directly - Example: .video Faded by Alan Walker - Without a name POUNDZ-MD cannot find it directly`])); await directDl(ctx,'🎬 VIDEO',ctx.args.join(' '),false); });
+cmd({pattern:'tiktok', alias:['tt','tiktokdl'], desc:'TikTok direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url||!url.includes('tiktok')) return ctx.reply(box('🎵 TIKTOK', [`❌ Please send a valid TikTok link to download directly - Example: Send a TikTok video link, POUNDZ-MD will download it directly without watermark for you`])); await directDl(ctx,'🎵 TIKTOK',url,false); });
+cmd({pattern:'fb', alias:['facebook'], desc:'FB direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('📘 FB', [`❌ Please send a valid Facebook link to download directly - Example: Send a Facebook video or reel link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'📘 FB',url,false); });
+cmd({pattern:'ig', alias:['insta','instagram'], desc:'IG direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('📸 IG', [`❌ Please send a valid Instagram link to download directly - Example: Send an Instagram reel or post link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'📸 IG',url,false); });
+cmd({pattern:'x', alias:['twitter'], desc:'X direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🐦 X', [`❌ Please send a valid X or Twitter link to download directly - Example: Send an X video link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'🐦 X',url,false); });
+cmd({pattern:'apk', alias:['app','playstore','apkdl'], desc:'APK direct link', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('📦 APK', [`❌ Please send an app name to download directly - Example: .apk WhatsApp - Without an app name POUNDZ-MD cannot search directly for the APK`])); await ctx.reply(box('📦 APK', [`📦 APK for "${ctx.args.join(' ')}" directly - Download here: https://apkpure.com/search?q=${encodeURIComponent(ctx.args.join(' '))} - POUNDZ-MD uses direct ApkPure link, no API used at all`])); });
+cmd({pattern:'spotify', alias:['spot','spdl'], desc:'Spotify direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎧 SPOTIFY', [`❌ Please send a Spotify song name or link to download directly - Example: .spotify Faded - Without a name POUNDZ-MD cannot search directly`])); await directDl(ctx,'🎧 SPOTIFY',ctx.args.join(' '),true); });
+cmd({pattern:'pinterest', alias:['pin','pindl'], desc:'Pinterest direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx)||ctx.args.join(' '); if(!url) return ctx.reply(box('📌 PINTEREST', [`❌ Please send a Pinterest link to download directly - Example: Send a Pinterest pin link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'📌 PINTEREST',url,false); });
+cmd({pattern:'mediafire', alias:['mf','mfdl'], desc:'Mediafire direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('📁 MEDIAFIRE', [`❌ Please send a Mediafire link to download directly - Example: Send a Mediafire file link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'📁 MEDIAFIRE',url,false); });
+cmd({pattern:'gdrive', alias:['drive','gd'], desc:'GDrive direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('💾 GDRIVE', [`❌ Please send a Google Drive link to download directly - Example: Send a Drive file link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'💾 GDRIVE',url,false); });
+cmd({pattern:'threads', alias:['threadsdl'], desc:'Threads direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🧵 THREADS', [`❌ Please send a Threads link to download directly - Example: Send a Threads post link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'🧵 THREADS',url,false); });
+cmd({pattern:'reddit', alias:['redditdl'], desc:'Reddit direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🟠 REDDIT', [`❌ Please send a Reddit link to download directly - Example: Send a Reddit video link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'🟠 REDDIT',url,false); });
+cmd({pattern:'soundcloud', alias:['scdl','sounddl'], desc:'SoundCloud direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎧 SOUNDCLOUD', [`❌ Please send a SoundCloud song name or link to download directly - Example: .soundcloud Faded - Without a name POUNDZ-MD cannot search directly`])); await directDl(ctx,'🎧 SOUNDCLOUD',ctx.args.join(' '),true); });
+cmd({pattern:'ytmp3', alias:['ytmp3dl'], desc:'YT to MP3 direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 YTMP3', [`❌ Please send a YouTube name or link to convert directly - Example: .ytmp3 Faded - Without a name POUNDZ-MD cannot convert it directly`])); await directDl(ctx,'🎵 YTMP3',ctx.args.join(' '),true); });
+cmd({pattern:'ytmp4', alias:['ytmp4dl'], desc:'YT to MP4 direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎬 YTMP4', [`❌ Please send a YouTube name or link to download directly - Example: .ytmp4 Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎬 YTMP4',ctx.args.join(' '),false); });
+cmd({pattern:'ytshorts', alias:['shorts'], desc:'YT Shorts direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx)||ctx.args.join(' '); if(!url) return ctx.reply(box('📱 YT SHORTS', [`❌ Please send a YouTube Shorts link to download directly - Example: Send a Shorts link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'📱 YT SHORTS',url,false); });
+cmd({pattern:'lyrics', alias:['lyric'], desc:'Lyrics direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎤 LYRICS', [`❌ Please send a song name to get lyrics directly - Example: .lyrics Faded by Alan Walker - Without a song name POUNDZ-MD cannot find lyrics directly`])); try{ const q=ctx.args.join(' '); const {data}=await axios.get(`https://lrclib.net/api/search?track_name=${encodeURIComponent(q)}`,{timeout:15000}); const hit=data&&data[0]; if(!hit||!hit.plainLyrics) throw new Error('No lyrics'); await ctx.reply(box('🎤 LYRICS', [String(hit.plainLyrics).slice(0,3000)])); }catch{ await ctx.reply(box('🎤 LYRICS', [`🎤 Lyrics for "${ctx.args.join(' ')}" directly - Search here: https://genius.com/search?q=${encodeURIComponent(ctx.args.join(' '))} - POUNDZ-MD uses direct Genius search, no KHAN API used at all`])); } });
+cmd({pattern:'ytaudio', alias:['yta'], desc:'YT Audio direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 YT AUDIO', [`❌ Please send a YouTube name or link to download audio directly - Example: .ytaudio Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎵 YT AUDIO',ctx.args.join(' '),true); });
+cmd({pattern:'ytsearch', alias:['yts','ytsrch'], desc:'YT Search direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🔍 YT SEARCH', [`❌ Please send a search name - Example: .ytsearch Faded by Alan Walker - Without a name POUNDZ-MD cannot search YouTube directly for you`])); try{ const res=await ytSearch(ctx.args.join(' ')); if(!res.length) throw new Error('No results'); await ctx.reply(box('🔍 YT SEARCH', res.slice(0,5).map((v,i)=>`${i+1}. ${v.title} - ${v.url} - Found directly by POUNDZ-MD`))); }catch(e){ await ctx.reply(box('❌ YT SEARCH FAILED', [`❌ YT search failed directly because: ${e.message} - Please try again with a different search name directly`])); } });
+cmd({pattern:'audio', alias:['audiodl'], desc:'Audio direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 AUDIO', [`❌ Please send a song name or link to download audio directly - Example: .audio Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎵 AUDIO',ctx.args.join(' '),true); });
+cmd({pattern:'twitch', alias:['twitchdl'], desc:'Twitch direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🟣 TWITCH', [`❌ Please send a Twitch link to download directly - Example: Send a Twitch clip link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'🟣 TWITCH',url,false); });
+cmd({pattern:'vimeo', alias:['vimeodl'], desc:'Vimeo direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🎬 VIMEO', [`❌ Please send a Vimeo link to download directly - Example: Send a Vimeo video link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'🎬 VIMEO',url,false); });
+cmd({pattern:'dailymotion', alias:['dm','dmdll'], desc:'Dailymotion direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🎬 DAILYMOTION', [`❌ Please send a Dailymotion link to download directly - Example: Send a Dailymotion video link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'🎬 DAILYMOTION',url,false); });
+cmd({pattern:'mixcloud', alias:['mixdl'], desc:'Mixcloud direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎧 MIXCLOUD', [`❌ Please send a Mixcloud name or link to download directly - Example: .mixcloud Faded mix - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎧 MIXCLOUD',ctx.args.join(' '),true); });
+cmd({pattern:'audiomack', alias:['amdl'], desc:'Audiomack direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 AUDIOMACK', [`❌ Please send an Audiomack name or link to download directly - Example: .audiomack Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎵 AUDIOMACK',ctx.args.join(' '),true); });
+cmd({pattern:'boomplay', alias:['bpdl'], desc:'Boomplay direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 BOOMPLAY', [`❌ Please send a Boomplay name or link to download directly - Example: .boomplay Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎵 BOOMPLAY',ctx.args.join(' '),true); });
+cmd({pattern:'deezer', alias:['dzdl'], desc:'Deezer direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 DEEZER', [`❌ Please send a Deezer name or link to download directly - Example: .deezer Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎵 DEEZER',ctx.args.join(' '),true); });
+cmd({pattern:'applemusic', alias:['amusic','appledl'], desc:'Apple Music direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🍎 APPLE MUSIC', [`❌ Please send an Apple Music name or link to download directly - Example: .applemusic Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🍎 APPLE MUSIC',ctx.args.join(' '),true); });
+cmd({pattern:'jiosaavn', alias:['saavn'], desc:'JioSaavn direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎵 JIOSAAVN', [`❌ Please send a JioSaavn name or link to download directly - Example: .jiosaavn Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎵 JIOSAAVN',ctx.args.join(' '),true); });
+cmd({pattern:'ringtone', alias:['tone'], desc:'Ringtone direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🔔 RINGTONE', [`❌ Please send a ringtone name to download directly - Example: .ringtone iPhone - Without a name POUNDZ-MD cannot search directly for it`])); await directDl(ctx,'🔔 RINGTONE',ctx.args.join(' '),true); });
+cmd({pattern:'memeaudio', alias:['memesound'], desc:'Meme sound direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('😂 MEME SOUND', [`❌ Please send a meme sound name to download directly - Example: .memeaudio airhorn - Without a name POUNDZ-MD cannot search directly for it`])); await directDl(ctx,'😂 MEME SOUND',ctx.args.join(' '),true); });
+cmd({pattern:'tiktokmp3', alias:['ttmp3','ttaudio'], desc:'TikTok MP3 direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🎵 TIKTOK MP3', [`❌ Please send a TikTok link to download MP3 directly - Example: Send a TikTok link, POUNDZ-MD will extract audio directly for you`])); await directDl(ctx,'🎵 TIKTOK MP3',url,true); });
+cmd({pattern:'tiktokmp4', alias:['ttmp4','ttvideo'], desc:'TikTok MP4 direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🎬 TIKTOK MP4', [`❌ Please send a TikTok link to download MP4 directly - Example: Send a TikTok link, POUNDZ-MD will download video directly for you`])); await directDl(ctx,'🎬 TIKTOK MP4',url,false); });
+cmd({pattern:'igreel', alias:['reel','reels'], desc:'IG Reel direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🎬 IG REEL', [`❌ Please send an Instagram Reel link to download directly - Example: Send a Reel link, POUNDZ-MD will download it directly for you`])); await directDl(ctx,'🎬 IG REEL',url,false); });
+cmd({pattern:'fbmp3', alias:['fbaudio'], desc:'FB MP3 direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); if(!url) return ctx.reply(box('🎵 FB MP3', [`❌ Please send a Facebook link to download MP3 directly - Example: Send a Facebook video link, POUNDZ-MD will extract audio directly for you`])); await directDl(ctx,'🎵 FB MP3',url,true); });
+cmd({pattern:'ytdl', alias:['ytdownload'], desc:'YT Downloader direct', category:'download'}, async(ctx)=>{ if(!ctx.args.length) return ctx.reply(box('🎬 YTDL', [`❌ Please send a YouTube name or link to download directly - Example: .ytdl Faded - Without a name POUNDZ-MD cannot download it directly`])); await directDl(ctx,'🎬 YTDL',ctx.args.join(' '),false); });
+// ===== SUNOAI - DIRECT ONLY =====
+cmd({pattern:'sunoai', alias:['suno','sunodl'], desc:'Suno AI song download direct', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); const q=ctx.args.join(' '); if(!url && !q) return ctx.reply(box('🎵 SUNOAI', [`❌ Please send a Suno song link or song name to download directly - Example: .sunoai https://suno.com/song/xxx - Or .sunoai Faded - Without a link or name POUNDZ-MD cannot find it directly`])); if(url && url.includes('suno')){ await directDl(ctx,'🎵 SUNOAI',url,true); return; } if(url){ await directDl(ctx,'🎵 SUNOAI',url,true); return; } await ctx.reply(box('🎵 SUNOAI', [`🎵 Suno search for "${q}" directly - Open Suno here: https://suno.com/search/${encodeURIComponent(q)} - Copy any Suno song link and send .sunoai <link> and POUNDZ-MD will download audio directly with yt-dlp, no API used at all`])); });
+// ===== NEW - XNXX - 18+ ONLY - DIRECT ONLY =====
+cmd({pattern:'xnxx', alias:['xnxxdl'], desc:'XNXX download direct 18+', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); const q=ctx.args.join(' '); if(!url && !q) return ctx.reply(box('🔞 XNXX', [`❌ This command is for adults 18+ only - Please send a valid XNXX link or search name to download directly - Example: .xnxx https://www.xnxx.com/video-xxx - Without a link POUNDZ-MD cannot download directly`])); if(url && url.includes('xnxx')){ await directDl(ctx,'🔞 XNXX',url,false); return; } await ctx.reply(box('🔞 XNXX', [`🔞 XNXX search for "${q}" - Adults 18+ only - Open here directly: https://www.xnxx.com/search/${encodeURIComponent(q)} - Copy a video link and send .xnxx <link> and POUNDZ-MD will download it directly with yt-dlp, no API used at all`])); });
+// ===== NEW - XVIDEO - 18+ ONLY - DIRECT ONLY =====
+cmd({pattern:'xvideo', alias:['xvideodl','xvdl'], desc:'XVideo download direct 18+', category:'download'}, async(ctx)=>{ const url=getUrlFromCtx(ctx); const q=ctx.args.join(' '); if(!url && !q) return ctx.reply(box('🔞 XVIDEO', [`❌ This command is for adults 18+ only - Please send a valid XVideo link or search name to download directly - Example: .xvideo https://www.xvideos.com/video123 - Without a link POUNDZ-MD cannot download directly`])); if(url && (url.includes('xvideos') || url.includes('xvideo'))){ await directDl(ctx,'🔞 XVIDEO',url,false); return; } await ctx.reply(box('🔞 XVIDEO', [`🔞 XVideo search for "${q}" - Adults 18+ only - Open here directly: https://www.xvideos.com/?k=${encodeURIComponent(q)} - Copy a video link and send .xvideo <link> and POUNDZ-MD will download it directly with yt-dlp, no API used at all`])); });
+
+console.log('[POUNDZ-MD] ✅ download.js loaded - 40 commands - DIRECT ONLY - play, video, tiktok, fb, ig, x, apk, spotify, pinterest, mediafire, gdrive, threads, reddit, soundcloud, ytmp3, ytmp4, ytshorts, lyrics, sunoai, ytaudio, ytsearch, audio, twitch, vimeo, dailymotion, mixcloud, audiomack, boomplay, deezer, applemusic, jiosaavn, ringtone, memeaudio, tiktokmp3, tiktokmp4, igreel, fbmp3, ytdl, xnxx
