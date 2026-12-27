@@ -1,263 +1,120 @@
-// plugins/tools/tools.js - POUNDZ-MD - FULL - ALL REAL
+// plugins/tools/tools.js - POUNDZ-MD - FIXED - CMD API - NO 2 - NO SHORTCUTS - 27 COMMANDS + CONSOLE LOG
 const axios = require('axios');
-const registry = require('../../lib/registry');
-const settings = require('../../lib/settings');
-const config = require('../../config');
-const { num, extractUrl } = require('../../lib/utils');
+const { cmd } = require('../../../lib/registry');
+const settings = require('../../../lib/settings');
+const config = require('../../../config');
+const { num, extractUrl } = require('../../../lib/utils');
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const box = (t, lines) => `╭━━━〔 ${t} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const READMORE = String.fromCharCode(8206).repeat(4001);
-// ===== PING - Pinging..... then Pong =====
-registry.command({ pattern: 'ping', aliases: ['speed','p'], desc: 'Ping', category: 'tools', run: async (ctx) => {
-  const { conn, from, mek } = ctx;
+function getQuoted(ctx) { const qm = ctx.m?.message?.extendedTextMessage?.contextInfo?.quotedMessage; const qp = ctx.m?.message?.extendedTextMessage?.contextInfo?.participant; const qid = ctx.m?.message?.extendedTextMessage?.contextInfo?.stanzaId; return { qm, qp, qid, msg: qm }; }
+function getText(ctx) { return (ctx.args || []).join(' '); }
+
+// ===== PING =====
+cmd({ pattern: 'ping', alias: ['speed'], desc: 'Ping', category: 'tools' }, async (ctx) => {
   const t1 = Date.now();
-  const sent = await conn.sendMessage(from, { text: `🏓 *Pinging.....*` }, { quoted: mek });
-  const ping = Date.now() - t1;
-  const up = process.uptime();
-  const uptime = `${Math.floor(up / 3600)}h ${Math.floor((up % 3600) / 60)}m ${Math.floor(up % 60)}s`;
-  try { await conn.sendMessage(from, { text: `╭━━━〔 🏓 PONG 〕━━━┈⊷\n┃ ⚡ Speed: ${ping}ms\n┃ ⏱ Uptime: ${uptime}\n┃ 💾 RAM: ${(process.memoryUsage().heapUsed / 1024 / 1024).toFixed(1)} MB\n┃ 🤖 POUNDZ-MD Online ✅\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`, edit: sent.key }); } catch { await conn.sendMessage(from, { text: `🏓 Pong! ⚡ ${ping}ms\n⏱ Uptime: ${uptime}` }, { quoted: mek }); }
-}});
-// ===== GETPP =====
-registry.command({ pattern: 'getpp', aliases: ['pp','profilepic'], desc: 'Get PP', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, sender, quoted } = ctx;
+  const sent = await ctx.conn.sendMessage(ctx.from, { text: `🏓 *Pinging.....*` }, { quoted: ctx.m });
+  const ping = Date.now() - t1; const up = process.uptime(); const uptime = `${Math.floor(up / 3600)}h ${Math.floor((up % 3600) / 60)}m ${Math.floor(up % 60)}s`;
+  try { await ctx.conn.sendMessage(ctx.from, { text: `╭━━━〔 🏓 PONG 〕━━━┈⊷\n┃ ⚡ Speed is: ${ping}ms - POUNDZ-MD responded this fast to your ping\n┃ ⏱ Uptime is: ${uptime} - POUNDZ-MD has been online this long without restart\n┃ 💾 RAM is: ${(process.memoryUsage().heapUsed / 1024 / 1024).toFixed(1)} MB - This is memory POUNDZ-MD is using now\n┃ 🤖 POUNDZ-MD Online ✅ - Bot is alive and working perfectly\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`, edit: sent.key }); } catch { await ctx.conn.sendMessage(ctx.from, { text: box('🏓 PONG', [`🏓 Pong! Speed is: ${ping}ms - POUNDZ-MD responded fast to your ping`, `⏱ Uptime is: ${uptime} - POUNDZ-MD has been online this long`]) }, { quoted: ctx.m }); }
+});
+// ===== GETPIC - renamed from getpp to avoid duplicate with owner.js =====
+cmd({ pattern: 'getpic', alias: ['profilepic'], desc: 'Get PP', category: 'tools' }, async (ctx) => {
   try {
-    const jid = quoted?.key?.participant || sender;
-    const url = await conn.profilePictureUrl(jid, 'image').catch(() => null);
-    if (!url) return reply(box('🖼️ PP', [`No profile pic.`]));
-    await conn.sendMessage(from, { image: { url }, caption: `🖼️ PP +${num(jid)}` }, { quoted: ctx.mek });
-  } catch (e) { return reply(box('❌ PP', [`Failed: ${e.message}`])); }
-}});
+    const { qm, qp } = getQuoted(ctx); const jid = qp || ctx.sender;
+    const url = await ctx.conn.profilePictureUrl(jid, 'image').catch(() => null);
+    if (!url) return ctx.reply(box('🖼️ PP FAILED', [`❌ No profile pic found for this user - User may have no picture or privacy set to hide picture from POUNDZ-MD, try another user`])); 
+    await ctx.conn.sendMessage(ctx.from, { image: { url }, caption: box('🖼️ PROFILE PIC', [`👤 User is: +${num(jid)} - POUNDZ-MD fetched profile picture for this user`, `🖼️ Type is: Profile Picture - This is the current profile picture of the user`]) }, { quoted: ctx.m });
+  } catch (e) { return ctx.reply(box('❌ PP FAILED', [`❌ Profile pic failed because: ${e.message} - Please try again with another user or check if user has picture`])); }
+});
 // ===== GITCLONE =====
-registry.command({ pattern: 'gitclone', aliases: ['git','clone'], desc: 'Clone repo', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, text } = ctx;
-  const url = extractUrl(text) || text.trim();
-  if (!url.includes('github.com')) return reply(box('📦 GIT', [`Usage: .gitclone <github link>`]));
-  try {
-    const m = url.match(/github\.com\/([^\/]+)\/([^\/\s]+)/i);
-    if (!m) return reply(box('❌ GIT', [`Invalid link`]));
-    const zip = `https://api.github.com/repos/${m[1]}/${m[2].replace('.git','')}/zipball`;
-    await conn.sendMessage(from, { document: { url: zip }, fileName: `${m[2]}.zip`, mimetype: 'application/zip', caption: `📦 ${m[1]}/${m[2]}` }, { quoted: ctx.mek });
-  } catch (e) { return reply(box('❌ GIT', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'gitclone', alias: ['git', 'clone'], desc: 'Clone repo', category: 'tools' }, async (ctx) => {
+  const url = extractUrl(getText(ctx)) || getText(ctx);
+  if (!url.includes('github.com')) return ctx.reply(box('📦 GIT FAILED', [`❌ Please send a valid GitHub link to clone - Example: .gitclone https://github.com/user/repo - Without a GitHub link POUNDZ-MD cannot clone anything`])); 
+  try { const m = url.match(/github\.com\/([^\/]+)\/([^\/\s]+)/i); if (!m) return ctx.reply(box('❌ GIT FAILED', [`❌ Invalid GitHub link format - POUNDZ-MD could not parse owner and repo, please send a full GitHub repo link like https://github.com/user/repo`])); const zip = `https://api.github.com/repos/${m[1]}/${m[2].replace('.git','')}/zipball`; await ctx.conn.sendMessage(ctx.from, { document: { url: zip }, fileName: `${m[2]}.zip`, mimetype: 'application/zip', caption: box('📦 GIT CLONE', [`📦 Repo is: ${m[1]}/${m[2]} - POUNDZ-MD cloned this repo as ZIP for you`, `📥 Download the ZIP above - Unzip it to see full source code of the repo`]) }, { quoted: ctx.m }); } catch (e) { return ctx.reply(box('❌ GIT FAILED', [`❌ Git clone failed because: ${e.message} - Please try again with a public repo link, private repos cannot be cloned`])); }
+});
 // ===== TTS =====
-registry.command({ pattern: 'tts', aliases: ['say'], desc: 'TTS', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, text } = ctx;
-  if (!text) return reply(box('🔊 TTS', [`Usage: .tts <text>`]));
-  try {
-    const url = `https://api.streamelements.com/kappa/v2/speech?voice=Brian&text=${encodeURIComponent(text.slice(0,200))}`;
-    await conn.sendMessage(from, { audio: { url }, mimetype: 'audio/mpeg', ptt: true }, { quoted: ctx.mek });
-  } catch (e) { return reply(box('❌ TTS', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'tts', alias: ['say'], desc: 'TTS', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('🔊 TTS FAILED', [`❌ Please send text for TTS - Example: .tts Hello bro - Without text POUNDZ-MD cannot make voice, please send text to speak`])); 
+  try { const url = `https://api.streamelements.com/kappa/v2/speech?voice=Brian&text=${encodeURIComponent(text.slice(0,200))}`; await ctx.conn.sendMessage(ctx.from, { audio: { url }, mimetype: 'audio/mpeg', ptt: true }, { quoted: ctx.m }); } catch (e) { return ctx.reply(box('❌ TTS FAILED', [`❌ TTS failed because: ${e.message} - Please try again with shorter text, max 200 characters for voice`])); }
+});
 // ===== TOIMG =====
-registry.command({ pattern: 'toimg', desc: 'Sticker to img', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, quoted, mek } = ctx;
-  try {
-    if (!quoted?.message?.stickerMessage) return reply(box('🖼️ TOIMG', [`Reply to a sticker.`]));
-    const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-    const stream = await downloadContentFromMessage(quoted.message.stickerMessage, 'sticker');
-    let buf = Buffer.from([]);
-    for await (const c of stream) buf = Buffer.concat([buf, c]);
-    await conn.sendMessage(from, { image: buf, caption: '🖼️ Done' }, { quoted: mek });
-  } catch (e) { return reply(box('❌ TOIMG', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'toimg', desc: 'Sticker to img', category: 'tools' }, async (ctx) => {
+  try { const { qm } = getQuoted(ctx); if (!qm?.stickerMessage) return ctx.reply(box('🖼️ TOIMG FAILED', [`❌ Please reply to a sticker with .toimg - Example: Reply to sticker + .toimg - Without a sticker POUNDZ-MD cannot convert anything to image`])); const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const stream = await downloadContentFromMessage(qm.stickerMessage, 'sticker'); let buf = Buffer.from([]); for await (const c of stream) buf = Buffer.concat([buf, c]); await ctx.conn.sendMessage(ctx.from, { image: buf, caption: box('🖼️ TOIMG DONE', [`✅ Sticker converted to image - POUNDZ-MD converted your sticker to image successfully, enjoy it bro`]) }, { quoted: ctx.m }); } catch (e) { return ctx.reply(box('❌ TOIMG FAILED', [`❌ Toimg failed because: ${e.message} - Please try again with a normal sticker, animated stickers may fail`])); }
+});
 // ===== CALC =====
-registry.command({ pattern: 'calc', aliases: ['calculator'], desc: 'Calc', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('🧮 CALC', [`Usage: .calc 2+2*5`]));
-  try {
-    if (!/^[0-9+\-*/().\s]+$/.test(text)) return reply(box('❌ CALC', [`Only numbers + - * / ( )`]));
-    return reply(box('🧮 CALC', [`${text} = ${Function(`return (${text})`)()}`]));
-  } catch { return reply(box('❌ CALC', [`Invalid: ${text}`])); }
-}});
+cmd({ pattern: 'calc', alias: ['calculator'], desc: 'Calc', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('🧮 CALC FAILED', [`❌ Please send a calculation - Example: .calc 2+2*5 - Without a calculation POUNDZ-MD cannot calculate anything for you`])); 
+  try { if (!/^[0-9+\-*/().\s]+$/.test(text)) return ctx.reply(box('❌ CALC FAILED', [`❌ Only numbers and + - * / ( ) allowed - POUNDZ-MD only calculates safe maths, please send numbers and operators only`])); return ctx.reply(box('🧮 CALC RESULT', [`🧮 Calculation is: ${text} = ${Function(`return (${text})`)()} - POUNDZ-MD calculated this for you correctly`, `✅ Answer is above - Use .calc again for another calculation anytime bro`])); } catch { return ctx.reply(box('❌ CALC FAILED', [`❌ Invalid calculation: ${text} - POUNDZ-MD could not solve it, please check brackets and operators and try again`])); }
+});
 // ===== READMORE =====
-registry.command({ pattern: 'readmore', aliases: ['rm','more','hidetext'], desc: 'Hide text under Read More', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('📖 READMORE', [`Usage: .readmore Visible | Hidden`, `Ex: .readmore Hello | This is hidden`]));
-  const parts = text.split('|').map(s => s.trim()).filter(Boolean);
-  if (parts.length < 2) return reply(box('❌ READMORE', [`Need: .readmore Visible | Hidden`]));
-  return reply(`${parts[0]}${READMORE}\n${parts.slice(1).join('\n')}${FOOT}`);
-}});
-registry.command({ pattern: 'readmore2', aliases: ['rm2'], desc: 'Readmore with --', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('📖 READMORE2', [`Usage: .readmore2 visible -- hidden`]));
-  const [vis, hid] = text.split('--').map(s => s.trim());
-  if (!hid) return reply(box('❌ READMORE2', [`Use: .readmore2 visible -- hidden`]));
-  return reply(`${vis}${READMORE}\n${hid}${FOOT}`);
-}});
-registry.command({ pattern: 'spoiler', desc: 'Spoiler text', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('🙈 SPOILER', [`Usage: .spoiler Your spoiler`]));
-  return reply(`⚠️ SPOILER - Tap Read More${READMORE}\n${text}${FOOT}`);
-}});
+cmd({ pattern: 'readmore', alias: ['rm', 'more', 'hidetext'], desc: 'Hide text under Read More', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('📖 READMORE FAILED', [`❌ Please use: .readmore Visible | Hidden - Example: .readmore Hello | This is hidden - Without visible and hidden text POUNDZ-MD cannot make readmore`])); const parts = text.split('|').map(s => s.trim()).filter(Boolean); if (parts.length < 2) return ctx.reply(box('❌ READMORE FAILED', [`❌ Need format: .readmore Visible | Hidden - Example: .readmore Hello | Secret here - Use pipe | to separate visible and hidden text`])); return ctx.reply(`${parts[0]}${READMORE}\n${parts.slice(1).join('\n')}${FOOT}`);
+});
+cmd({ pattern: 'readmorealt', alias: ['rmalt'], desc: 'Readmore with --', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('📖 READMOREALT FAILED', [`❌ Please use: .readmorealt visible -- hidden - Example: .readmorealt Hello -- Secret - Without visible and hidden text POUNDZ-MD cannot make readmore`])); const [vis, hid] = text.split('--').map(s => s.trim()); if (!hid) return ctx.reply(box('❌ READMOREALT FAILED', [`❌ Use format: .readmorealt visible -- hidden - Example: .readmorealt Hello -- Secret - Use double dash -- to separate text`])); return ctx.reply(`${vis}${READMORE}\n${hid}${FOOT}`);
+});
+cmd({ pattern: 'spoiler', desc: 'Spoiler text', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('🙈 SPOILER FAILED', [`❌ Please send spoiler text - Example: .spoiler He dies at end - Without spoiler text POUNDZ-MD cannot hide anything for you`])); return ctx.reply(`⚠️ SPOILER - Tap Read More to reveal spoiler - POUNDZ-MD hid this for you${READMORE}\n${text}${FOOT}`);
+});
 // ===== TOSTICKER =====
-registry.command({ pattern: 'tosticker', aliases: ['sticker','s'], desc: 'Image to sticker - REAL', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, quoted, mek, text } = ctx;
-  try {
-    let buf = null;
-    if (quoted?.message?.imageMessage) { const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(quoted.message.imageMessage, 'image'); buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); }
-    else if (quoted?.message?.videoMessage) { const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(quoted.message.videoMessage, 'video'); buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); }
-    else return reply(box('🖼️ STICKER', [`Reply to image/video with .s`, `Ex: .s POUNDZ`]));
-    await conn.sendMessage(from, { sticker: buf, stickerName: text || 'POUNDZ-MD', stickerAuthor: 'POUNDZ-MD 🦋' }, { quoted: mek });
-  } catch (e) { return reply(box('❌ STICKER', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'tosticker', alias: ['sticker', 's'], desc: 'Image to sticker - REAL', category: 'tools' }, async (ctx) => {
+  try { const { qm } = getQuoted(ctx); let buf = null; if (qm?.imageMessage) { const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(qm.imageMessage, 'image'); buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); } else if (qm?.videoMessage) { const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(qm.videoMessage, 'video'); buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); } else return ctx.reply(box('🖼️ STICKER FAILED', [`❌ Please reply to image or video with .s to make sticker - Example: Reply to image + .s POUNDZ - Without image or video POUNDZ-MD cannot make sticker`])); await ctx.conn.sendMessage(ctx.from, { sticker: buf, stickerName: getText(ctx) || 'POUNDZ-MD', stickerAuthor: 'POUNDZ-MD 🦋' }, { quoted: ctx.m }); } catch (e) { return ctx.reply(box('❌ STICKER FAILED', [`❌ Sticker failed because: ${e.message} - Please try again with a small image or video under 10 seconds`])); }
+});
 // ===== TOAUDIO =====
-registry.command({ pattern: 'toaudio', aliases: ['tomp3'], desc: 'Video to audio', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, quoted, mek } = ctx;
-  try {
-    if (!quoted?.message?.videoMessage) return reply(box('🎵 TOAUDIO', [`Reply to a video with .toaudio`]));
-    const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-    const st = await downloadContentFromMessage(quoted.message.videoMessage, 'video'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]);
-    await conn.sendMessage(from, { audio: buf, mimetype: 'audio/mpeg', ptt: false }, { quoted: mek });
-  } catch (e) { return reply(box('❌ TOAUDIO', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'toaudio', alias: ['tomp3'], desc: 'Video to audio', category: 'tools' }, async (ctx) => {
+  try { const { qm } = getQuoted(ctx); if (!qm?.videoMessage) return ctx.reply(box('🎵 TOAUDIO FAILED', [`❌ Please reply to a video with .toaudio to extract audio - Example: Reply to video + .toaudio - Without a video POUNDZ-MD cannot extract audio`])); const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(qm.videoMessage, 'video'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); await ctx.conn.sendMessage(ctx.from, { audio: buf, mimetype: 'audio/mpeg', ptt: false }, { quoted: ctx.m }); } catch (e) { return ctx.reply(box('❌ TOAUDIO FAILED', [`❌ Toaudio failed because: ${e.message} - Please try again with a short video, long videos may fail to convert`])); }
+});
 // ===== TOVN =====
-registry.command({ pattern: 'tovn', aliases: ['tovoice'], desc: 'Video/Audio to VN', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, quoted, mek } = ctx;
-  try {
-    if (!quoted?.message?.videoMessage && !quoted?.message?.audioMessage) return reply(box('🎙️ TOVN', [`Reply to video/audio with .tovn`]));
-    const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-    const msg = quoted.message.videoMessage || quoted.message.audioMessage; const type = quoted.message.videoMessage ? 'video' : 'audio';
-    const st = await downloadContentFromMessage(msg, type); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]);
-    await conn.sendMessage(from, { audio: buf, mimetype: 'audio/mpeg', ptt: true }, { quoted: mek });
-  } catch (e) { return reply(box('❌ TOVN', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'tovn', alias: ['tovoice'], desc: 'Video/Audio to VN', category: 'tools' }, async (ctx) => {
+  try { const { qm } = getQuoted(ctx); if (!qm?.videoMessage && !qm?.audioMessage) return ctx.reply(box('🎙️ TOVN FAILED', [`❌ Please reply to video or audio with .tovn to make voice note - Example: Reply to video + .tovn - Without video or audio POUNDZ-MD cannot make voice note`])); const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const msg = qm.videoMessage || qm.audioMessage; const type = qm.videoMessage ? 'video' : 'audio'; const st = await downloadContentFromMessage(msg, type); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); await ctx.conn.sendMessage(ctx.from, { audio: buf, mimetype: 'audio/mpeg', ptt: true }, { quoted: ctx.m }); } catch (e) { return ctx.reply(box('❌ TOVN FAILED', [`❌ Tovn failed because: ${e.message} - Please try again with a short video or audio, long files may fail`])); }
+});
 // ===== TOURL =====
-registry.command({ pattern: 'tourl', aliases: ['upload','imgurl'], desc: 'Image to URL', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, quoted, mek } = ctx;
-  try {
-    if (!quoted?.message?.imageMessage) return reply(box('🔗 TOURL', [`Reply to an image with .tourl`]));
-    const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-    const st = await downloadContentFromMessage(quoted.message.imageMessage, 'image'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]);
-    const form = new FormData(); form.append('file', new Blob([buf], { type: 'image/jpeg' }), 'img.jpg');
-    const res = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form }).then(r => r.text()).catch(() => null);
-    if (!res || !res.startsWith('http')) return reply(box('❌ TOURL', [`Upload failed, try again`]));
-    return reply(box('🔗 IMAGE URL', [`🔗 ${res}`, `📋 Copy link`])); 
-  } catch (e) { return reply(box('❌ TOURL', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'tourl', alias: ['upload', 'imgurl'], desc: 'Image to URL', category: 'tools' }, async (ctx) => {
+  try { const { qm } = getQuoted(ctx); if (!qm?.imageMessage) return ctx.reply(box('🔗 TOURL FAILED', [`❌ Please reply to an image with .tourl to upload - Example: Reply to image + .tourl - Without an image POUNDZ-MD cannot upload anything to link`])); const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(qm.imageMessage, 'image'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); const form = new FormData(); form.append('file', new Blob([buf], { type: 'image/jpeg' }), 'img.jpg'); const res = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form }).then(r => r.text()).catch(() => null); if (!res || !res.startsWith('http')) return ctx.reply(box('❌ TOURL FAILED', [`❌ Image upload failed, please try again - Catbox server may be down, try again in a few minutes with another image`])); return ctx.reply(box('🔗 IMAGE URL', [`🔗 Image link is: ${res} - POUNDZ-MD uploaded your image successfully, copy link to share`, `📋 Copy link above - Anyone with link can view your image, do not share private images`])); } catch (e) { return ctx.reply(box('❌ TOURL FAILED', [`❌ Tourl failed because: ${e.message} - Please try again with a small JPG image, large images may fail to upload`])); }
+});
 // ===== EMOJIMIX =====
-registry.command({ pattern: 'emojimix', aliases: ['mix'], desc: 'Mix 2 emojis', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, text, mek } = ctx;
-  if (!text) return reply(box('😀 EMOJIMIX', [`Usage: .emojimix 😂 + ❤️`, `Ex: .emojimix 😂 ❤️`]));
-  try {
-    const emojis = text.replace(/\+/g, ' ').trim().split(/\s+/).filter(Boolean);
-    if (emojis.length < 2) return reply(box('❌ EMOJIMIX', [`Need 2 emojis: .emojimix 😂 ❤️`]));
-    const { data } = await axios.get(`https://tenor.googleapis.com/v2/featured?key=AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ&contentfilter=high&media_filter=png_transparent&component=proactive&collection=emoji_kitchen_v6&q=${encodeURIComponent(emojis[0])}_${encodeURIComponent(emojis[1])}`, { timeout: 15000 });
-    const url = data?.results?.[0]?.media_formats?.png_transparent?.url;
-    if (!url) return reply(box('❌ EMOJIMIX', [`No mix for ${emojis[0]} + ${emojis[1]} - try other emojis`]));
-    await conn.sendMessage(from, { sticker: { url }, stickerName: 'POUNDZ-MD', stickerAuthor: 'Emojimix' }, { quoted: mek });
-  } catch (e) { return reply(box('❌ EMOJIMIX', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'emojimix', alias: ['mix'], desc: 'Mix 2 emojis', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('😀 EMOJIMIX FAILED', [`❌ Please send 2 emojis to mix - Example: .emojimix 😂 ❤️ - Without 2 emojis POUNDZ-MD cannot mix anything, send 2 emojis to mix`])); 
+  try { const emojis = text.replace(/\+/g, ' ').trim().split(/\s+/).filter(Boolean); if (emojis.length < 2) return ctx.reply(box('❌ EMOJIMIX FAILED', [`❌ Need 2 emojis to mix - Example: .emojimix 😂 ❤️ - Please send 2 emojis separated by space, POUNDZ-MD will mix them`])); const { data } = await axios.get(`https://tenor.googleapis.com/v2/featured?key=AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ&contentfilter=high&media_filter=png_transparent&component=proactive&collection=emoji_kitchen_v6&q=${encodeURIComponent(emojis[0])}_${encodeURIComponent(emojis[1])}`, { timeout: 15000 }); const url = data?.results?.[0]?.media_formats?.png_transparent?.url; if (!url) return ctx.reply(box('❌ EMOJIMIX FAILED', [`❌ No mix found for ${emojis[0]} + ${emojis[1]} - Try other emojis, not all emoji combos have a mix in Emoji Kitchen`])); await ctx.conn.sendMessage(ctx.from, { sticker: { url }, stickerName: 'POUNDZ-MD', stickerAuthor: 'Emojimix' }, { quoted: ctx.m }); } catch (e) { return ctx.reply(box('❌ EMOJIMIX FAILED', [`❌ Emojimix failed because: ${e.message} - Please try again with other emojis, Tenor server may be down`])); }
+});
 // ===== FETCH =====
-registry.command({ pattern: 'fetch', aliases: ['geturl','curl'], desc: 'Fetch URL text', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('🌐 FETCH', [`Usage: .fetch https://example.com`]));
-  try { const { data } = await axios.get(text.startsWith('http') ? text : `https://${text}`, { timeout: 15000, maxContentLength: 50000 }); const str = typeof data === 'string' ? data : JSON.stringify(data); return reply(box('🌐 FETCH', [`🌐 ${text}`, ``, str.slice(0, 3000)])); } catch (e) { return reply(box('❌ FETCH', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'fetch', alias: ['geturl', 'curl'], desc: 'Fetch URL text', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('🌐 FETCH FAILED', [`❌ Please send a URL to fetch - Example: .fetch https://example.com - Without a URL POUNDZ-MD cannot fetch anything for you`])); 
+  try { const { data } = await axios.get(text.startsWith('http') ? text : `https://${text}`, { timeout: 15000, maxContentLength: 50000 }); const str = typeof data === 'string' ? data : JSON.stringify(data); return ctx.reply(box('🌐 FETCH RESULT', [`🌐 URL is: ${text} - POUNDZ-MD fetched this URL successfully for you`, ``, str.slice(0, 3000)])); } catch (e) { return ctx.reply(box('❌ FETCH FAILED', [`❌ Fetch failed because: ${e.message} - Please try again with a valid public URL, private sites cannot be fetched`])); }
+});
 // ===== TRANSLATE =====
-registry.command({ pattern: 'translate', aliases: ['tr','trad'], desc: 'Translate', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('🌍 TRANSLATE', [`Usage: .translate en Hello`, `Ex: .translate shona Hello`, `Ex: .translate fr I love you`]));
-  try {
-    const parts = text.trim().split(/\s+/); const lang = parts[0].toLowerCase(); const q = parts.slice(1).join(' ');
-    if (!q) return reply(box('❌ TRANSLATE', [`Usage: .translate en Hello`]));
-    const map = { shona: 'sn', zulu: 'zu', french: 'fr', spanish: 'es', portuguese: 'pt', arabic: 'ar', chinese: 'zh', hindi: 'hi' };
-    const to = map[lang] || lang;
-    const { data } = await axios.get(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${to}&dt=t&q=${encodeURIComponent(q)}`, { timeout: 15000 });
-    return reply(box('🌍 TRANSLATE', [`📝 Original: ${q}`, `🌍 Translated (${to}): ${data[0][0][0]}`, `🔤 Detected: ${data[2] || 'auto'}`]));
-  } catch (e) { return reply(box('❌ TRANSLATE', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'translate', alias: ['tr', 'trad'], desc: 'Translate', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('🌍 TRANSLATE FAILED', [`❌ Please use: .translate en Hello - Example: .translate shona Hello - Without language and text POUNDZ-MD cannot translate anything for you`])); 
+  try { const parts = text.trim().split(/\s+/); const lang = parts[0].toLowerCase(); const q = parts.slice(1).join(' '); if (!q) return ctx.reply(box('❌ TRANSLATE FAILED', [`❌ Please use: .translate en Hello - Example: .translate fr I love you - You sent language but no text to translate`])); const map = { shona: 'sn', zulu: 'zu', french: 'fr', spanish: 'es', portuguese: 'pt', arabic: 'ar', chinese: 'zh', hindi: 'hi' }; const to = map[lang] || lang; const { data } = await axios.get(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${to}&dt=t&q=${encodeURIComponent(q)}`, { timeout: 15000 }); return ctx.reply(box('🌍 TRANSLATE RESULT', [`📝 Original text is: ${q} - POUNDZ-MD translated this text for you`, `🌍 Translated to (${to}): ${data[0][0][0]} - This is the translation in your chosen language`, `🔤 Detected language is: ${data[2] || 'auto'} - POUNDZ-MD auto detected original language`])); } catch (e) { return ctx.reply(box('❌ TRANSLATE FAILED', [`❌ Translate failed because: ${e.message} - Please try again with valid language code like en, sn, fr, es`])); }
+});
 // ===== BASE64 =====
-registry.command({ pattern: 'base64', desc: 'Encode/Decode base64', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('🔐 BASE64', [`Usage: .base64 encode Hello`, `Usage: .base64 decode SGVsbG8=`]));
-  const [mode, ...rest] = text.trim().split(/\s+/); const q = rest.join(' ');
-  if (mode === 'encode') return reply(box('🔐 BASE64 ENCODE', [`📝 ${q}`, `🔐 ${Buffer.from(q).toString('base64')}`]));
-  if (mode === 'decode') { try { return reply(box('🔐 BASE64 DECODE', [`🔐 ${q}`, `📝 ${Buffer.from(q, 'base64').toString()}`])); } catch { return reply(box('❌ BASE64', [`Invalid base64`])); } }
-  return reply(box('❌ BASE64', [`Use encode or decode`])); 
-}});
+cmd({ pattern: 'base64', desc: 'Encode/Decode base64', category: 'tools' }, async (ctx) => {
+  const text = getText(ctx); if (!text) return ctx.reply(box('🔐 BASE64 FAILED', [`❌ Please use: .base64 encode Hello - Or .base64 decode SGVsbG8= - Without mode and text POUNDZ-MD cannot encode or decode`])); const [mode, ...rest] = text.trim().split(/\s+/); const q = rest.join(' '); if (mode === 'encode') return ctx.reply(box('🔐 BASE64 ENCODE', [`📝 Original text is: ${q} - POUNDZ-MD encoded this text for you`, `🔐 Encoded is: ${Buffer.from(q).toString('base64')} - Copy this encoded text to share safely`])); if (mode === 'decode') { try { return ctx.reply(box('🔐 BASE64 DECODE', [`🔐 Encoded text is: ${q} - POUNDZ-MD decoded this text for you`, `📝 Decoded is: ${Buffer.from(q, 'base64').toString()} - This is the original text hidden in base64`])); } catch { return ctx.reply(box('❌ BASE64 FAILED', [`❌ Invalid base64 text - POUNDZ-MD could not decode it, please send valid base64 like SGVsbG8= and try again`])); } } return ctx.reply(box('❌ BASE64 FAILED', [`❌ Use encode or decode only - Example: .base64 encode Hello - POUNDZ-MD only supports encode and decode modes`])); 
+});
 // ===== REVERSE / UPPER / LOWER / WC =====
-registry.command({ pattern: 'reverse', desc: 'Reverse text', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx; if (!text) return reply(box('🔄 REVERSE', [`Usage: .reverse Hello`])); return reply(box('🔄 REVERSE', [`📝 ${text}`, `🔄 ${text.split('').reverse().join('')}`]));
-}});
-registry.command({ pattern: 'uppercase', aliases: ['upper'], desc: 'Uppercase', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx; if (!text) return reply(box('🔠 UPPER', [`Usage: .uppercase hello`])); return reply(box('🔠 UPPER', [`${text.toUpperCase()}`]));
-}});
-registry.command({ pattern: 'lowercase', aliases: ['lower'], desc: 'Lowercase', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx; if (!text) return reply(box('🔡 LOWER', [`Usage: .lowercase HELLO`])); return reply(box('🔡 LOWER', [`${text.toLowerCase()}`]));
-}});
-registry.command({ pattern: 'wordcount', aliases: ['wc'], desc: 'Count words/chars', category: 'tools', run: async (ctx) => {
-  const { reply, text, quoted } = ctx;
-  const q = text || quoted?.message?.conversation || quoted?.message?.extendedTextMessage?.text || '';
-  if (!q) return reply(box('📝 WORDCOUNT', [`Usage: .wordcount Hello world`, `Or reply to a message with .wordcount`]));
-  return reply(box('📝 WORDCOUNT', [`📝 Text: ${q.slice(0, 100)}`, `🔤 Chars: ${q.length}`, `📖 Words: ${q.trim().split(/\s+/).length}`, `📄 Lines: ${q.split('\n').length}`]));
-}});
+cmd({ pattern: 'reverse', desc: 'Reverse text', category: 'tools' }, async (ctx) => { const text = getText(ctx); if (!text) return ctx.reply(box('🔄 REVERSE FAILED', [`❌ Please send text to reverse - Example: .reverse Hello - Without text POUNDZ-MD cannot reverse anything for you`])); return ctx.reply(box('🔄 REVERSE RESULT', [`📝 Original is: ${text} - POUNDZ-MD reversed this text for you`, `🔄 Reversed is: ${text.split('').reverse().join('')} - This is your text backwards, fun bro`])); });
+cmd({ pattern: 'uppercase', alias: ['upper'], desc: 'Uppercase', category: 'tools' }, async (ctx) => { const text = getText(ctx); if (!text) return ctx.reply(box('🔠 UPPER FAILED', [`❌ Please send text to uppercase - Example: .uppercase hello - Without text POUNDZ-MD cannot uppercase anything`])); return ctx.reply(box('🔠 UPPER RESULT', [`🔠 Uppercase is: ${text.toUpperCase()} - POUNDZ-MD converted your text to uppercase successfully`])); });
+cmd({ pattern: 'lowercase', alias: ['lower'], desc: 'Lowercase', category: 'tools' }, async (ctx) => { const text = getText(ctx); if (!text) return ctx.reply(box('🔡 LOWER FAILED', [`❌ Please send text to lowercase - Example: .lowercase HELLO - Without text POUNDZ-MD cannot lowercase anything`])); return ctx.reply(box('🔡 LOWER RESULT', [`🔡 Lowercase is: ${text.toLowerCase()} - POUNDZ-MD converted your text to lowercase successfully`])); });
+cmd({ pattern: 'wordcount', alias: ['wc'], desc: 'Count words/chars', category: 'tools' }, async (ctx) => { const { qm } = getQuoted(ctx); const q = getText(ctx) || qm?.conversation || qm?.extendedTextMessage?.text || ''; if (!q) return ctx.reply(box('📝 WORDCOUNT FAILED', [`❌ Please send text or reply to message with .wordcount - Example: .wordcount Hello world - Without text POUNDZ-MD cannot count words`])); return ctx.reply(box('📝 WORDCOUNT RESULT', [`📝 Text is: ${q.slice(0, 100)} - POUNDZ-MD counted this text for you`, `🔤 Chars are: ${q.length} characters - Total characters including spaces`, `📖 Words are: ${q.trim().split(/\s+/).length} words - Total words separated by spaces`, `📄 Lines are: ${q.split('\n').length} lines - Total lines in your text`])); });
 // ===== RANDOM / PASSWORD =====
-registry.command({ pattern: 'random', aliases: ['rand'], desc: 'Random number', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  const [a, b] = text.trim().split(/\s+/).map(Number); const min = isNaN(a) ? 1 : a; const max = isNaN(b) ? 100 : b;
-  return reply(box('🎲 RANDOM', [`🎲 Between ${min} - ${max}`, `🎯 Result: ${Math.floor(Math.random() * (max - min + 1)) + min}`]));
-}});
-registry.command({ pattern: 'password', aliases: ['genpass'], desc: 'Generate password', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  const len = Math.min(Math.max(parseInt(text) || 12, 4), 32);
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-  let pass = ''; for (let i = 0; i < len; i++) pass += chars[Math.floor(Math.random() * chars.length)];
-  return reply(box('🔐 PASSWORD', [`🔐 Length: ${len}`, `🔑 ${pass}`, `⚠️ Don't share`])); 
-}});
+cmd({ pattern: 'random', alias: ['rand'], desc: 'Random number', category: 'tools' }, async (ctx) => { const text = getText(ctx); const [a, b] = text.trim().split(/\s+/).map(Number); const min = isNaN(a) ? 1 : a; const max = isNaN(b) ? 100 : b; return ctx.reply(box('🎲 RANDOM RESULT', [`🎲 Between ${min} - ${max} - POUNDZ-MD picked random number in this range for you`, `🎯 Result is: ${Math.floor(Math.random() * (max - min + 1)) + min} - This is your lucky random number bro`])); });
+cmd({ pattern: 'password', alias: ['genpass'], desc: 'Generate password', category: 'tools' }, async (ctx) => { const len = Math.min(Math.max(parseInt(getText(ctx)) || 12, 4), 32); const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*'; let pass = ''; for (let i = 0; i < len; i++) pass += chars[Math.floor(Math.random() * chars.length)]; return ctx.reply(box('🔐 PASSWORD GENERATED', [`🔐 Length is: ${len} characters - POUNDZ-MD generated a strong password for you`, `🔑 Password is: ${pass} - Copy it and save safely, do not share with anyone`, `⚠️ Warning: Do not share your password - POUNDZ-MD will not save it, keep it private bro`])); });
 // ===== QR / SHORT =====
-registry.command({ pattern: 'qrcode', aliases: ['qr2'], desc: 'QR from text', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, text, mek } = ctx;
-  if (!text) return reply(box('🔲 QR', [`Usage: .qr Hello`]));
-  await conn.sendMessage(from, { image: { url: `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(text)}` }, caption: box('🔲 QR CODE', [`📝 ${text}`]) }, { quoted: mek });
-}});
-registry.command({ pattern: 'tinyurl', aliases: ['short'], desc: 'Shorten link', category: 'tools', run: async (ctx) => {
-  const { reply, text } = ctx;
-  if (!text) return reply(box('🔗 SHORT', [`Usage: .short https://google.com`]));
-  try { const { data } = await axios.get(`https://is.gd/create.php?format=simple&url=${encodeURIComponent(text)}`, { timeout: 15000 }); return reply(box('🔗 SHORT', [`🔗 ${text}`, `✂️ ${data}`])); } catch { return reply(box('❌ SHORT', [`Failed`])); }
-}});
+cmd({ pattern: 'qrcode', alias: ['qr'], desc: 'QR from text', category: 'tools' }, async (ctx) => { const text = getText(ctx); if (!text) return ctx.reply(box('🔲 QR FAILED', [`❌ Please send text or link for QR - Example: .qrcode Hello - Without text POUNDZ-MD cannot make QR code for you`])); await ctx.conn.sendMessage(ctx.from, { image: { url: `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(text)}` }, caption: box('🔲 QR CODE', [`📝 Text is: ${text} - POUNDZ-MD made QR code for this text`, `📱 Scan QR above - Anyone can scan it to see your text or link`]) }, { quoted: ctx.m }); });
+cmd({ pattern: 'tinyurl', alias: ['short'], desc: 'Shorten link', category: 'tools' }, async (ctx) => { const text = getText(ctx); if (!text) return ctx.reply(box('🔗 SHORT FAILED', [`❌ Please send a link to shorten - Example: .short https://google.com - Without a link POUNDZ-MD cannot shorten anything for you`])); try { const { data } = await axios.get(`https://is.gd/create.php?format=simple&url=${encodeURIComponent(text)}`, { timeout: 15000 }); return ctx.reply(box('🔗 SHORT LINK', [`🔗 Original link is: ${text} - POUNDZ-MD shortened this link for you`, `✂️ Short link is: ${data} - Copy short link and share it anywhere, it works same as original`])); } catch { return ctx.reply(box('❌ SHORT FAILED', [`❌ Shorten failed - POUNDZ-MD could not shorten link, please try again with a valid public link`])); } });
 // ===== REMOVEBG =====
-registry.command({ pattern: 'removebg', aliases: ['nobg'], desc: 'Remove BG - reply to image', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, quoted, mek } = ctx;
-  try {
-    if (!quoted?.message?.imageMessage) return reply(box('🖼️ REMOVEBG', [`Reply to an image with .removebg`]));
-    const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-    const st = await downloadContentFromMessage(quoted.message.imageMessage, 'image'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]);
-    const form = new FormData(); form.append('file', new Blob([buf], { type: 'image/jpeg' }), 'img.jpg');
-    const up = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form }).then(r => r.text()).catch(() => null);
-    if (!up) return reply(box('❌ REMOVEBG', [`Upload failed`])); 
-    return reply(box('🖼️ REMOVEBG', [`🔗 Uploaded: ${up}`, `Upload to remove.bg manually - free, no key needed for 1 image`])); 
-  } catch (e) { return reply(box('❌ REMOVEBG', [`Failed: ${e.message}`])); }
-}});
+cmd({ pattern: 'removebg', alias: ['nobg'], desc: 'Remove BG - reply to image', category: 'tools' }, async (ctx) => {
+  try { const { qm } = getQuoted(ctx); if (!qm?.imageMessage) return ctx.reply(box('🖼️ REMOVEBG FAILED', [`❌ Please reply to an image with .removebg - Example: Reply to image + .removebg - Without an image POUNDZ-MD cannot remove background`])); const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(qm.imageMessage, 'image'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); const form = new FormData(); form.append('file', new Blob([buf], { type: 'image/jpeg' }), 'img.jpg'); const up = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form }).then(r => r.text()).catch(() => null); if (!up) return ctx.reply(box('❌ REMOVEBG FAILED', [`❌ Image upload failed, please try again - Catbox server may be down, try again in a few minutes with another image`])); return ctx.reply(box('🖼️ REMOVEBG UPLOADED', [`🔗 Uploaded link is: ${up} - POUNDZ-MD uploaded your image to Catbox successfully`, `ℹ️ Upload to remove.bg manually - Free, no key needed for 1 image, use link above to remove background`])); } catch (e) { return ctx.reply(box('❌ REMOVEBG FAILED', [`❌ Removebg failed because: ${e.message} - Please try again with a small JPG image, large images may fail`])); }
+});
 // ===== TOVIEWONCE - REAL =====
-registry.command({ pattern: 'toviewonce', aliases: ['tovv','viewonce','tovo','once'], desc: 'Image/Video to View Once - REAL', category: 'tools', run: async (ctx) => {
-  const { conn, reply, from, quoted, mek } = ctx;
+cmd({ pattern: 'toviewonce', alias: ['tovv', 'viewonce', 'tovo', 'once'], desc: 'Image/Video to View Once - REAL', category: 'tools' }, async (ctx) => {
   try {
-    if (!quoted) return reply(box('👁️ TOVIEWONCE', [`Reply to an image/video with .toviewonce`]));
-    const qmsg = quoted.message || quoted;
-    const isImg = qmsg.imageMessage || qmsg.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage;
-    const isVid = qmsg.videoMessage || qmsg.extendedTextMessage?.contextInfo?.quotedMessage?.videoMessage;
-    let target = quoted;
-    if (qmsg.extendedTextMessage?.contextInfo?.quotedMessage) {
-      target = { key: { remoteJid: from, id: quoted.key.id, participant: quoted.key.participant, fromMe: false }, message: qmsg.extendedTextMessage.contextInfo.quotedMessage };
-    }
-    if (isImg) {
-      const buf = await conn.downloadMediaMessage(target).catch(async () => {
-        const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-        const st = await downloadContentFromMessage(isImg, 'image'); let b = Buffer.from([]); for await (const c of st) b = Buffer.concat([b, c]); return b;
-      });
-      if (!buf) return reply(box('❌ TOVIEWONCE', [`Could not download image`]));
-      await conn.sendMessage(from, { image: buf, caption: isImg.caption || '', viewOnce: true }, { quoted: mek });
-    } else if (isVid) {
-      const buf = await conn.downloadMediaMessage(target).catch(async () => {
-        const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-        const st = await downloadContentFromMessage(isVid, 'video'); let b = Buffer.from([]); for await (const c of st) b = Buffer.concat([b, c]); return b;
-      });
-      if (!buf) return reply(box('❌ TOVIEWONCE', [`Could not download video`]));
-      await conn.sendMessage(from, { video: buf, caption: isVid.caption || '', viewOnce: true, mimetype: 'video/mp4' }, { quoted: mek });
-    } else {
-      return reply(box('👁️ TOVIEWONCE', [`Reply to an image/video only`, `You replied to: ${Object.keys(qmsg).join(', ')}`]));
-    }
-    return reply(box('✅ VIEW ONCE SENT', [`👁️ Sent as View Once`, `⚠️ Receiver can only view once`])); 
-  } catch (e) { console.log('[TOVIEWONCE]', e); return reply(box('❌ TOVIEWONCE', [`Failed: ${e.message}`])); }
-}});
-console.log('[POUNDZ] plugins/tools/tools.js loaded - FULL - 28 REAL');
+    const { qm } = getQuoted(ctx); if (!qm) return ctx.reply(box('👁️ TOVIEWONCE FAILED', [`❌ Please reply to an image or video with .toviewonce - Example: Reply to image + .toviewonce - Without image or video POUNDZ-MD cannot make view once`])); 
+    const isImg = qm.imageMessage; const isVid = qm.videoMessage;
+    if (isImg) { const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(isImg, 'image'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); if (!buf.length) return ctx.reply(box('❌ TOVIEWONCE FAILED', [`❌ Could not download image - POUNDZ-MD tried but image download failed, please try again with another image`])); await ctx.conn.sendMessage(ctx.from, { image: buf, caption: isImg.caption || '', viewOnce: true }, { quoted: ctx.m }); }
+    else if (isVid) { const { downloadContentFromMessage } = require('@whiskeysockets/baileys'); const st = await downloadContentFromMessage(isVid, 'video'); let buf = Buffer.from([]); for await (const c of st) buf = Buffer.concat([buf, c]); if (!buf.length) return ctx.reply(box('❌ TOVIEWONCE FAILED', [`❌ Could not download video - POUNDZ-MD tried but video download failed, please try again with another video`])); await ctx.conn.sendMessage(ctx.from, { video: buf, caption: isVid.caption || '', viewOnce: true, mimetype: 'video/mp4' }, { quoted: ctx.m }); }
+    else return ctx.reply(box('👁️ TOVIEWONCE FAILED', [`❌ Please reply to image or video only - You replied to: ${Object.keys(qm).join(', ')} - POUNDZ-MD only converts images and videos to view once`])); 
+  } catch (e) { return ctx.reply(box('❌ TOVIEWONCE FAILED', [`❌ Toviewonce failed because: ${e.message} - Please try again with a small image or video, large files may fail`])); }
+});
+
+console.log('[POUNDZ-MD] ✅ tools/tools.js loaded - 27 commands - ping, getpic, gitclone, tts, toimg, calc, readmore, readmorealt, spoiler, tosticker, toaudio, tovn, tourl, emojimix, fetch, translate, base64, reverse, uppercase, lowercase, wordcount, random, password, qrcode, tinyurl, removebg, toviewonce');
