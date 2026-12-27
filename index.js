@@ -93,7 +93,6 @@ async function handleMessage(conn, mek) {
     return;
   }
   try { msgCache.set(mek.key.id, { from, mek, at: Date.now() }); if (msgCache.size > 500) { const k = msgCache.keys().next().value; msgCache.delete(k); } } catch {}
-  // AntiVV - reveal but DON'T return, let other hooks still run
   try { if (mainHandler?.handleAntiVV) { await mainHandler.handleAntiVV(conn, mek); } } catch {}
   const message = unwrap(mek.message);
   const body = getBody(message) || '';
@@ -115,14 +114,12 @@ async function handleMessage(conn, mek) {
   const args = parsed.args;
   const prefix = parsed.prefix;
   const text = args.join(' ');
-  // FIX: Only command react here - autoreact is done by settings.js hook, not here
   try {
     if (isCmd) { const emoji = CMD_REACTS[name] || '🔥'; await conn.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {}); }
     if (!mek.key.fromMe) { if (isOn(settings.get('autotyping'))) await conn.sendPresenceUpdate('composing', from).catch(() => {}); else if (isOn(settings.get('autorecord'))) await conn.sendPresenceUpdate('recording', from).catch(() => {}); }
   } catch {}
   const ctx = { conn, mek, message, from, body, args, text, name, prefix, isGroup, isOwner, isAdmin, isBotAdmin, participants, sender: senderJid, senderNum, pushName: mek.pushName || 'User', reply, quoted: normalizeQuoted(mek, message), getGroupMeta: () => getGroupMeta(conn, from) };
   for (const hook of registry.messageHooks) { try { await hook(ctx); if (ctx._botOff || ctx._banned) return; } catch (e) { console.error('Hook error:', e.message); } }
-  // FIX: Chatbot handled ONLY by settings.js hook - removed duplicate here
   if (!isCmd || !name) return;
   if (isOn(settings.get('botOff'))) { if (!isOwner) return; if (name !== 'bot') return; }
   if (settings.get('mode') === 'private' && !isOwner) return;
