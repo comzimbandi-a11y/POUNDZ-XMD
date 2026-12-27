@@ -145,7 +145,6 @@ async function startSession(sessionName, pairNumber) {
   const logger = P({ level: 'silent' });
   const conn = makeWASocket({ version, logger, browser: Browsers.ubuntu('Chrome'), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) }, markOnlineOnConnect: true });
   sessionsMap.set(sessionName, conn);
-  // POUNDZMD - REAL pairing code - FIXED: removed !process.env.SESSION_ID block
   if (!state.creds.registered && pairNumber) {
     setTimeout(async () => {
       try {
