@@ -1,13 +1,11 @@
-// plugins/settings/settings.js - POUNDZ-MD - ALL 34 REAL
+// plugins/settings/settings.js - POUNDZ-MD - CLEANED - NO DUPLICATES
 const axios = require('axios');
 const registry = require('../../lib/registry');
 const settings = require('../../lib/settings');
 const { num } = require('../../lib/utils');
 const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*`;
 const box = (t, lines) => `╭━━━〔 ${t} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
-const BADWORDS = ['fuck','shit','bitch','porn','xxx','sex','dick','pussy','motherfucker'];
-const spamMap = new Map();
-// ===== REAL ENFORCER - ALL SETTINGS =====
+// ===== REAL ENFORCER - NO GLOBAL ANTI HERE, group.js handles anti (avoids double-delete) =====
 registry.onMessage(async (ctx) => {
   try {
     const conn = ctx.conn; const mek = ctx.mek; if (!conn || !mek) return;
@@ -22,20 +20,6 @@ registry.onMessage(async (ctx) => {
     if (settings.get('alwaysOnline') === 'on') { try { await conn.sendPresenceUpdate('available', from); } catch {} }
     if (settings.get('autostatus') === 'on' && from === 'status@broadcast') { try { await conn.readMessages([mek.key]); } catch {} if (settings.get('autolikestatus') === 'on') { try { await conn.sendMessage(from, { react: { text: settings.get('autolikestatusemoji') || '❤️', key: mek.key } }); } catch {} } }
     if (settings.get('chatbot') === 'on' && !isOwner && !ctx.isGroup && !(ctx.body || '').startsWith('.') && ctx.body && ctx.body.length > 2) { try { const d = await axios.get(`https://apis-keith.vercel.app/ai/gpt?q=${encodeURIComponent(ctx.body)}`, { timeout: 10000 }).then(r => r.data).catch(() => null); const ans = d?.result || d?.response || null; if (ans) await ctx.reply(`🤖 ${ans}`); } catch {} }
-    // ===== GLOBAL ANTI - REAL, works in ALL groups unless group.js overrides =====
-    if (ctx.isGroup && !ctx.isAdmin && !isOwner && !mek.key.fromMe) {
-      const body = (ctx.body || '').toLowerCase();
-      const gAntilink = settings.get(`antilink_${from}`) || settings.get('antilink');
-      if (gAntilink === 'on' && /(https?:\/\/|chat\.whatsapp\.com|wa\.me\/|t\.me\/|bit\.ly)/i.test(ctx.body || '')) { await conn.sendMessage(from, { delete: mek.key }).catch(() => {}); await conn.sendMessage(from, { text: box('🔗 ANTILINK', [`⚠️ @${ctx.senderNum} links not allowed!`]), mentions: [ctx.sender] }).catch(() => {}); return; }
-      const gBad = settings.get(`antibadword_${from}`) || settings.get('antibadword');
-      if (gBad === 'on' && BADWORDS.some(w => body.includes(w))) { await conn.sendMessage(from, { delete: mek.key }).catch(() => {}); await conn.sendMessage(from, { text: box('🚫 BAD WORD', [`⚠️ @${ctx.senderNum} watch language!`]), mentions: [ctx.sender] }).catch(() => {}); return; }
-      const gSpam = settings.get(`antispam_${from}`) || settings.get('antispam');
-      if (gSpam === 'on') { const k = from + ctx.sender; const now = Date.now(); const arr = (spamMap.get(k) || []).filter(t => now - t < 5000); arr.push(now); spamMap.set(k, arr); if (arr.length >= 5) { await conn.sendMessage(from, { delete: mek.key }).catch(() => {}); spamMap.set(k, []); await conn.sendMessage(from, { text: box('🛡️ ANTISPAM', [`⚠️ @${ctx.senderNum} slow down!`]), mentions: [ctx.sender] }).catch(() => {}); return; } }
-      const gTag = settings.get(`antitag_${from}`) || settings.get('antitag');
-      if (gTag === 'on') { const mentioned = mek?.message?.extendedTextMessage?.contextInfo?.mentionedJid || []; if (mentioned.length >= 5) { await conn.sendMessage(from, { delete: mek.key }).catch(() => {}); return; } }
-      const gBot = settings.get(`antibot_${from}`) || settings.get('antibot');
-      if (gBot === 'on' && (ctx.body || '').startsWith('.') && !isOwner) { /* other bots use . prefix - if sender is not owner and message looks like bot command from another bot, ignore - real antibot needs bot detection in index.js */ }
-    }
   } catch {}
 });
 registry.onGroupUpdate(async (conn, update) => {
@@ -53,19 +37,15 @@ registry.onGroupUpdate(async (conn, update) => {
 async function handleCall(conn, calls) {
   try { for (const call of calls) { if (call.status !== 'offer') continue; if (settings.get('anticall') === 'on') { try { await conn.rejectCall(call.id, call.from); } catch {} await conn.sendMessage(call.from, { text: `🚫 ANTICALL\n\n❌ Calls blocked by POUNDZ-MD` }).catch(() => {}); if (settings.get('autoblock') === 'on') { try { await conn.updateBlockStatus(call.from, 'block'); } catch {} } } } } catch {}
 }
-// ===== ALL 34 SETTINGS COMMANDS =====
-registry.command({ pattern: 'set', aliases: ['setting'], desc: 'Change setting', category: 'settings', owner: true, run: async (ctx) => { if (!ctx.args[0]) return ctx.reply(box('⚙️ SET', [`Usage: .set <key> <value>`])); settings.setNow(ctx.args[0].toLowerCase(), ctx.args.slice(1).join(' ') || 'on'); return ctx.reply(box('✅ SET', [`✅ ${ctx.args[0]} = ${ctx.args.slice(1).join(' ') || 'on'}`])); }});
+// ===== SETTINGS COMMANDS - 29, NO DUPLICATES WITH group.js =====
+// NOTE: .antilink .antibadword .antispam .antitag .antibot are ONLY in group.js now - use them in groups
+registry.command({ pattern: 'set', aliases: ['setting'], desc: 'Change setting', category: 'settings', owner: true, run: async (ctx) => { if (!ctx.args[0]) return ctx.reply(box('⚙️ SET', [`Usage: .set <key> <value>`, `Ex: .set antilink on - works even without command`])); settings.setNow(ctx.args[0].toLowerCase(), ctx.args.slice(1).join(' ') || 'on'); return ctx.reply(box('✅ SET', [`✅ ${ctx.args[0]} = ${ctx.args.slice(1).join(' ') || 'on'}`])); }});
 registry.command({ pattern: 'mode', desc: 'public/private', category: 'settings', owner: true, run: async (ctx) => { if (!ctx.text) return ctx.reply(box('⚙️ MODE', [`Current: ${settings.get('mode')}`, `Usage: .mode public | private`])); const m = ctx.text.toLowerCase().trim(); if (!['public','private'].includes(m)) return ctx.reply(box('❌ MODE', [`Use public or private`])); settings.setNow('mode', m); return ctx.reply(box('✅ MODE', [`✅ Mode = ${m} - index.js reads this`])); }});
 registry.command({ pattern: 'prefix', desc: 'Change prefix', category: 'settings', owner: true, run: async (ctx) => { if (!ctx.text) return ctx.reply(box('⌨️ PREFIX', [`Current: ${settings.get('prefix')}`])); settings.setNow('prefix', ctx.text.trim()); return ctx.reply(box('✅ PREFIX', [`✅ Prefix = ${ctx.text.trim()} - index.js reads this`])); }});
 registry.command({ pattern: 'welcome', desc: 'Welcome on/off - REAL welcomes', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('welcome', v); if (ctx.isGroup) settings.setNow(`welcome_${ctx.from}`, v); return ctx.reply(box('✅ WELCOME', [`✅ = ${v} - will welcome new members`])); }});
 registry.command({ pattern: 'goodbye', desc: 'Goodbye on/off - REAL', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('goodbye', v); if (ctx.isGroup) settings.setNow(`goodbye_${ctx.from}`, v); return ctx.reply(box('✅ GOODBYE', [`✅ = ${v} - will say bye`])); }});
 registry.command({ pattern: 'setwelcome', desc: 'Set welcome text - REAL', category: 'settings', owner: true, run: async (ctx) => { if (!ctx.text) return ctx.reply(box('👋 SETWELCOME', [`Ex: .setwelcome Welcome @user`])); settings.setNow('welcomeText', ctx.text); if (ctx.isGroup) settings.setNow(`welcomeText_${ctx.from}`, ctx.text); return ctx.reply(box('✅ WELCOME SET', [ctx.text])); }});
 registry.command({ pattern: 'setgoodbye', desc: 'Set goodbye text - REAL', category: 'settings', owner: true, run: async (ctx) => { if (!ctx.text) return ctx.reply(box('👋 SETGOODBYE', [`Ex: .setgoodbye Bye @user`])); settings.setNow('goodbyeText', ctx.text); if (ctx.isGroup) settings.setNow(`goodbyeText_${ctx.from}`, ctx.text); return ctx.reply(box('✅ GOODBYE SET', [ctx.text])); }});
-registry.command({ pattern: 'antilink', desc: 'Antilink - REAL deletes links', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase(); const val = ['on','off','delete','kick'].includes(v) ? v : 'on'; settings.setNow('antilink', val); if (ctx.isGroup) settings.setNow(`antilink_${ctx.from}`, val); return ctx.reply(box('✅ ANTILINK', [`✅ = ${val} - links will be deleted`])); }});
-registry.command({ pattern: 'antibadword', desc: 'Antibadword - REAL deletes', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('antibadword', v); if (ctx.isGroup) settings.setNow(`antibadword_${ctx.from}`, v); return ctx.reply(box('✅ ANTIBADWORD', [`✅ = ${v} - bad words deleted`])); }});
-registry.command({ pattern: 'antispam', desc: 'Antispam - REAL deletes spam', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('antispam', v); if (ctx.isGroup) settings.setNow(`antispam_${ctx.from}`, v); return ctx.reply(box('✅ ANTISPAM', [`✅ = ${v} - 5 msgs/5s deleted`])); }});
-registry.command({ pattern: 'antitag', desc: 'Antitag - REAL deletes mass tags', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('antitag', v); if (ctx.isGroup) settings.setNow(`antitag_${ctx.from}`, v); return ctx.reply(box('✅ ANTITAG', [`✅ = ${v} - 5+ tags deleted`])); }});
-registry.command({ pattern: 'antibot', desc: 'Antibot - REAL', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('antibot', v); if (ctx.isGroup) settings.setNow(`antibot_${ctx.from}`, v); return ctx.reply(box('✅ ANTIBOT', [`✅ = ${v} - other bots blocked in groups (group.js)`])); }});
 registry.command({ pattern: 'autoread', desc: 'Autoread - REAL', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('autoread', v); return ctx.reply(box('✅ AUTOREAD', [`✅ = ${v}`])); }});
 registry.command({ pattern: 'autobio', desc: 'Autobio - REAL in main.js', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('autobio', v); return ctx.reply(box('✅ AUTOBIO', [`✅ = ${v} - bio updates 60s`])); }});
 registry.command({ pattern: 'anticall', desc: 'Anticall - REAL rejects', category: 'settings', owner: true, run: async (ctx) => { const v = (ctx.text || 'on').toLowerCase() === 'on' ? 'on' : 'off'; settings.setNow('anticall', v); return ctx.reply(box('✅ ANTICALL', [`✅ = ${v} - will reject calls`])); }});
@@ -92,4 +72,4 @@ registry.command({ pattern: 'unban', desc: 'Unban', category: 'settings', owner:
 registry.command({ pattern: 'banlist', desc: 'List banned', category: 'settings', owner: true, run: async (ctx) => { const banned = settings.get('banned') || []; return ctx.reply(box(`🚫 BANNED (${banned.length})`, banned.length ? banned.map(b => `› ${b}`) : ['No banned users'])); }});
 registry.command({ pattern: 'setbio', desc: 'Set bio - REAL', category: 'settings', owner: true, run: async (ctx) => { if (!ctx.text) return ctx.reply(box('📝 SETBIO', [`Ex: .setbio 🦋 POUNDZ-MD`])); try { await ctx.conn.updateProfileStatus(ctx.text); return ctx.reply(box('✅ BIO SET', [ctx.text])); } catch (e) { return ctx.reply(box('❌ BIO FAILED', [`❌ ${e.message}`])); } }});
 module.exports = { handleCall };
-console.log('[POUNDZ] settings loaded - ALL 34 REAL');
+console.log('[POUNDZ] settings loaded - CLEANED - NO DUPLICATES');
