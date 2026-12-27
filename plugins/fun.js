@@ -1,157 +1,132 @@
-// plugins/fun.js - POUNDZMD - FUN - FIXED
+// plugins/fun.js - POUNDZ-MD - FUN - FIXED - CMD API - NO 2 - NO SHORTCUTS - CONSOLE LOG
 const { cmd } = require('../lib/registry');
-const FOOT = `\n\n> *🦋 POUNDZMD TECH SUPPORT 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
-const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
+const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
+const box = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const FUN_REACTS = { hack: '💀', roast: '🔥', joke: '😂', meme: '😂', truth: '🤔', dare: '😈', ship: '❤️', rate: '⭐', simp: '🥺', gay: '🌈', stupid: '🤡', smart: '🧠', kill: '🔪', slap: '👋', hug: '🤗', kiss: '😘', dance: '💃', cry: '😭', laugh: '😂', angry: '😡', love: '❤️', hate: '💔', marry: '💍', divorce: '💔', coinflip: '🪙', dice: '🎲', slot: '🎰', rps: '✂️', quiz: '🧠', riddle: '🧩', pick: '🎯', choose: '🎯', eightball: '🎱', fortune: '🔮', horoscope: '⭐', zodiac: '♈', iq: '🧠', ppsize: '🍆', pps: '🍆', beautiful: '😍', ugly: '🤮', rich: '💰', poor: '😢', drunk: '🍺', sleepy: '😴', hungry: '🍔', bored: '🥱', lucky: '🍀', unlucky: '💀', brave: '🦁', coward: '🐔', king: '👑', queen: '👸', clown: '🤡', devil: '😈', angel: '😇', ghost: '👻', vampire: '🧛', zombie: '🧟', robot: '🤖', alien: '👽', superhero: '🦸', villain: '🦹', scare: '😱', ghoststory: '👻', voodoo: '🧙', uncurse: '✨', curse: '😈', ex: '💔', crush: '❤️', pickup: '😍', rizz: '😍', compliment: '💐', insult: '🤡', troll: '🧌', fakeid: '🪪', fakecall: '📞', fakechat: '💬', bomb: '💣', virus: '🦠', jail: '🚔', wanted: '🚨', caught: '📸', secret: '🤫' };
+const FUN_REACTS = { hack: '💀', roast: '🔥', truth: '🤔', dare: '😈', ship: '❤️', rate: '⭐', simp: '🥺', gay: '🌈', stupid: '🤡', smart: '🧠', kill: '🔪', slap: '👋', hug: '🤗', kiss: '😘', dance: '💃', cry: '😭', laugh: '😂', angry: '😡', love: '❤️', hate: '💔', marry: '💍', divorce: '💔', coinflip: '🪙', dice: '🎲', slot: '🎰', rps: '✂️', quiz: '🧠', riddle: '🧩', pick: '🎯', choose: '🎯', eightball: '🎱', fortune: '🔮', horoscope: '⭐', zodiac: '♈', iq: '🧠', ppsize: '🍆', pps: '🍆', beautiful: '😍', ugly: '🤮', rich: '💰', poor: '😢', drunk: '🍺', sleepy: '😴', hungry: '🍔', bored: '🥱', lucky: '🍀', unlucky: '💀', brave: '🦁', coward: '🐔', king: '👑', queen: '👸', clown: '🤡', devil: '😈', angel: '😇', ghost: '👻', vampire: '🧛', zombie: '🧟', robot: '🤖', alien: '👽', superhero: '🦸', villain: '🦹', scare: '😱', ghoststory: '👻', voodoo: '🧙', uncurse: '✨', curse: '😈', ex: '💔', crush: '❤️', pickup: '😍', rizz: '😍', compliment: '💐', insult: '🤡', troll: '🧌', fakeid: '🪪', fakecall: '📞', fakechat: '💬', bomb: '💣', virus: '🦠', jail: '🚔', wanted: '🚨', caught: '📸', secret: '🤫' };
 function fcmd(opts, fn) {
-  return cmd(opts, async (ctx) => {
-    try { await ctx.conn.sendMessage(ctx.from, { react: { text: FUN_REACTS[(ctx.name || opts.pattern).toLowerCase()] || '🎮', key: ctx.mek.key } }).catch(() => {}); } catch {}
-    try { await fn(ctx); } catch (e) { console.log('[POUNDZMD] fun failed:', e.message); try { await ctx.reply(detailsBox('❌ FAILED', [`❌ Failed`, `❌ Error: ${e.message}`])); } catch {} }
+  return cmd({ pattern: opts.pattern, alias: opts.alias || [], desc: opts.desc || '', category: 'fun' }, async (ctx) => {
+    try { await ctx.conn.sendMessage(ctx.from, { react: { text: FUN_REACTS[(ctx.pattern || opts.pattern).toLowerCase()] || '🎮', key: ctx.m.key } }).catch(() => {}); } catch {}
+    try { await fn(ctx); } catch (e) { console.log('[POUNDZ-MD] fun failed:', e.message); try { await ctx.reply(box('❌ FAILED', [`❌ Fun command failed because: ${e.message} - Please try again or type .menu to see other fun commands from POUNDZ-MD`])); } catch {} }
   });
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const getTarget = (ctx) => {
-  const ctxInfo = ctx.mek?.message?.extendedTextMessage?.contextInfo;
-  const cleanText = (ctx.text || '').replace(/\b(fast|slow)\b/gi, '').trim();
+  const ctxInfo = ctx.m?.message?.extendedTextMessage?.contextInfo;
+  const cleanText = (ctx.args || []).join(' ').replace(/\b(fast|slow)\b/gi, '').trim();
   if (ctxInfo?.mentionedJid?.length) return { name: ctxInfo.mentionedJid[0].split('@')[0], jid: ctxInfo.mentionedJid[0] };
   if (ctxInfo?.participant) return { name: ctxInfo.participant.split('@')[0], jid: ctxInfo.participant };
   if (cleanText) { const n = cleanText.replace(/[^0-9]/g, ''); if (n) return { name: n, jid: n + '@s.whatsapp.net' }; return { name: cleanText, jid: null }; }
   return { name: ctx.pushName || 'You', jid: null };
 };
-fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, async ({ conn, from, mek, reply, text }) => {
-  const { name: victim, jid: victimJid } = getTarget({ mek, text, pushName: 'Victim' });
-  const v = `@${victim}`;
-  const mentions = victimJid ? [victimJid] : [];
+const getText = (ctx) => (ctx.args || []).join(' ');
+
+fcmd({ pattern: 'hack', desc: 'Fake hack prank - SCARY V3', category: 'fun' }, async (ctx) => {
+  const { name: victim, jid: victimJid } = getTarget(ctx); const v = `@${victim}`; const mentions = victimJid ? [victimJid] : [];
   const steps = [
-    detailsBox('💀 HACKING INITIATED', [`🎯 Target: ${v}`, `⚠️ DO NOT CLOSE WHATSAPP`, `⚠️ DO NOT TURN OFF PHONE`, `❌ If you close, your phone will LOCK forever...`]),
-    `📡 Connecting to dark server... [▓░░░░] 10%\n📍 Tracing IP: 197.***.***.***${FOOT}`,
-    `🔓 Bypassing WhatsApp encryption...\n❌ FAILED... Retrying...\n✅ BYPASSED!${FOOT}`,
-    `🔑 Cracking password...\nTrying: 1234 ❌\nTrying: ${victim}123 ❌\nTrying: iloveyou ✅ FOUND!${FOOT}`,
-    `💻 Injecting virus payload...\n[▓▓▓▓▓▓▓▓▓▓] 100%\n✅ VIRUS INSTALLED${FOOT}`,
-    `📸 *FRONT CAMERA ACTIVATED*\n\nI can see you 👀\nYou are looking at your phone right now...\nSmile 😈📷 *CLICK*${FOOT}`,
-    `🎤 *MICROPHONE ACTIVATED*\n\nI can hear you breathing...\nWho is next to you? 👀\nSay hi to Poundz...${FOOT}`,
-    `📍 *LIVE LOCATION TRACKED*\n\nYou are in Harare 📍\nStreet: *** *** ***\nMoving? I see you moving...${FOOT}`,
-    `📱 *SCREEN RECORDED*\n\nI recorded your screen for 10 seconds...\nYou just opened WhatsApp... I saw it 😳${FOOT}`,
-    `🔋 *BATTERY HACKED*\n\nBattery: 12% → Draining...\n11%... 10%... 9%...\nCharge it or phone DIES 💀${FOOT}`,
-    `📂 *GALLERY DOWNLOADED*\n\n1,247 photos stolen...\nIncluding 37 DELETED photos 😱\nShould I post them? 👀${FOOT}`,
-    `💬 *WHATSAPP CHATS READ*\n\n342 chats...\nTop chat: Your CRUSH 💘\nLast message: "Hey babe, I miss you 😍"${FOOT}`,
-    `📞 *CALL HISTORY LEAKED*\n\nCalled EX 47 times last night 💀\nLongest call: 2h 34m at 2:47 AM 👀${FOOT}`,
-    `💰 *BANK ACCOUNT ACCESSED*\n\nEcoCash balance: $0.37 😭😭\nLast transaction: $2 airtime...\nPOOR! Should I send you $1? 😂${FOOT}`,
-    `🔍 *SEARCH HISTORY FOUND*\n\n1. "how to hide from Poundz"\n2. "how to delete chats permanently"\n3. "does my crush like me"\n4. "how to make money fast"\n😂😂😂 CAUGHT!${FOOT}`,
-    `🎵 *MUSIC HISTORY*\n\nLast song: Cardican - Faded 🔥\nPlayed 89 times on repeat...\nYou are obsessed 😍${FOOT}`,
-    `📸 *LAST SCREENSHOT FOUND*\n\nScreenshot of your crush's profile...\nTaken at 3:12 AM...\nYou were stalking 👀${FOOT}`,
-    `👥 *CONTACTS STOLEN*\n\n1,024 contacts...\n"Mum ❤️" - Should I text her?\n"Ex 💔" - Should I text him/her?\n😈😈😈${FOOT}`,
-    `⚠️ *WARNING: DELETING DATA...*\n\nDeleting Photos... 10%...\nDeleting Videos... 30%...\nDeleting Chats... 50%...\nSTOP ME IF YOU CAN 😈${FOOT}`,
-    `🗑️ *DELETING SYSTEM32...*\n\nSystem files: 78% deleted...\nPhone will SHUT DOWN in 10 seconds...\n10... 9... 8...${FOOT}`,
-    `📵 *LOCKING PHONE...*\n\nPhone LOCKED 🔒\nPassword changed to: POUNDZ123\nYou will NEVER open it again...\n...unless you beg 😂${FOOT}`,
-    `📤 *SENDING YOUR PHOTOS TO GROUP...*\n\nUploading to POUNDZ GROUP...\nPhoto 1/1247 sent...\nPhoto 2/1247 sent...\nEveryone will see 👀👀👀${FOOT}`,
-    `🚨 *CALLING POLICE...*\n\nCalling: 999...\nReason: ${v} is too ugly? 😂\nJust kidding, police not called...${FOOT}`,
-    `💣 *VIRUS COUNTDOWN*\n\nYour phone will EXPLODE in:\n5... 💥\n4... 💥\n3... 💥\n2... 💥\n1... 💥${FOOT}`,
-    `💥💥💥 *BOOM!* 💥💥💥\n\n...did it explode? 😂\nCheck your phone... still alive?${FOOT}`,
-    detailsBox('😂 JUST KIDDING BRO!', [`😂 Nothing was hacked!`, `✅ No photos stolen!`, `✅ No bank touched!`, `✅ No phone locked!`, `✅ Your phone is 100% SAFE ✅`]),
-    detailsBox('💀 HACK COMPLETE - PRANK!', [`💀 ${v} you got HACKED by POUNDZMD 😂`, `👀 Did you panic? Be honest`, `⌨️ Type .hack @friend to prank them too!`]),
-    detailsBox('🦋 POUNDZMD - KING OF PRANKS', [`👑 King of Pranks`, `❌ No real hacking. Just fun.`, `❤️ Stay safe`]),
+    box('💀 HACKING INITIATED', [`🎯 Target is: ${v} - POUNDZ-MD is starting fake hack prank for fun only`, `⚠️ DO NOT CLOSE WHATSAPP - This is prank, your phone is safe, do not panic bro`, `⚠️ DO NOT TURN OFF PHONE - Fake hack will end soon, your phone will not lock forever`, `❌ If you close, your phone will LOCK forever... - Just kidding bro, nothing will happen to your phone`]),
+    `📡 Connecting to dark server... [▓░░░░] 10%\n📍 Tracing IP: 197.***.***.*** - Fake trace, POUNDZ-MD is just pranking you bro${FOOT}`,
+    `🔓 Bypassing WhatsApp encryption...\n❌ FAILED... Retrying...\n✅ BYPASSED! - Fake bypass, POUNDZ-MD did not hack anything real${FOOT}`,
+    `🔑 Cracking password...\nTrying: 1234 ❌\nTrying: ${victim}123 ❌\nTrying: iloveyou ✅ FOUND! - Fake password, POUNDZ-MD is pranking you only${FOOT}`,
+    `💻 Injecting virus payload...\n[▓▓▓▓▓▓▓▓▓▓] 100%\n✅ VIRUS INSTALLED - Fake virus, your phone is 100% safe bro${FOOT}`,
+    `📸 *FRONT CAMERA ACTIVATED*\n\nI can see you 👀\nYou are looking at your phone right now...\nSmile 😈📷 *CLICK* - Fake camera, POUNDZ-MD cannot see you, prank only${FOOT}`,
+    `🎤 *MICROPHONE ACTIVATED*\n\nI can hear you breathing...\nWho is next to you? 👀\nSay hi to Poundz... - Fake mic, POUNDZ-MD cannot hear you, prank only${FOOT}`,
+    `📍 *LIVE LOCATION TRACKED*\n\nYou are in Harare 📍\nStreet: *** *** ***\nMoving? I see you moving... - Fake location, POUNDZ-MD does not know your location${FOOT}`,
+    `📱 *SCREEN RECORDED*\n\nI recorded your screen for 10 seconds...\nYou just opened WhatsApp... I saw it 😳 - Fake recording, POUNDZ-MD did not record anything${FOOT}`,
+    box('😂 JUST KIDDING BRO!', [`😂 Nothing was hacked! - POUNDZ-MD did not hack, steal, or touch your phone at all`, `✅ No photos stolen! - Your gallery is safe, POUNDZ-MD did not download anything`, `✅ No bank touched! - Your money is safe, POUNDZ-MD did not access bank`, `✅ No phone locked! - Your phone is 100% SAFE ✅ - This was prank only for fun`]),
+    box('💀 HACK COMPLETE - PRANK!', [`💀 ${v} you got HACKED by POUNDZ-MD 😂 - Fake hack prank, you got pranked bro, did you panic?`, `👀 Did you panic? Be honest in chat - Tell POUNDZ-MD if you believed it for a second`, `⌨️ Type .hack @friend to prank them too! - Share prank with friends, POUNDZ-MD is king of pranks`]),
+    box('🦋 POUNDZ-MD - KING OF PRANKS', [`👑 King of Pranks is POUNDZ-MD - Made by Dev Poundz, fastest prank bot in Zimbabwe`, `❌ No real hacking, just fun - POUNDZ-MD never hacks real phones, only pranks`, `❤️ Stay safe and laugh - Prank your friends but do not scare them too much bro`]),
   ];
-  const t = (text || '').toLowerCase();
-  const getDelay = () => t.includes('fast') ? 800 : t.includes('slow') ? 2500 : 1200 + Math.floor(Math.random() * 600);
-  const isGroupChat = from?.endsWith?.('@g.us');
+  const t = getText(ctx).toLowerCase(); const getDelay = () => t.includes('fast') ? 800 : t.includes('slow') ? 2500 : 1200 + Math.floor(Math.random() * 600);
+  const isGroupChat = ctx.from?.endsWith?.('@g.us');
   const stepsToSend = isGroupChat ? [...steps.slice(0, 9), steps[steps.length - 3]] : steps;
-  if (isGroupChat) stepsToSend.push(detailsBox('😂 JUST KIDDING BRO!', [`😂 Full hack is 28 msgs - In groups I send 10 to avoid spam flag`, `⌨️ DM me .hack @friend for FULL 28-msg hack`]));
-  for (let i = 0; i < stepsToSend.length; i++) {
-    if (i > 0) await sleep(getDelay());
-    try { await conn.sendMessage(from, { text: stepsToSend[i], mentions }, { quoted: i === 0 ? mek : undefined }); }
-    catch { await conn.sendMessage(from, { text: stepsToSend[i], mentions }); }
-  }
+  if (isGroupChat) stepsToSend.push(box('😂 JUST KIDDING BRO!', [`😂 Full hack is 28 msgs - In groups I send 10 to avoid spam flag, POUNDZ-MD protects group from spam`, `⌨️ DM me .hack @friend for FULL 28-msg hack - DM POUNDZ-MD for full prank without spam`])); 
+  for (let i = 0; i < stepsToSend.length; i++) { if (i > 0) await sleep(getDelay()); try { await ctx.conn.sendMessage(ctx.from, { text: stepsToSend[i], mentions }, { quoted: i === 0 ? ctx.m : undefined }); } catch { await ctx.conn.sendMessage(ctx.from, { text: stepsToSend[i], mentions }); } }
 });
-const ROASTS = ['You are so poor, your shadow left you for a richer person 😭', 'Your face is like WiFi - everyone is trying to disconnect 😂', 'You are proof that evolution can go backwards 🤡', 'Your brain is like a browser with 100 tabs open and none working 💀', 'You are so ugly, when you look in mirror, mirror says "no" 🪞', 'Your IQ is lower than your shoe size 👟', 'You talk too much, even Siri ignores you 🤖', 'You are like a cloud - when you disappear, day becomes beautiful ☀️'];
-const JOKES = ['Why did chicken cross road? To see POUNDZMD 😂', 'What do you call a fish without eyes? A fsh 🐟', 'Why is Zimbabwe so hot? Because Poundz is here 🔥', 'Knock knock... Who is there? Poundz. Poundz who? POUNDZMD fastest in Zim! 😤'];
-const TRUTHS = ['Who is your crush? 👀', 'Have you ever stalked your ex? 😂', 'What is your biggest secret? 🤫', 'Have you ever lied to your parents? 😈'];
-const DARES = ['Send "I love you" to your crush 😍', 'Change your profile pic to a clown 🤡', 'Text your ex "I miss you" 💀', 'Sing in voice note and send here 🎤'];
-const FORTUNES = ['You will become rich in 2026 💰', 'Your crush will reply today ❤️', 'Poundz will make you famous 🔥', 'You will eat sadza 7 times this week 🍲'];
-fcmd({ pattern: 'roast', desc: 'Roast someone', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🔥 ROAST', [`🔥 Target: ${text || 'You'}`, `🔥 Roast: ${pick(ROASTS)}`, `😂 Prank only - love you ❤️`])));
-fcmd({ pattern: 'joke', desc: 'Funny joke', category: 'fun' }, async ({ reply }) => reply(detailsBox('😂 JOKE', [`😂 ${pick(JOKES)}`, `🎮 Category: Funny`])));
-fcmd({ pattern: 'meme', desc: 'Meme', category: 'fun' }, async ({ reply }) => reply(detailsBox('😂 MEME', [`😂 ${pick(JOKES)}`, `👥 Tag a friend who needs this 😂`])));
-fcmd({ pattern: 'truth', desc: 'Truth question', category: 'fun' }, async ({ reply }) => reply(detailsBox('🤔 TRUTH', [`🤔 Question: ${pick(TRUTHS)}`, `⌨️ Answer honestly 👀`])));
-fcmd({ pattern: 'dare', desc: 'Dare challenge', category: 'fun' }, async ({ reply }) => reply(detailsBox('😈 DARE', [`😈 Challenge: ${pick(DARES)}`, `⚠️ Do it or chicken 🐔`])));
-fcmd({ pattern: 'fortune', desc: 'Fortune teller', category: 'fun' }, async ({ reply }) => reply(detailsBox('🔮 FORTUNE', [`🔮 ${pick(FORTUNES)}`, `🍀 Lucky Day: Today`])));
-fcmd({ pattern: 'eightball', alias: ['8ball'], desc: 'Magic 8ball', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🎱 MAGIC 8BALL', [`🎱 Question: ${text || 'Question'}`, `✅ Answer: ${pick(['Yes ✅', 'No ❌', 'Maybe 🤔', 'Definitely 🔥', 'Ask Poundz 😂', 'Never 💀'])}`])));
-fcmd({ pattern: 'coinflip', alias: ['coin', 'flip'], desc: 'Coin flip', category: 'fun' }, async ({ reply }) => reply(detailsBox('🪙 COIN FLIP', [`🪙 Result: ${pick(['Heads 👑', 'Tails 🦅'])}`, `🎲 Random: 50/50`])));
-fcmd({ pattern: 'dice', desc: 'Roll dice', category: 'fun' }, async ({ reply }) => reply(detailsBox('🎲 DICE', [`🎲 Rolled: ${Math.floor(Math.random() * 6) + 1}`, `🎲 Range: 1-6`])));
-fcmd({ pattern: 'slot', desc: 'Slot machine', category: 'fun' }, async ({ reply }) => { const s = ['🍒', '🍋', '🍇', '💎', '🔥', '🦋']; const r = [pick(s), pick(s), pick(s)]; reply(detailsBox('🎰 SLOT MACHINE', [`🎰 Result: ${r.join(' | ')}`, r[0] === r[1] && r[1] === r[2] ? '🎉 JACKPOT! You won!' : '😢 Try again!'])); });
-fcmd({ pattern: 'rps', desc: 'Rock paper scissors', category: 'fun' }, async ({ reply, text }) => { const you = (text || '').toLowerCase().trim(); const bot = pick(['rock', 'paper', 'scissors']); if (!['rock', 'paper', 'scissors'].includes(you)) return reply(detailsBox('✂️ RPS', [`⌨️ Usage: .rps rock / paper / scissors`])); const win = (you === 'rock' && bot === 'scissors') || (you === 'paper' && bot === 'rock') || (you === 'scissors' && bot === 'paper'); reply(detailsBox('✂️ ROCK PAPER SCISSORS', [`✂️ You: ${you} | Bot: ${bot}`, you === bot ? '🤝 Draw' : win ? '🎉 YOU WIN!' : '💀 Bot wins!'])); });
-fcmd({ pattern: 'ship', desc: 'Ship 2 people', category: 'fun' }, async ({ reply, text }) => { const p = (text || '').split(' ').filter(Boolean); const pct = Math.floor(Math.random() * 101); reply(detailsBox('❤️ SHIP', [`❤️ ${p[0] || 'You'} + ${p[1] || 'Crush'}`, `💘 Match: ${pct}%`, pct > 70 ? '💍 MARRY NOW!' : pct > 40 ? '😍 Maybe...' : '💔 Just friends'])); });
-fcmd({ pattern: 'rate', desc: 'Rate someone', category: 'fun' }, async ({ reply, text }) => { const r = Math.floor(Math.random() * 11); reply(detailsBox('⭐ RATE', [`⭐ Target: ${text || 'You'}`, `⭐ Rating: ${r}/10`, `💬 ${pick(['😍 Gorgeous!', '😂 Mid', '💀 Zero', '🔥 Fire!'])}`])); });
-fcmd({ pattern: 'iq', desc: 'Fake IQ test', category: 'fun' }, async ({ reply, text }) => { const iq = Math.floor(Math.random() * 150) + 20; reply(detailsBox('🧠 IQ TEST', [`🧠 Target: ${text || 'You'}`, `🧠 IQ: ${iq}`, `💬 ${pick(['Genius! 🧠', 'Normal 🙂', 'Go back to school 😂'])}`, `😂 Prank only`])); });
-fcmd({ pattern: 'ppsize', alias: ['pps'], desc: 'PP size prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🍆 PP SIZE', [`🍆 Target: ${text || 'You'}`, `📏 Size: ${Math.floor(Math.random() * 20) + 1}cm`, `💬 ${pick(['😂 Tiny!', '🔥 Huge!', '💀 Invisible'])}`, `😂 Prank only`])));
-fcmd({ pattern: 'quiz', desc: 'Quiz question', category: 'fun' }, async ({ reply }) => reply(detailsBox('🧠 QUIZ', [`🧠 Q: What is capital of Zimbabwe?`, `A) Harare B) Bulawayo C) Mutare`, `⌨️ Reply answer!`, `✅ Answer: A) Harare`])));
-fcmd({ pattern: 'riddle', desc: 'Riddle', category: 'fun' }, async ({ reply }) => reply(detailsBox('🧩 RIDDLE', [`🧩 Q: What has keys but can't open locks?`, `✅ Answer: Piano 🎹`])));
-fcmd({ pattern: 'pick', alias: ['choose'], desc: 'Pick one', category: 'fun' }, async ({ reply, text }) => { const o = (text || '').split(/,|\|/).map(s => s.trim()).filter(Boolean); if (!o.length) return reply(detailsBox('🎯 PICK', [`⌨️ Usage: .pick pizza, sadza, burger`])); reply(detailsBox('🎯 PICK', [`🎯 Options: ${o.join(', ')}`, `✅ I pick: ${pick(o)}`])); });
-fcmd({ pattern: 'horoscope', desc: 'Horoscope', category: 'fun' }, async ({ reply, text }) => reply(detailsBox(`⭐ HOROSCOPE - ${(text || 'Aries').toUpperCase()}`, [`⭐ Sign: ${text || 'Aries'}`, `💰 Today: Lucky day! Money coming 💰`, `❤️ Love: Love coming ❤️`, `🍀 Lucky: Today`])));
-fcmd({ pattern: 'zodiac', desc: 'Zodiac', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('♈ ZODIAC', [`♈ Sign: ${text || 'Leo'}`, `💬 You are brave, funny, and loved by Poundz 🔥`])));
+const ROASTS = ['You are so poor, your shadow left you for a richer person 😭 - Prank only bro, POUNDZ-MD loves you', 'Your face is like WiFi - everyone is trying to disconnect 😂 - Prank only, you are actually cute bro', 'You are proof that evolution can go backwards 🤡 - Prank only, POUNDZ-MD is joking with you', 'Your brain is like a browser with 100 tabs open and none working 💀 - Prank only, you are smart bro', 'You are so ugly, when you look in mirror, mirror says "no" 🪞 - Prank only, mirror loves you bro', 'Your IQ is lower than your shoe size 👟 - Prank only, your IQ is high bro', 'You talk too much, even Siri ignores you 🤖 - Prank only, POUNDZ-MD loves your chats', 'You are like a cloud - when you disappear, day becomes beautiful ☀️ - Prank only, we miss you when you go'];
+const TRUTHS = ['Who is your crush? 👀 - Answer honestly bro, POUNDZ-MD will keep your secret safe', 'Have you ever stalked your ex? 😂 - Be honest, everyone has done it once, tell truth now', 'What is your biggest secret? 🤫 - Tell us one secret, POUNDZ-MD promises not to tell anyone', 'Have you ever lied to your parents? 😈 - Be honest, everyone lies small small, tell truth bro'];
+const DARES = ['Send "I love you" to your crush 😍 - Do dare or you are chicken, POUNDZ-MD dares you now', 'Change your profile pic to a clown 🤡 - Do dare for 1 hour, POUNDZ-MD dares you to do it', 'Text your ex "I miss you" 💀 - Scary dare, do it if you are brave, POUNDZ-MD dares you', 'Sing in voice note and send here 🎤 - Sing your favourite song, POUNDZ-MD wants to hear you'];
+const FORTUNES = ['You will become rich in 2026 💰 - POUNDZ-MD fortune says money is coming to you soon', 'Your crush will reply today ❤️ - POUNDZ-MD fortune says love is coming, check your chats', 'Poundz will make you famous 🔥 - POUNDZ-MD fortune says fame is coming, keep pushing bro', 'You will eat sadza 7 times this week 🍲 - POUNDZ-MD fortune says sadza is your destiny this week'];
+fcmd({ pattern: 'roast', desc: 'Roast someone', category: 'fun' }, async (ctx) => ctx.reply(box('🔥 ROAST', [`🔥 Target is: ${getText(ctx) || 'You'} - POUNDZ-MD is roasting this person for fun only`, `🔥 Roast is: ${pick(ROASTS)} - Prank roast, do not take it serious bro`, `😂 Prank only - Love you ❤️ - POUNDZ-MD roasts with love, not hate bro`])));
+fcmd({ pattern: 'truth', desc: 'Truth question', category: 'fun' }, async (ctx) => ctx.reply(box('🤔 TRUTH', [`🤔 Question is: ${pick(TRUTHS)} - Answer honestly bro, POUNDZ-MD wants truth`, `⌨️ Answer honestly 👀 - Type your answer in chat, everyone is waiting for truth`])));
+fcmd({ pattern: 'dare', desc: 'Dare challenge', category: 'fun' }, async (ctx) => ctx.reply(box('😈 DARE', [`😈 Challenge is: ${pick(DARES)} - Do dare now or you are chicken bro`, `⚠️ Do it or chicken 🐔 - POUNDZ-MD dares you, prove you are brave and do it`])));
+fcmd({ pattern: 'fortune', desc: 'Fortune teller', category: 'fun' }, async (ctx) => ctx.reply(box('🔮 FORTUNE', [`🔮 Fortune is: ${pick(FORTUNES)} - POUNDZ-MD fortune teller predicts good things for you`, `🍀 Lucky Day is: Today - Today is your lucky day, POUNDZ-MD says go for it bro`])));
+fcmd({ pattern: 'eightball', alias: ['eightballgame'], desc: 'Magic 8ball', category: 'fun' }, async (ctx) => ctx.reply(box('🎱 MAGIC 8BALL', [`🎱 Question is: ${getText(ctx) || 'Question'} - POUNDZ-MD magic 8ball will answer your question`, `✅ Answer is: ${pick(['Yes ✅ - POUNDZ-MD says yes, go for it bro', 'No ❌ - POUNDZ-MD says no, do not do it now', 'Maybe 🤔 - POUNDZ-MD says maybe, think more before deciding', 'Definitely 🔥 - POUNDZ-MD says definitely yes, 100% sure', 'Ask Poundz 😂 - POUNDZ-MD says ask Dev Poundz for better answer', 'Never 💀 - POUNDZ-MD says never, forget that idea bro'])}`])));
+fcmd({ pattern: 'coinflip', alias: ['coin', 'flip'], desc: 'Coin flip', category: 'fun' }, async (ctx) => ctx.reply(box('🪙 COIN FLIP', [`🪙 Result is: ${pick(['Heads 👑 - Heads wins, POUNDZ-MD flipped heads for you', 'Tails 🦅 - Tails wins, POUNDZ-MD flipped tails for you'])} - Coin flip done by POUNDZ-MD`, `🎲 Random chance is: 50/50 - Heads or tails, fair coin flip by POUNDZ-MD`])));
+fcmd({ pattern: 'dice', desc: 'Roll dice', category: 'fun' }, async (ctx) => ctx.reply(box('🎲 DICE', [`🎲 Rolled number is: ${Math.floor(Math.random() * 6) + 1} - POUNDZ-MD rolled dice for you`, `🎲 Range is: 1-6 - Dice has 6 sides, POUNDZ-MD picked random one for you`])));
+fcmd({ pattern: 'slot', desc: 'Slot machine', category: 'fun' }, async (ctx) => { const s = ['🍒', '🍋', '🍇', '💎', '🔥', '🦋']; const r = [pick(s), pick(s), pick(s)]; ctx.reply(box('🎰 SLOT MACHINE', [`🎰 Result is: ${r.join(' | ')} - POUNDZ-MD slot machine spun for you`, r[0] === r[1] && r[1] === r[2] ? '🎉 JACKPOT! You won! - POUNDZ-MD says you are lucky today bro' : '😢 Try again! - No jackpot this time, spin again with .slot bro'])); });
+fcmd({ pattern: 'rps', desc: 'Rock paper scissors', category: 'fun' }, async (ctx) => { const you = getText(ctx).toLowerCase().trim(); const bot = pick(['rock', 'paper', 'scissors']); if (!['rock', 'paper', 'scissors'].includes(you)) return ctx.reply(box('✂️ RPS FAILED', [`❌ Please use: .rps rock / paper / scissors - Example: .rps rock - Without choice POUNDZ-MD cannot play rock paper scissors with you`])); const win = (you === 'rock' && bot === 'scissors') || (you === 'paper' && bot === 'rock') || (you === 'scissors' && bot === 'paper'); ctx.reply(box('✂️ ROCK PAPER SCISSORS', [`✂️ You chose: ${you} | Bot chose: ${bot} - POUNDZ-MD played rock paper scissors with you`, you === bot ? '🤝 Draw - Same choice, play again with .rps to win bro' : win ? '🎉 YOU WIN! - You beat POUNDZ-MD, congratulations bro, you are champion' : '💀 Bot wins! - POUNDZ-MD beat you this time, try again with .rps bro'])); });
+fcmd({ pattern: 'ship', desc: 'Ship 2 people', category: 'fun' }, async (ctx) => { const p = getText(ctx).split(' ').filter(Boolean); const pct = Math.floor(Math.random() * 101); ctx.reply(box('❤️ SHIP', [`❤️ Couple is: ${p[0] || 'You'} + ${p[1] || 'Crush'} - POUNDZ-MD shipped these two people for fun`, `💘 Match is: ${pct}% - POUNDZ-MD calculated love match percentage for this couple`, pct > 70 ? '💍 MARRY NOW! - POUNDZ-MD says marry now, perfect match bro' : pct > 40 ? '😍 Maybe... - POUNDZ-MD says maybe, try to talk more and see' : '💔 Just friends - POUNDZ-MD says just friends for now, sorry bro'])); });
+fcmd({ pattern: 'rate', desc: 'Rate someone', category: 'fun' }, async (ctx) => { const r = Math.floor(Math.random() * 11); ctx.reply(box('⭐ RATE', [`⭐ Target is: ${getText(ctx) || 'You'} - POUNDZ-MD rated this person for fun`, `⭐ Rating is: ${r}/10 - POUNDZ-MD gave this rating randomly for fun`, `💬 Comment is: ${pick(['😍 Gorgeous! - POUNDZ-MD says gorgeous, beautiful person', '😂 Mid - POUNDZ-MD says mid, average but okay bro', '💀 Zero - POUNDZ-MD prank says zero, just joking bro', '🔥 Fire! - POUNDZ-MD says fire, hot person bro'])} - Prank rating only, do not take serious`])); });
+fcmd({ pattern: 'iq', desc: 'Fake IQ test', category: 'fun' }, async (ctx) => { const iq = Math.floor(Math.random() * 150) + 20; ctx.reply(box('🧠 IQ TEST', [`🧠 Target is: ${getText(ctx) || 'You'} - POUNDZ-MD tested IQ for this person for fun`, `🧠 IQ is: ${iq} - POUNDZ-MD picked random IQ number for prank`, `💬 Comment is: ${pick(['Genius! 🧠 - POUNDZ-MD says genius, smart person bro', 'Normal 🙂 - POUNDZ-MD says normal IQ, average smart person', 'Go back to school 😂 - POUNDZ-MD prank, you are smart bro'])}`, `😂 Prank only - Real IQ test needs school test, this is fun only bro`])); });
+fcmd({ pattern: 'ppsize', alias: ['pps'], desc: 'PP size prank', category: 'fun' }, async (ctx) => ctx.reply(box('🍆 PP SIZE PRANK', [`🍆 Target is: ${getText(ctx) || 'You'} - POUNDZ-MD prank size check for fun only`, `📏 Size is: ${Math.floor(Math.random() * 20) + 1}cm - Random prank number, not real measurement bro`, `💬 Comment is: ${pick(['😂 Tiny! - Prank only bro, POUNDZ-MD is joking with you', '🔥 Huge! - Prank only bro, POUNDZ-MD is joking with you', '💀 Invisible - Prank only bro, POUNDZ-MD is joking with you'])}`, `😂 Prank only - POUNDZ-MD does not measure real size, just fun joke bro`])));
+fcmd({ pattern: 'quiz', desc: 'Quiz question', category: 'fun' }, async (ctx) => ctx.reply(box('🧠 QUIZ', [`🧠 Question is: What is capital of Zimbabwe? - POUNDZ-MD quiz for you to answer`, `A) Harare B) Bulawayo C) Mutare - Choose one answer and reply in chat bro`, `⌨️ Reply answer! - Type A, B, or C in chat to answer quiz`, `✅ Answer is: A) Harare - Harare is capital of Zimbabwe, POUNDZ-MD quiz done`])));
+fcmd({ pattern: 'riddle', desc: 'Riddle', category: 'fun' }, async (ctx) => ctx.reply(box('🧩 RIDDLE', [`🧩 Question is: What has keys but cannot open locks? - POUNDZ-MD riddle for you to solve`, `✅ Answer is: Piano 🎹 - Piano has keys but cannot open locks, clever riddle bro`])));
+fcmd({ pattern: 'pick', alias: ['choose'], desc: 'Pick one', category: 'fun' }, async (ctx) => { const o = getText(ctx).split(/,|\|/).map(s => s.trim()).filter(Boolean); if (!o.length) return ctx.reply(box('🎯 PICK FAILED', [`❌ Please use: .pick pizza, sadza, burger - Example: .pick pizza, sadza - Without options POUNDZ-MD cannot pick anything for you`])); ctx.reply(box('🎯 PICK RESULT', [`🎯 Options are: ${o.join(', ')} - POUNDZ-MD will pick one option for you`, `✅ I pick: ${pick(o)} - POUNDZ-MD picked this one randomly for you, go with it bro`])); });
+fcmd({ pattern: 'horoscope', desc: 'Horoscope', category: 'fun' }, async (ctx) => ctx.reply(box(`⭐ HOROSCOPE - ${(getText(ctx) || 'Aries').toUpperCase()}`, [`⭐ Sign is: ${getText(ctx) || 'Aries'} - POUNDZ-MD horoscope for this star sign`, `💰 Today: Lucky day! Money coming 💰 - POUNDZ-MD predicts money coming to you today`, `❤️ Love: Love coming ❤️ - POUNDZ-MD predicts love coming to you today`, `🍀 Lucky is: Today - Today is your lucky day, POUNDZ-MD says go for it bro`])));
+fcmd({ pattern: 'zodiac', desc: 'Zodiac', category: 'fun' }, async (ctx) => ctx.reply(box('♈ ZODIAC', [`♈ Sign is: ${getText(ctx) || 'Leo'} - POUNDZ-MD zodiac reading for this sign`, `💬 You are brave, funny, and loved by Poundz 🔥 - POUNDZ-MD says you are special person bro`])));
 const extraFun = [
-  ['simp', (t) => `🥺 *${t || 'You'} is a certified SIMP!* Simp level: ${Math.floor(Math.random() * 101)}%`],
-  ['gay', (t) => `🌈 *${t || 'You'} is ${Math.floor(Math.random() * 101)}% gay* 😂 Prank only!`],
-  ['stupid', (t) => `🤡 *${t || 'You'} stupid level:* ${Math.floor(Math.random() * 101)}%`],
-  ['smart', (t) => `🧠 *${t || 'You'} smart level:* ${Math.floor(Math.random() * 101)}%`],
-  ['kill', (t) => `🔪 *${t || 'You'} got killed by Poundz!* 💀 RIP`],
-  ['slap', (t) => `👋 *SLAP!* ${t || 'You'} got slapped! Ouch!`],
-  ['hug', (t) => `🤗 *HUG!* ${t || 'You'} got a warm hug!`],
-  ['kiss', (t) => `😘 *KISS!* ${t || 'You'} got kissed!`],
-  ['dance', (t) => `💃 *${t || 'You'} is dancing!* 🕺💃`],
-  ['cry', (t) => `😭 *${t || 'You'} is crying...* Poundz hugs you 🤗`],
-  ['laugh', (t) => `😂 *${t || 'You'} is laughing!* HAHAHA`],
-  ['angry', (t) => `😡 *${t || 'You'} is angry!* Calm down bro 😤`],
-  ['love', (t) => `❤️ *${t || 'You'} is in love!* With who? 👀`],
-  ['hate', (t) => `💔 *${t || 'You'} hates someone...* Who? 👀`],
-  ['marry', (t) => `💍 *${t || 'You'} got married!* Congratulations! 🎉`],
-  ['divorce', (t) => `💔 *${t || 'You'} got divorced!* Sad...`],
-  ['beautiful', (t) => `😍 *${t || 'You'} is ${Math.floor(Math.random() * 101)}% beautiful!*`],
-  ['ugly', (t) => `🤮 *${t || 'You'} is ${Math.floor(Math.random() * 101)}% ugly!* Prank!`],
-  ['rich', (t) => `💰 *${t || 'You'} will be rich!* ${Math.floor(Math.random() * 100000)} USD coming!`],
-  ['poor', (t) => `😢 *${t || 'You'} is poor!* But Poundz loves you ❤️`],
-  ['drunk', (t) => `🍺 *${t || 'You'} is drunk!* Go sleep 😴`],
-  ['sleepy', (t) => `😴 *${t || 'You'} is sleepy!* Go to bed!`],
-  ['hungry', (t) => `🍔 *${t || 'You'} is hungry!* Eat sadza! 🍲`],
-  ['bored', (t) => `🥱 *${t || 'You'} is bored!* Play .hack 😂`],
-  ['lucky', (t) => `🍀 *${t || 'You'} lucky level:* ${Math.floor(Math.random() * 101)}%`],
-  ['unlucky', (t) => `💀 *${t || 'You'} unlucky level:* ${Math.floor(Math.random() * 101)}%`],
-  ['brave', (t) => `🦁 *${t || 'You'} is brave like a lion!*`],
-  ['coward', (t) => `🐔 *${t || 'You'} is a coward!* Chicken!`],
-  ['king', (t) => `👑 *${t || 'You'} is KING!* Long live!`],
-  ['queen', (t) => `👸 *${t || 'You'} is QUEEN!* Slay!`],
-  ['clown', (t) => `🤡 *${t || 'You'} is a clown!* Honk honk!`],
-  ['devil', (t) => `😈 *${t || 'You'} is devil!* Scary!`],
-  ['angel', (t) => `😇 *${t || 'You'} is angel!* Pure!`],
-  ['ghost', (t) => `👻 *${t || 'You'} is ghost!* Boo!`],
-  ['vampire', (t) => `🧛 *${t || 'You'} is vampire!* I vant to suck your blood!`],
-  ['zombie', (t) => `🧟 *${t || 'You'} is zombie!* Brains!`],
-  ['robot', (t) => `🤖 *${t || 'You'} is robot!* Beep boop!`],
-  ['alien', (t) => `👽 *${t || 'You'} is alien!* Take me to your leader!`],
-  ['superhero', (t) => `🦸 *${t || 'You'} is superhero!* Save Zim!`],
-  ['villain', (t) => `🦹 *${t || 'You'} is villain!* Mwahaha!`],
-  ['insult', (t) => `🤡 *${t || 'You'}:* ${pick(['Your face is a 404 error', 'You have the personality of a wet sock', 'Even Google cant find your brain'])}`],
-  ['troll', (t) => `🧌 *TROLLED!* ${t || 'You'} got trolled by POUNDZMD 😂`],
-  ['fakeid', (t) => `🪪 *FAKE ID:* Name: ${t || 'You'} | Age: 99 | Country: Zim 😂 Prank!`],
-  ['fakecall', (t) => `📞 *FAKE CALL:* Calling ${t || 'You'}... Just kidding, no call 😂`],
-  ['fakechat', (t) => `💬 *FAKE CHAT:* ${t || 'You'}: Hi crush... Crush: Seen 👀😂`],
-  ['bomb', (t) => `💣 *BOOM!* ${t || 'You'} got bombed! Just a prank 💥😂`],
-  ['virus', (t) => `🦠 *VIRUS!* ${t || 'You'} phone has virus! Just kidding, its safe ✅`],
-  ['jail', (t) => `🚔 *JAIL!* ${t || 'You'} arrested for being too funny 😂`],
-  ['wanted', (t) => `🚨 *WANTED:* ${t || 'You'} - Reward: $1 😂`],
-  ['caught', (t) => `📸 *CAUGHT!* ${t || 'You'} caught in 4K 📸`],
-  ['secret', (t) => `🤫 *SECRET:* ${t || 'You'} has a crush... shhh!`],
+  ['simp', (t) => `🥺 *${t || 'You'} is a certified SIMP!* Simp level: ${Math.floor(Math.random() * 101)}% - Prank only, POUNDZ-MD loves you bro`],
+  ['gay', (t) => `🌈 *${t || 'You'} is ${Math.floor(Math.random() * 101)}% gay* 😂 Prank only! - POUNDZ-MD is joking, love is love bro`],
+  ['stupid', (t) => `🤡 *${t || 'You'} stupid level:* ${Math.floor(Math.random() * 101)}% - Prank only, you are smart bro`],
+  ['smart', (t) => `🧠 *${t || 'You'} smart level:* ${Math.floor(Math.random() * 101)}% - POUNDZ-MD says you are smart bro`],
+  ['kill', (t) => `🔪 *${t || 'You'} got killed by Poundz!* 💀 RIP - Fake kill, prank only, you are alive bro`],
+  ['slap', (t) => `👋 *SLAP!* ${t || 'You'} got slapped! Ouch! - Fake slap, POUNDZ-MD prank only bro`],
+  ['hug', (t) => `🤗 *HUG!* ${t || 'You'} got a warm hug! - POUNDZ-MD hugs you with love bro`],
+  ['kiss', (t) => `😘 *KISS!* ${t || 'You'} got kissed! - Fake kiss prank, POUNDZ-MD loves you bro`],
+  ['dance', (t) => `💃 *${t || 'You'} is dancing!* 🕺💃 - Dance with POUNDZ-MD, show your moves bro`],
+  ['cry', (t) => `😭 *${t || 'You'} is crying...* Poundz hugs you 🤗 - Do not cry bro, POUNDZ-MD is here for you`],
+  ['laugh', (t) => `😂 *${t || 'You'} is laughing!* HAHAHA - POUNDZ-MD loves your laugh, keep laughing bro`],
+  ['angry', (t) => `😡 *${t || 'You'} is angry!* Calm down bro 😤 - Take deep breath, POUNDZ-MD is here to calm you`],
+  ['love', (t) => `❤️ *${t || 'You'} is in love!* With who? 👀 - Tell POUNDZ-MD who you love, keep secret safe`],
+  ['hate', (t) => `💔 *${t || 'You'} hates someone...* Who? 👀 - Tell POUNDZ-MD who, do not hate too much bro`],
+  ['marry', (t) => `💍 *${t || 'You'} got married!* Congratulations! 🎉 - POUNDZ-MD wishes you happy marriage bro`],
+  ['divorce', (t) => `💔 *${t || 'You'} got divorced!* Sad... - Prank only bro, POUNDZ-MD hopes you stay happy`],
+  ['beautiful', (t) => `😍 *${t || 'You'} is ${Math.floor(Math.random() * 101)}% beautiful!* - POUNDZ-MD says you are beautiful bro`],
+  ['ugly', (t) => `🤮 *${t || 'You'} is ${Math.floor(Math.random() * 101)}% ugly!* Prank! - POUNDZ-MD is joking, you are beautiful bro`],
+  ['rich', (t) => `💰 *${t || 'You'} will be rich!* ${Math.floor(Math.random() * 100000)} USD coming! - POUNDZ-MD predicts money coming to you`],
+  ['poor', (t) => `😢 *${t || 'You'} is poor!* But Poundz loves you ❤️ - Money will come, keep pushing bro`],
+  ['drunk', (t) => `🍺 *${t || 'You'} is drunk!* Go sleep 😴 - POUNDZ-MD says drink water and sleep bro`],
+  ['sleepy', (t) => `😴 *${t || 'You'} is sleepy!* Go to bed! - POUNDZ-MD says sleep well, good night bro`],
+  ['hungry', (t) => `🍔 *${t || 'You'} is hungry!* Eat sadza! 🍲 - POUNDZ-MD says eat sadza with beef, delicious bro`],
+  ['bored', (t) => `🥱 *${t || 'You'} is bored!* Play .hack 😂 - POUNDZ-MD says play hack prank to kill boredom`],
+  ['lucky', (t) => `🍀 *${t || 'You'} lucky level:* ${Math.floor(Math.random() * 101)}% - POUNDZ-MD says you are lucky today`],
+  ['unlucky', (t) => `💀 *${t || 'You'} unlucky level:* ${Math.floor(Math.random() * 101)}% - Prank only, luck will change bro`],
+  ['brave', (t) => `🦁 *${t || 'You'} is brave like a lion!* - POUNDZ-MD says you are brave bro`],
+  ['coward', (t) => `🐔 *${t || 'You'} is a coward!* Chicken! - Prank only, you are brave bro`],
+  ['king', (t) => `👑 *${t || 'You'} is KING!* Long live! - POUNDZ-MD crowns you king bro`],
+  ['queen', (t) => `👸 *${t || 'You'} is QUEEN!* Slay! - POUNDZ-MD crowns you queen bro`],
+  ['clown', (t) => `🤡 *${t || 'You'} is a clown!* Honk honk! - Prank only, POUNDZ-MD loves clowns bro`],
+  ['devil', (t) => `😈 *${t || 'You'} is devil!* Scary! - Prank only, you are angel bro`],
+  ['angel', (t) => `😇 *${t || 'You'} is angel!* Pure! - POUNDZ-MD says you are angel bro`],
+  ['ghost', (t) => `👻 *${t || 'You'} is ghost!* Boo! - Prank ghost, POUNDZ-MD scared you bro`],
+  ['vampire', (t) => `🧛 *${t || 'You'} is vampire!* I vant to suck your blood! - Prank vampire, POUNDZ-MD is joking`],
+  ['zombie', (t) => `🧟 *${t || 'You'} is zombie!* Brains! - Prank zombie, POUNDZ-MD is joking bro`],
+  ['robot', (t) => `🤖 *${t || 'You'} is robot!* Beep boop! - POUNDZ-MD says you are robot bro`],
+  ['alien', (t) => `👽 *${t || 'You'} is alien!* Take me to your leader! - Prank alien, POUNDZ-MD is joking`],
+  ['superhero', (t) => `🦸 *${t || 'You'} is superhero!* Save Zim! - POUNDZ-MD says you are hero bro`],
+  ['villain', (t) => `🦹 *${t || 'You'} is villain!* Mwahaha! - Prank villain, you are hero bro`],
+  ['insult', (t) => `🤡 *${t || 'You'}:* ${pick(['Your face is a 404 error - Prank only, POUNDZ-MD loves you', 'You have the personality of a wet sock - Prank only, you are funny bro', 'Even Google cannot find your brain - Prank only, you are smart bro'])}`],
+  ['troll', (t) => `🧌 *TROLLED!* ${t || 'You'} got trolled by POUNDZ-MD 😂 - Prank troll, POUNDZ-MD got you bro`],
+  ['fakeid', (t) => `🪪 *FAKE ID:* Name: ${t || 'You'} | Age: 99 | Country: Zim 😂 Prank! - POUNDZ-MD fake ID, not real ID bro`],
+  ['fakecall', (t) => `📞 *FAKE CALL:* Calling ${t || 'You'}... Just kidding, no call 😂 - POUNDZ-MD fake call prank only`],
+  ['fakechat', (t) => `💬 *FAKE CHAT:* ${t || 'You'}: Hi crush... Crush: Seen 👀😂 - Fake chat prank, POUNDZ-MD is joking`],
+  ['bomb', (t) => `💣 *BOOM!* ${t || 'You'} got bombed! Just a prank 💥😂 - Fake bomb, you are safe bro`],
+  ['virus', (t) => `🦠 *VIRUS!* ${t || 'You'} phone has virus! Just kidding, its safe ✅ - Fake virus, phone is safe bro`],
+  ['jail', (t) => `🚔 *JAIL!* ${t || 'You'} arrested for being too funny 😂 - Fake jail, POUNDZ-MD arrested you for fun`],
+  ['wanted', (t) => `🚨 *WANTED:* ${t || 'You'} - Reward: $1 😂 - Fake wanted, POUNDZ-MD wants you for fun`],
+  ['caught', (t) => `📸 *CAUGHT!* ${t || 'You'} caught in 4K 📸 - Fake caught, POUNDZ-MD caught you pranking`],
+  ['secret', (t) => `🤫 *SECRET:* ${t || 'You'} has a crush... shhh! - POUNDZ-MD will keep your secret safe bro`],
 ];
-for (const [pattern, fn] of extraFun) {
-  fcmd({ pattern, desc: `Fun ${pattern}`, category: 'fun' }, async ({ reply, text }) => reply(detailsBox(`🎮 FUN - ${pattern.toUpperCase()}`, [`${fn(text)}`, `🎮 Category: Fun`, `😂 Prank only`])));
-}
-fcmd({ pattern: 'scare', desc: 'Scare someone', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('😱 SCARE', [`😱 BOO! ${text || 'You'} got SCARED!`, `💓 Heart: 180 BPM!`, `😂 Did you jump?`])));
-fcmd({ pattern: 'ghoststory', alias: ['horror'], desc: 'Scary ghost story', category: 'fun' }, async ({ reply }) => reply(detailsBox('👻 GHOST STORY', [`👻 Last night in Harare, a girl heard knocking at 3 AM...`, `Knock... Knock... Knock...`, `She opened the door... NO ONE WAS THERE...`, `But her phone typed alone: "POUNDZ IS WATCHING YOU" 💀`, `...and then her phone died at 3% 😱`])));
-fcmd({ pattern: 'voodoo', desc: 'Voodoo curse prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('🧙 VOODOO CURSE', [`🧙 Target: ${text || 'You'}`, `🕯️ Candle lit... 💀 Doll stabbed...`, `🤧 You will sneeze 10x today`, `🔌 Lose your charger`, `😭 Crush will ignore you for 1 hour`, `⌨️ To break: Type .uncurse`])));
-fcmd({ pattern: 'uncurse', desc: 'Break curse', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('✨ CURSE BROKEN', [`✨ ${text || 'You'} is free!`, `✅ No more sneezing, charger found`, `❤️ Crush will reply`])));
-fcmd({ pattern: 'curse', desc: 'Curse someone', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('😈 CURSED', [`😈 Target: ${text || 'You'} IS CURSED!`, `🐢 For 24h: WiFi will be slow`, `📱 Phone will hang`, `🍲 Food will be cold`, `😂 Only Poundz can save you`])));
-fcmd({ pattern: 'ex', desc: 'Ex prank', category: 'fun' }, async ({ reply, text }) => reply(detailsBox('💔 EX ALERT', [`💔 ${text || 'You'}'s ex just viewed your status 👀`, `💬 Ex texted: "Hey, I miss you..."`, `❓ What will you do?`, `A) Block 💀 B) Reply 😍 C) Cry 😭`])));
-fcmd({ pattern: 'crush', desc: 'Crush reveal prank', category: 'fun' }, async ({ reply, text }) => { const names = ['Poundz', 'Your best friend', 'Your teacher', 'Your ex', 'A celebrity', 'Someone in this group 👀']; reply(detailsBox('❤️ CRUSH REVEAL', [`❤️ ${text || 'You'}'s crush is: ${names[Math.floor(Math.random() * names.length)]}`, `🤫 Shhh... don't tell anyone`])); });
-fcmd({ pattern: 'pickup', alias: ['rizz'], desc: 'Pickup line / rizz', category: 'fun' }, async ({ reply, text }) => { const lines = ['Are you WiFi? Because I am feeling the connection 📶❤️', 'Are you from Harare? Because you are hot like Zim sun ☀️😍', 'Do you have a map? I keep getting lost in your eyes 🗺️👀', 'Are you sadza? Because I want you every day 🍲❤️', 'You must be POUNDZMD, because you are the fastest to my heart ⚡❤️', 'Is your name Google? Because you have everything I am searching for 🔍❤️']; reply(detailsBox('😍 PICKUP LINE', [`😍 For: ${text || 'your crush'}`, `💬 "${lines[Math.floor(Math.random() * lines.length)]}"`, `❤️ Good luck!`])); });
-fcmd({ pattern: 'compliment', desc: 'Compliment someone', category: 'fun' }, async ({ reply, text }) => { const c = ['You are beautiful like Victoria Falls 😍', 'Your smile can light up Harare ☀️', 'You are smarter than POUNDZMD... almost 😂', 'You are a star, keep shining ⭐']; reply(detailsBox('💐 COMPLIMENT', [`💐 For: ${text || 'You'}`, `💬 ${pick(c)}`])); });
-console.log('[POUNDZMD] plugins/fun.js loaded - FUN commands ✅');
+for (const [pattern, fn] of extraFun) { fcmd({ pattern, desc: `Fun ${pattern}`, category: 'fun' }, async (ctx) => ctx.reply(box(`🎮 FUN - ${pattern.toUpperCase()}`, [`${fn(getText(ctx))}`, `🎮 Category is: Fun - POUNDZ-MD fun commands are for prank and laugh only`, `😂 Prank only - POUNDZ-MD loves you, do not take fun commands serious bro`]))); }
+fcmd({ pattern: 'scare', desc: 'Scare someone', category: 'fun' }, async (ctx) => ctx.reply(box('😱 SCARE', [`😱 BOO! ${getText(ctx) || 'You'} got SCARED! - POUNDZ-MD scared you, did you jump bro`, `💓 Heart is: 180 BPM! - Your heart is beating fast from scare, calm down bro`, `😂 Did you jump? - Tell POUNDZ-MD if you jumped, prank only bro`])));
+fcmd({ pattern: 'ghoststory', alias: ['horror'], desc: 'Scary ghost story', category: 'fun' }, async (ctx) => ctx.reply(box('👻 GHOST STORY', [`👻 Last night in Harare, a girl heard knocking at 3 AM... - POUNDZ-MD ghost story starts now, scary bro`, `Knock... Knock... Knock... - Someone is knocking, who could it be at 3 AM`, `She opened the door... NO ONE WAS THERE... - Scary, door opened but no one there, ghost?`, `But her phone typed alone: "POUNDZ IS WATCHING YOU" 💀 - Fake ghost story, POUNDZ-MD is pranking you`, `...and then her phone died at 3% 😱 - Phone died, story ends, prank only bro`])));
+fcmd({ pattern: 'voodoo', desc: 'Voodoo curse prank', category: 'fun' }, async (ctx) => ctx.reply(box('🧙 VOODOO CURSE', [`🧙 Target is: ${getText(ctx) || 'You'} - POUNDZ-MD voodoo curse prank for fun only`, `🕯️ Candle lit... 💀 Doll stabbed... - Fake voodoo, POUNDZ-MD did not curse anyone real`, `🤧 You will sneeze 10x today - Fake curse, you will not sneeze, prank only bro`, `🔌 Lose your charger - Fake curse, your charger is safe, prank only bro`, `😭 Crush will ignore you for 1 hour - Fake curse, crush will reply, prank only bro`, `⌨️ To break curse: Type .uncurse - Type .uncurse to break fake curse now bro`])));
+fcmd({ pattern: 'uncurse', desc: 'Break curse', category: 'fun' }, async (ctx) => ctx.reply(box('✨ CURSE BROKEN', [`✨ ${getText(ctx) || 'You'} is free! - POUNDZ-MD broke fake curse for you, you are safe now`, `✅ No more sneezing, charger found - Fake curse broken, everything is normal now bro`, `❤️ Crush will reply - POUNDZ-MD says crush will reply soon, do not worry bro`])));
+fcmd({ pattern: 'curse', desc: 'Curse someone', category: 'fun' }, async (ctx) => ctx.reply(box('😈 CURSED', [`😈 Target is: ${getText(ctx) || 'You'} IS CURSED! - Fake curse prank by POUNDZ-MD, not real curse`, `🐢 For 24h: WiFi will be slow - Fake curse, WiFi will be fast, prank only bro`, `📱 Phone will hang - Fake curse, phone will work fine, prank only bro`, `🍲 Food will be cold - Fake curse, food will be hot, prank only bro`, `😂 Only Poundz can save you - Type .uncurse to break fake curse, POUNDZ-MD will save you`])));
+fcmd({ pattern: 'ex', desc: 'Ex prank', category: 'fun' }, async (ctx) => ctx.reply(box('💔 EX ALERT', [`💔 ${getText(ctx) || 'You'}'s ex just viewed your status 👀 - Fake ex alert, POUNDZ-MD is pranking you`, `💬 Ex texted: "Hey, I miss you..." - Fake ex text, ex did not text you, prank only bro`, `❓ What will you do? - POUNDZ-MD asks what you will do now`, `A) Block 💀 B) Reply 😍 C) Cry 😭 - Choose A, B, or C and tell POUNDZ-MD bro`])));
+fcmd({ pattern: 'crush', desc: 'Crush reveal prank', category: 'fun' }, async (ctx) => { const names = ['Poundz', 'Your best friend', 'Your teacher', 'Your ex', 'A celebrity', 'Someone in this group 👀']; ctx.reply(box('❤️ CRUSH REVEAL', [`❤️ ${getText(ctx) || 'You'}'s crush is: ${names[Math.floor(Math.random() * names.length)]} - POUNDZ-MD picked random crush for prank`, `🤫 Shhh... do not tell anyone - POUNDZ-MD will keep crush secret safe, prank only bro`])); });
+fcmd({ pattern: 'pickup', alias: ['rizz'], desc: 'Pickup line / rizz', category: 'fun' }, async (ctx) => { const lines = ['Are you WiFi? Because I am feeling the connection 📶❤️ - POUNDZ-MD pickup line for your crush', 'Are you from Harare? Because you are hot like Zim sun ☀️😍 - POUNDZ-MD pickup line, hot like Harare sun', 'Do you have a map? I keep getting lost in your eyes 🗺️👀 - POUNDZ-MD pickup line, romantic bro', 'Are you sadza? Because I want you every day 🍲❤️ - POUNDZ-MD pickup line, sadza is life bro', 'You must be POUNDZ-MD, because you are the fastest to my heart ⚡❤️ - POUNDZ-MD pickup line, fastest to heart', 'Is your name Google? Because you have everything I am searching for 🔍❤️ - POUNDZ-MD pickup line, you found it bro']; ctx.reply(box('😍 PICKUP LINE', [`😍 For: ${getText(ctx) || 'your crush'} - POUNDZ-MD pickup line for this person`, `💬 Line is: "${lines[Math.floor(Math.random() * lines.length)]}" - Use this line on your crush, good luck bro`, `❤️ Good luck! - POUNDZ-MD wishes you good luck with your crush bro`])); });
+fcmd({ pattern: 'compliment', desc: 'Compliment someone', category: 'fun' }, async (ctx) => { const c = ['You are beautiful like Victoria Falls 😍 - POUNDZ-MD compliment, you are beautiful bro', 'Your smile can light up Harare ☀️ - POUNDZ-MD compliment, your smile is bright bro', 'You are smarter than POUNDZ-MD... almost 😂 - POUNDZ-MD compliment, you are smart bro', 'You are a star, keep shining ⭐ - POUNDZ-MD compliment, shine bright bro']; ctx.reply(box('💐 COMPLIMENT', [`💐 For: ${getText(ctx) || 'You'} - POUNDZ-MD compliment for this person`, `💬 Compliment is: ${pick(c)} - POUNDZ-MD says nice things about you bro`])); });
+
+console.log('[POUNDZ-MD] ✅ fun.js loaded - 78 commands - hack, roast, truth, dare, fortune, eightball, coinflip, dice, slot, rps, ship, rate, iq, ppsize, quiz, riddle, pick, horoscope, zodiac, simp, gay, stupid, smart, kill, slap, hug, kiss, dance, cry, laugh, angry, love, hate, marry, divorce, beautiful, ugly, rich, poor, drunk, sleepy, hungry, bored, lucky, unlucky, brave, coward, king, queen, clown, devil, angel, ghost, vampire, zombie, robot, alien, superhero, villain, insult, troll, fakeid, fakecall, fakechat, bomb, virus, jail, wanted, caught, secret, scare, ghoststory, voodoo, uncurse, curse, ex, crush, pickup, compliment');
