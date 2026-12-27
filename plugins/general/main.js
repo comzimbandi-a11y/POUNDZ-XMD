@@ -172,8 +172,8 @@ cmd({ pattern: 'disconnect', alias: ['removesession', 'logout'], desc: 'Remove a
   try { const f = path.join(__dirname, '..', '..', 'data', 'sessions.json'); let list = []; try { list = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} list = list.filter(n => String(n) !== numRaw); fs.writeFileSync(f, JSON.stringify(list)); const c = global.sessionsMap?.get(numRaw); if (c) { try { await c.logout(); } catch {} try { c.ws?.close(); } catch {} global.sessionsMap.delete(numRaw); } fs.rmSync(path.join(__dirname, '..', '..', `sessions-${numRaw}`), { recursive: true, force: true }); } catch {}
   reply(detailsBox('✅ DISCONNECTED', [`📱 Removed: +${numRaw}`, `✅ Main bot still online`]));
 }));
-cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}``]))));
-cmd({ pattern: 'channel', alias: ['follow'], desc: 'Channel link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📢 CHANNEL', [`🔗 ${CHANNEL_LINK}`, `📢 Follow for updates`] ))));
+cmd({ pattern: 'grouplink', alias: ['supportgroup'], desc: 'Support group', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('👥 SUPPORT GROUP', [`🔗 ${GROUP_LINK}`]))));
+cmd({ pattern: 'channel', alias: ['follow'], desc: 'Channel link', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📢 CHANNEL', [`🔗 ${CHANNEL_LINK}`, `📢 Follow for updates`]))));
 cmd({ pattern: 'repo', alias: ['sc', 'script'], desc: 'Bot repo', category: 'general' }, safe(async ({ reply }) => reply(detailsBox('📦 REPO', [`🔗 https://github.com/comzimbandi-a11y/POUNDZ-XMD`, `⭐ Star the repo`, `🍴 Fork to deploy your own`]))));
 cmd({ pattern: 'version', alias: ['ver'], desc: 'Bot version', category: 'general' }, safe(async ({ conn, reply }) => reply(detailsBox('📦 VERSION', [`🤖 Bot: ${getBotName()} ${ver()}`, `📱 Bot: +${getBotNum(conn)}`, `👑 Owner: ${getOwnerName()}`, `🖥️ Host: ${HOST}`, `⏱ Uptime: ${runtime(process.uptime())}`]))));
 cmd({ pattern: 'ai', alias: ['ask', 'gpt'], desc: 'Ask AI', category: 'ai' }, safe(async ({ reply, text }) => {
