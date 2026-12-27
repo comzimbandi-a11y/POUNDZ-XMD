@@ -1,4 +1,4 @@
-// plugins/owner/owner.js - FIXED - ../../lib + registry.command + name
+// plugins/owner/owner.js - FIXED - registry pattern + aliases + category
 const axios = require('axios');
 const registry = require('../../lib/registry');
 const settings = require('../../lib/settings');
@@ -10,7 +10,7 @@ const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ow
 const detailsBox = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
 function rcmd(opts, fn) {
   registry.command({
-    name: opts.pattern, aliases: opts.alias || [], desc: opts.desc || '',
+    pattern: opts.pattern, aliases: opts.alias || [], desc: opts.desc || '', category: opts.category || 'owner',
     owner: opts.owner || false, group: opts.group || false, admin: opts.admin || false,
     async run(ctx) {
       try { await ctx.conn.sendMessage(ctx.from, { react: { text: '✅', key: ctx.mek.key } }).catch(() => {}); } catch {}
@@ -26,8 +26,7 @@ function getTarget(ctx) {
   return null;
 }
 rcmd({ pattern: 'owner', alias: ['poundz', 'dev', 'creator'], desc: 'Show bot owner', category: 'main' }, async ({ conn, from, mek, reply }) => {
-  const botNum = getBotNum(conn);
-  const ownerNum = getOwnerNum(conn);
+  const botNum = getBotNum(conn); const ownerNum = getOwnerNum(conn);
   const vcard = `BEGIN:VCARD\nVERSION:3.0\nFN:${getOwnerName()}\nTEL;type=CELL;waid=${ownerNum}:+${ownerNum}\nEND:VCARD`;
   await conn.sendMessage(from, { contacts: { displayName: getOwnerName(), contacts: [{ vcard }] } }, { quoted: mek }).catch(() => {});
   await reply(detailsBox('👑 OWNER DETAILS', [`👑 Name: ${getOwnerName()}`, `📱 Owner: +${ownerNum}`, settings.get('ownerNumber') ? `📱 Extra Owner: +${settings.get('ownerNumber')}` : `📱 Extra Owner: N/A`, `🤖 Bot: +${botNum}`, `📦 Bot: POUNDZ-MD v1.0.1`]));
