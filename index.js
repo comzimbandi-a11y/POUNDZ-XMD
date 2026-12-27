@@ -1,4 +1,4 @@
-// index.js - POUNDZMD - FIXED - NO DOUBLE REACT / CHATBOT
+// index.js - POUNDZMD - FIXED - NO DOUBLE REACT / CHATBOT - + HOOK ADDED - LEFT EVERYTHING ELSE
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
@@ -44,6 +44,10 @@ loadPlugins(pluginDir);
 console.log(`Loaded ${registry.commands.length} commands`);
 let mainHandler = null;
 try { mainHandler = require('./plugins/general/main'); } catch (e) { try { mainHandler = require('./plugins/main'); } catch (e2) { console.log('[POUNDZMD] main.js handler not loaded:', e2.message); } }
+// ===== HOOK ADDED - ONLY ADDITION - NOTHING REMOVED =====
+let protectionHook = null, groupUpdateHook = null, chatbotHook = null;
+try { const g = require('./plugins/group/group'); protectionHook = g.protectionHook; groupUpdateHook = g.groupUpdateHook; console.log('[POUNDZMD] ✅ group hook loaded - protectionHook + groupUpdateHook'); } catch (e) { console.log('[POUNDZMD] group hook not loaded:', e.message); }
+try { const c = require('./plugins/chatbot'); chatbotHook = c.chatbotHook; console.log('[POUNDZMD] ✅ chatbot hook loaded - chatbotHook'); } catch (e) { console.log('[POUNDZMD] chatbot hook not loaded:', e.message); }
 const metaCache = new Map();
 async function getGroupMeta(conn, jid) { const hit = metaCache.get(jid); if (hit && Date.now() - hit.t < 60_000) return hit.data; const data = await conn.groupMetadata(jid).catch(() => null); if (data) metaCache.set(jid, { t: Date.now(), data }); return data; }
 function sameUser(p, jid) { const n = num(jid); return [p.id, p.lid, p.phoneNumber].some((x) => x && num(x) === n); }
@@ -118,9 +122,13 @@ async function handleMessage(conn, mek) {
     if (isCmd) { const emoji = CMD_REACTS[name] || '🔥'; await conn.sendMessage(from, { react: { text: emoji, key: mek.key } }).catch(() => {}); }
     if (!mek.key.fromMe) { if (isOn(settings.get('autotyping'))) await conn.sendPresenceUpdate('composing', from).catch(() => {}); else if (isOn(settings.get('autorecord'))) await conn.sendPresenceUpdate('recording', from).catch(() => {}); }
   } catch {}
-  const ctx = { conn, mek, message, from, body, args, text, name, prefix, isGroup, isOwner, isAdmin, isBotAdmin, participants, sender: senderJid, senderNum, pushName: mek.pushName || 'User', reply, quoted: normalizeQuoted(mek, message), getGroupMeta: () => getGroupMeta(conn, from) };
+  // HOOK ADDED - ctx now has m + pattern for new plugins, old mek + name still work
+  const ctx = { conn, mek, m: mek, message, from, body, args, text, name, pattern: name, prefix, isGroup, isOwner, isAdmin, isBotAdmin, participants, sender: senderJid, senderNum, pushName: mek.pushName || 'User', reply, quoted: normalizeQuoted(mek, message), getGroupMeta: () => getGroupMeta(conn, from) };
   for (const hook of registry.messageHooks) { try { await hook(ctx); if (ctx._botOff || ctx._banned) return; } catch (e) { console.error('Hook error:', e.message); } }
-  if (!isCmd || !name) return;
+  // HOOK ADDED - REAL protection + chatbot - runs once per message
+  try { if (protectionHook) await protectionHook(ctx); } catch (e) { console.log('[POUNDZMD] protection hook failed:', e.message); }
+  if (ctx._botOff || ctx._banned) return;
+  if (!isCmd || !name) { try { if (chatbotHook) await chatbotHook(ctx); } catch (e) { console.log('[POUNDZMD] chatbot hook failed:', e.message); } return; }
   if (isOn(settings.get('botOff'))) { if (!isOwner) return; if (name !== 'bot') return; }
   if (settings.get('mode') === 'private' && !isOwner) return;
   const command = registry.find(name);
@@ -193,6 +201,8 @@ async function startSession(sessionName, pairNumber) {
     metaCache.delete(update.id);
     try { if (mainHandler && typeof mainHandler.antiBanRejoin === 'function') { await mainHandler.antiBanRejoin(conn, [update]); } } catch {}
     for (const h of registry.groupHandlers) { try { await h(conn, update); } catch (e) { console.error('Group handler error:', e.message); } }
+    // HOOK ADDED - group update - welcome / goodbye / antiforeign on join
+    try { if (groupUpdateHook) await groupUpdateHook(conn, update); } catch (e) { console.log('[POUNDZMD] group update hook failed:', e.message); }
   });
   conn.ev.on('call', async (calls) => {
     if (!isOn(settings.get('anticall'))) return;
