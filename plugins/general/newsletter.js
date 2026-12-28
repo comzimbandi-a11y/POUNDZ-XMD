@@ -1,6 +1,6 @@
-// plugins/general/newsletter.js - POUNDZ-MD - FIXED
-const registry = require('../../lib/registry');
-const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
+// plugins/general/newsletter.js - POUNDZ-MD - FIXED - registry.cmd
+const { cmd } = require('../../lib/registry');
+const FOOT = `\n\n> *POUNDZ-MD TECH SUPPORT*\n> *Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
 const CHANNEL = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t';
 const CHANNEL_JID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
@@ -20,20 +20,18 @@ async function autoFollow(conn) {
     return false;
   }
 }
-registry.command({
-  name: 'follow', aliases: ['followme', 'newsletter'], desc: 'Follow POUNDZ channel',
-  async run(ctx) {
-    lastFollow = 0;
-    const ok = await autoFollow(ctx.conn);
-    if (ok) return ctx.reply(detailsBox('📢 FOLLOWED ✅', [`📢 Status: FOLLOWED ✅`, `🦋 Bot: POUNDZ-MD`, `🔗 Channel: ${CHANNEL}`, `🆔 Channel ID: ${CHANNEL_JID}`]));
-    return ctx.reply(detailsBox('📢 FOLLOW CHANNEL', [`📢 Status: Tap to follow 👆`, `🔗 Channel: ${CHANNEL}`, `🆔 Channel ID: ${CHANNEL_JID}`]));
-  }
+
+// FIXED: cmd({pattern, alias}, run) - NOT registry.command({name, aliases, run})
+cmd({ pattern: 'follow', alias: ['followme', 'newsletter'], desc: 'Follow POUNDZ channel', category: 'general' }, async (ctx) => {
+  lastFollow = 0;
+  const ok = await autoFollow(ctx.conn);
+  if (ok) return ctx.reply(detailsBox('📢 FOLLOWED ✅', [`📢 Status: FOLLOWED ✅`, `🦋 Bot: POUNDZ-MD`, `🔗 Channel: ${CHANNEL}`, `🆔 Channel ID: ${CHANNEL_JID}`]));
+  return ctx.reply(detailsBox('📢 FOLLOW CHANNEL', [`📢 Status: Tap to follow 👆`, `🔗 Channel: ${CHANNEL}`, `🆔 Channel ID: ${CHANNEL_JID}`]));
 });
-registry.command({
-  name: 'channel', aliases: [], desc: 'Channel link',
-  async run(ctx) {
-    return ctx.reply(detailsBox('📢 POUNDZ-MD CHANNEL', [`📢 Name: POUNDZ-MD TECH SUPPORT`, `🔗 Link: ${CHANNEL}`, `🆔 Channel ID: ${CHANNEL_JID}`, `🦋 Owner: Dev Poundz`]));
-  }
+
+cmd({ pattern: 'channel', alias: [], desc: 'Channel link', category: 'general' }, async (ctx) => {
+  return ctx.reply(detailsBox('📢 POUNDZ-MD CHANNEL', [`📢 Name: POUNDZ-MD TECH SUPPORT`, `🔗 Link: ${CHANNEL}`, `🆔 Channel ID: ${CHANNEL_JID}`, `🦋 Owner: Dev Poundz`]));
 });
+
 module.exports = { autoFollow, CHANNEL, CHANNEL_ID, CHANNEL_JID };
 console.log('[POUNDZ] plugins/general/newsletter.js loaded - FIXED');
