@@ -3,7 +3,13 @@
   "version": "1.0.0",
   "description": "POUNDZMD - No API Bot",
   "main": "index.js",
-  "scripts": { "start": "node index.js" },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "postinstall": "pip install -U yt-dlp 2>/dev/null || pip3 install -U yt-dlp 2>/dev/null || curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /tmp/yt-dlp && chmod +x /tmp/yt-dlp && mkdir -p $HOME/.local/bin && cp /tmp/yt-dlp $HOME/.local/bin/yt-dlp || true"
+  },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.0",
     "axios": "^1.7.0",
