@@ -3,7 +3,9 @@ try { require('dotenv').config(); } catch {}
 const fs = require('fs');
 const path = require('path');
 let P = null, qrcode = null, Baileys = null;
-try { P = require('pino'); } catch { P = () => ({ level: 'silent' }); }
+// FIXED: fake pino logger now has .child() like real pino
+const DUMMY_LOGGER = { level: 'silent', child: () => DUMMY_LOGGER, info: () => {}, error: () => {}, warn: () => {}, debug: () => {}, trace: () => {} };
+try { P = require('pino'); } catch { P = () => DUMMY_LOGGER; }
 try { qrcode = require('qrcode-terminal'); } catch { qrcode = { generate: () => {} }; }
 try { Baileys = require('@whiskeysockets/baileys'); } catch (e) { console.log('❌ Baileys not installed! Run: npm install'); console.log('Missing:', e.message); process.exit(1); }
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore } = Baileys;
