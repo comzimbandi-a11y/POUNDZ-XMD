@@ -3,9 +3,7 @@
   "version": "1.0.0",
   "description": "POUNDZ-MD - No API Bot",
   "main": "index.js",
-  "engines": {
-    "node": ">=20.0.0"
-  },
+  "engines": { "node": ">=20.0.0" },
   "scripts": {
     "start": "node index.js",
     "postinstall": "curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /tmp/yt-dlp && chmod +x /tmp/yt-dlp && mkdir -p $HOME/.local/bin && cp /tmp/yt-dlp $HOME/.local/bin/yt-dlp || true"
