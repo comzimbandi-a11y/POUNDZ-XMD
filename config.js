@@ -1,38 +1,53 @@
-// config.js - POUNDZ-MD - FIXED - NO 2 - CONSOLE LOG - DIRECT ONLY
+// config.js - POUNDZ-MD - WORKING - SIMPLE
 require('dotenv').config();
 
-// accepts owner/repo or a full GitHub URL (with or without .git) and returns owner/repo
 const repoName = (v) => (v || '').trim().replace(/\/+$/, '').replace(/\.git$/i, '').replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '');
 const list = (v) => (v || '').split(',').map((s) => s.replace(/\D/g, '')).filter(Boolean);
 const cleanNum = (v, fallback) => { const n = (v || '').replace(/\D/g, ''); return n || fallback; };
+const num = (j) => String(j || '').split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
+
+// ===== ✏️ EDIT HERE ONLY - PUT ONE =====
+const MY_OWNER_NUMBER = '263776196948';
+const MY_PAIR_NUMBER = '263776196948'; // Pair number - bot will print pairing code
+const MY_SESSION_ID = ''; // Leave empty if using Pair Number. Put Session Id here if you have it.
+// =====================================
 
 const OWNER_FALLBACK = '263776196948';
-const OWNER_LIST = list(process.env.OWNER_NUMBER).length ? list(process.env.OWNER_NUMBER) : [OWNER_FALLBACK];
+const OWNER_LIST = list(process.env.OWNER_NUMBER || MY_OWNER_NUMBER).length ? list(process.env.OWNER_NUMBER || MY_OWNER_NUMBER) : [OWNER_FALLBACK];
+
+const SESSION_INPUT = (process.env.SESSION_ID || MY_SESSION_ID || '').trim();
+const PAIR_INPUT = (process.env.PAIR_NUMBER || MY_PAIR_NUMBER || '').trim();
+
+const PAIR_NUMBER = cleanNum(PAIR_INPUT, OWNER_LIST[0]);
+const SESSION_ID = SESSION_INPUT || `poundzmd-${PAIR_NUMBER}`;
+const OWNER_NUMBERS = [...new Set([...OWNER_LIST, PAIR_NUMBER])];
+
+function isOwner(jid, botJid) {
+  const n = num(jid);
+  if (!n) return false;
+  if (OWNER_NUMBERS.includes(n)) return true;
+  if (botJid && num(botJid) === n) return true;
+  return false;
+}
 
 module.exports = {
   BOT_NAME: (process.env.BOT_NAME || 'POUNDZ-MD').trim(),
   OWNER_NAME: (process.env.OWNER_NAME || 'Dev Poundz').trim(),
-  // FIXED: fallback to your number if OWNER_NUMBER env is empty on Panel - POUNDZ-MD will still know owner
-  OWNER_NUMBERS: OWNER_LIST,
+  OWNER_NUMBERS,
   OWNER_NUMBER: OWNER_LIST[0],
   ownerNumber: OWNER_LIST[0],
-  PAIR_NUMBER: cleanNum(process.env.PAIR_NUMBER, OWNER_FALLBACK),
-  // FIXED: Harare, not Nairobi - you are in Zim, POUNDZ-MD uses Harare time
+  PAIR_NUMBER,
+  SESSION_ID,
   TIME_ZONE: (process.env.TIME_ZONE || 'Africa/Harare').trim(),
-  // Self-update from YOUR repo (see .update command)
   UPDATE_REPO: repoName(process.env.UPDATE_REPO || 'comzimbandi-a11y/POUNDZ-XMD'),
   UPDATE_BRANCH: (process.env.UPDATE_BRANCH || 'main').trim(),
   GITHUB_TOKEN: (process.env.GITHUB_TOKEN || '').trim(),
   AUTO_UPDATE: (process.env.AUTO_UPDATE || 'off').toLowerCase(),
   STICKER_PACK: (process.env.STICKER_PACK || 'POUNDZ-MD').trim(),
   STICKER_AUTHOR: (process.env.STICKER_AUTHOR || 'Dev Poundz').trim(),
-  // FIXED: session + port + removebg - used in index.js / tools.js but were missing before
-  SESSION_ID: (process.env.SESSION_ID || '').trim(),
   PORT: process.env.PORT || 3000,
   REMOVEBG_KEY: (process.env.REMOVEBG_KEY || '').trim(),
-
-  // Defaults for runtime settings (can be changed in chat with the .set command,
-  // changes are saved to data/settings.json - POUNDZ-MD reads settings.json first, config is fallback)
+  isOwner,
   DEFAULTS: {
     prefix: (process.env.PREFIX || '.').trim(),
     mode: (process.env.MODE || 'public').trim(),
@@ -45,7 +60,6 @@ module.exports = {
     alwaysOnline: 'off',
     autobio: 'on',
     antitag: 'off',
-    // FIXED: these were used in group.js / protection.js / chatbot.js but missing here, so they never worked
     antibadword: 'off',
     antispam: 'off',
     antibug: 'off',
@@ -57,4 +71,4 @@ module.exports = {
   },
 };
 
-console.log('[POUNDZ-MD] ✅ config.js loaded - BOT: ' + module.exports.BOT_NAME + ' - OWNER: +' + module.exports.OWNER_NUMBER + ' - PREFIX: ' + module.exports.DEFAULTS.prefix + ' - MODE: ' + module.exports.DEFAULTS.mode + ' - TIMEZONE: ' + module.exports.TIME_ZONE + ' - REPO: ' + module.exports.UPDATE_REPO);
+console.log('[POUNDZ-MD] ✅ config.js - OWNER: +' + module.exports.OWNER_NUMBER + ' - PAIR: +' + module.exports.PAIR_NUMBER + ' - SESSION: ' + module.exports.SESSION_ID);
