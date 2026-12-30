@@ -1,4 +1,4 @@
-// plugins/general/main.js - POUNDZ-MD - FIXED - NO DUPLICATES - REAL AI - 20 COMMANDS
+// plugins/general/main.js - POUNDZ-MD - FIXED - MENU.JPG ONLY - 20 COMMANDS
 const fs = require('fs');
 const path = require('path');
 const { cmd, commands } = require('../../lib/registry');
@@ -14,7 +14,15 @@ const box = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${li
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
-function getMenuImage() { try { const candidates = [path.join(__dirname, '..', '..', 'assets', 'butterfly.png'), path.join(__dirname, '..', '..', 'assets', 'butterfly.jpg')]; for (const p of candidates) { if (fs.existsSync(p)) return { file: fs.readFileSync(p) }; } } catch {} return null; }
+// ===== MENU IMAGE - MUST USE menu.jpg ONLY =====
+function getMenuImage() {
+  try {
+    const p = path.join(__dirname, '..', '..', 'assets', 'menu.jpg');
+    if (fs.existsSync(p)) return { file: fs.readFileSync(p) };
+    console.log('[POUNDZ-MD] ❌ assets/menu.jpg NOT FOUND - Put menu.jpg in assets folder');
+  } catch (e) { console.log('[POUNDZ-MD] menu.jpg error:', e.message); }
+  return null;
+}
 const ver = () => { try { return `v${require('../../package.json').version || '1.0.2'}`; } catch { return 'v1.0.2'; } };
 const getBotName = () => settings.get('botName') || config.BOT_NAME || 'POUNDZ-MD';
 const getOwnerName = () => settings.get('ownerName') || config.OWNER_NAME || 'Dev Poundz';
@@ -52,7 +60,8 @@ cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show 
   const order = ['general', 'main', 'download', 'group', 'fun', 'tools', 'ai', 'sticker', 'search', 'settings', 'anime', 'game', 'music', 'owner']; const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
   for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
   text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command> to use any command\n┃ ➤ Example: *.ping* *.play faded*\n╰━━━━━━━━━━━━━━━┈⊷` + FOOT;
-  const img = getMenuImage(); if (img?.file) { try { await ctx.conn.sendMessage(ctx.from, { image: img.file, caption: text, ...channelButton() }, { quoted: ctx.m }); return; } catch {} }
+  const img = getMenuImage();
+  if (img?.file) { try { await ctx.conn.sendMessage(ctx.from, { image: img.file, caption: text, ...channelButton() }, { quoted: ctx.m }); return; } catch (e) { console.log('[POUNDZ-MD] menu.jpg send failed:', e.message); } }
   await ctx.conn.sendMessage(ctx.from, { text, ...channelButton() }, { quoted: ctx.m });
 }));
 for (const [pat, cat] of [['menugroup', 'group'], ['menufun', 'fun'], ['menudownload', 'download'], ['menutools', 'tools'], ['menuai', 'ai'], ['menusettings', 'settings'], ['menuowner', 'owner']]) {
@@ -93,5 +102,5 @@ cmd({ pattern: 'version', alias: ['ver'], desc: 'Bot version', category: 'genera
 cmd({ pattern: 'ai', alias: ['ask'], desc: 'Ask POUNDZ AI - REAL', category: 'general' }, safe(async (ctx) => { const q = ctx.args.join(' '); if (!q) return ctx.reply(box('🤖 POUNDZ AI', [`❌ .ai What is love?`])); const ans = await getAiReal(q); if (!ans) return ctx.reply(box('🤖 POUNDZ AI', [`❌ AI server busy - try again in 30 sec`])); await ctx.reply(box('🤖 POUNDZ AI', [ans])); }));
 cmd({ pattern: 'health', alias: ['apistatus'], desc: 'Bot health', category: 'general' }, safe(async (ctx) => ctx.reply(box('💚 HEALTH', [`✅ Status: Online`, `⏱ Uptime: ${runtime(process.uptime())}`, `📜 Commands: ${Array.isArray(commands) ? commands.length : 0}`, `🖥️ Host: ${HOST}`, `💾 Memory: ${(process.memoryUsage().heapUsed / 1024 / 1024).toFixed(1)} MB`] ))));
 
-console.log('✅ main.js loaded - 20 commands - NO DUPLICATES');
+console.log('✅ main.js loaded - 20 commands - MENU.JPG ONLY');
 module.exports = { handleAntiVV, initAutobio, onConnected, antiBanRejoin };
