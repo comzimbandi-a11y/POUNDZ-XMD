@@ -9,12 +9,11 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const axios = require('axios');
 function detectHost() { if (process.env.RENDER || process.env.RENDER_SERVICE_NAME) return 'Render'; if (process.env.PTERODACTYL || process.env.SERVER_MEMORY) return 'Panel'; if (process.env.RAILWAY_ENVIRONMENT) return 'Railway'; if (process.env.HEROKU_APP_NAME) return 'Heroku'; if (process.env.KOYEB) return 'Koyeb'; if (process.env.KATABUMP) return 'Katabump'; return 'VPS'; }
 const HOST = detectHost();
-const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
-const box = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
+const FOOT = `\n\n| 🦋 POUNDZ-MD TECH SUPPORT 🦋\n| 📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t`;
+const box = (title, lines) => `┌───〔 ${title} 〕───...◦\n${lines.map(l => `| ✦ ${String(l).replace(/^([|┃›✦•\-]\s*)/,'').trim()}`).join('\n')}\n└───...◦${FOOT}`;
 const CHANNEL_ID = '0029VbEMhNYDOQITJQow2r2t@newsletter';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t';
 const GROUP_LINK = 'https://chat.whatsapp.com/L56Q8asDM390l86OPqOxHJ?s=cl&p=a&iam=2';
-// ===== MENU IMAGE - MUST USE menu.jpg ONLY =====
 function getMenuImage() {
   try {
     const p = path.join(__dirname, '..', '..', 'assets', 'menu.jpg');
@@ -55,17 +54,18 @@ async function antiBanRejoin(conn, updates) { try { for (const u of updates || [
 
 cmd({ pattern: 'menu', alias: ['help', 'cmds', 'list', 'commands'], desc: 'Show menu', category: 'general' }, safe(async (ctx) => {
   const botNum = getBotNum(ctx.conn); const byCat = buildMenu(null); const total = Array.isArray(commands) ? commands.length : 0;
+  const cats = Object.keys(byCat).length;
   const emojis = { general: '🏠', main: '👑', download: '📥', owner: '🔐', group: '👥', fun: '🎮', tools: '🛠️', ai: '🤖', sticker: '🎨', search: '🔍', settings: '⚙️', anime: '🎌', game: '🎯', music: '🎵' }; const getEmoji = (cat) => emojis[cat] || '✨';
-  let text = `╭━━━〔 🦋 *POUNDZ-MD* 🦋 〕━━━┈⊷\n┃ 🤖 *BOT:* ${getBotName()} ${ver()}\n┃ 📱 *BOT:* +${botNum}\n┃ 👑 *OWNER:* ${getOwnerName()} +${getOwnerNum(ctx.conn)}\n┃ ⚙️ *MODE:* ${getMode().toUpperCase()}\n┃ 🖥️ *HOST:* ${HOST}\n┃ ⏱ *UPTIME:* ${runtime(process.uptime())}\n┃ 🕑 *TIME:* ${getHarareTime()} | 📅 ${getHarareDate()}\n┃ 📜 *COMMANDS:* ${total}\n╰━━━━━━━━━━━━━━━━━━┈⊷\n\n`;
+  let text = `┌───〔 POUNDZ-MD 〕───...◦\n| ✦ Ohayo: @${num(ctx.sender)}\n| ✦ Owner: ${getOwnerName()} 👑\n| ✦ Prefix: ${settings.get('prefix') || '.'}\n| ✦ Host: ${HOST}\n| ✦ Version: ${ver()}\n| ✦ Mode: ${getMode()}\n| ✦ Categories: ${cats}\n| ✦ Commands: ${total}\n| ✦ Uptime: ${runtime(process.uptime())}\n| ✦ Time: ${getHarareTime()}\n| ✦ Date: ${getHarareDate()}\n| ✦ Vibe: Sugoi! Fastest in Zim, dattebayo 😤\n└───...◦\n\n`;
   const order = ['general', 'main', 'download', 'group', 'fun', 'tools', 'ai', 'sticker', 'search', 'settings', 'anime', 'game', 'music', 'owner']; const sortedCats = Object.keys(byCat).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); if (ia === -1 && ib === -1) return a.localeCompare(b); if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
-  for (const cat of sortedCats) { text += `╭━━━〔 ${getEmoji(cat)} *${cat.toUpperCase()}* 〕━━━┈⊷\n`; for (const p of byCat[cat]) text += `┃ ➤ .${p}\n`; text += `╰━━━━━━━━━━━━━━━┈⊷\n\n`; }
-  text += `╭━━━〔 💡 *HOW TO USE* 〕━━━┈⊷\n┃ ➤ Type .<command> to use any command\n┃ ➤ Example: *.ping* *.play faded*\n╰━━━━━━━━━━━━━━━┈⊷` + FOOT;
+  for (const cat of sortedCats) { text += `┌───〔 ${getEmoji(cat)} ${cat.toUpperCase()} 〕───...◦\n`; for (const p of byCat[cat]) text += `| ✦ .${p}\n`; text += `└───...◦\n\n`; }
+  text += `┌───〔 💡 HOW TO USE 〕───...◦\n| ✦ Type .<command> to use any command\n| ✦ Example: .ping .play faded\n└───...◦` + FOOT;
   const img = getMenuImage();
-  if (img?.file) { try { await ctx.conn.sendMessage(ctx.from, { image: img.file, caption: text, ...channelButton() }, { quoted: ctx.m }); return; } catch (e) { console.log('[POUNDZ-MD] menu.jpg send failed:', e.message); } }
-  await ctx.conn.sendMessage(ctx.from, { text, ...channelButton() }, { quoted: ctx.m });
+  if (img?.file) { try { await ctx.conn.sendMessage(ctx.from, { image: img.file, caption: text, mentions: [ctx.sender], ...channelButton() }, { quoted: ctx.m }); return; } catch (e) { console.log('[POUNDZ-MD] menu.jpg send failed:', e.message); } }
+  await ctx.conn.sendMessage(ctx.from, { text, mentions: [ctx.sender], ...channelButton() }, { quoted: ctx.m });
 }));
 for (const [pat, cat] of [['menugroup', 'group'], ['menufun', 'fun'], ['menudownload', 'download'], ['menutools', 'tools'], ['menuai', 'ai'], ['menusettings', 'settings'], ['menuowner', 'owner']]) {
-  cmd({ pattern: pat, desc: `Menu ${cat} only`, category: 'general' }, safe(async (ctx) => { const byCat = buildMenu(cat); const list = byCat[cat] || []; ctx.reply(box(`🦋 POUNDZ-MD - ${cat.toUpperCase()} MENU`, [...list.map(p => `➤ .${p}`), ``, `📊 Total in ${cat}: ${list.length}`])); }));
+  cmd({ pattern: pat, desc: `Menu ${cat} only`, category: 'general' }, safe(async (ctx) => { const byCat = buildMenu(cat); const list = byCat[cat] || []; ctx.reply(box(`🦋 POUNDZ-MD - ${cat.toUpperCase()} MENU`, [...list.map(p => `.${p}`), ``, `📊 Total in ${cat}: ${list.length}`])); }));
 }
 cmd({ pattern: 'vv', alias: ['viewonce', 'view', 'reveal'], desc: 'Retrieve view-once media', category: 'owner' }, safe(async (ctx) => {
   if (!ctx.isOwner && !ctx.m?.key?.fromMe) return ctx.reply(box('👁️ VV - OWNER ONLY', [`😎 Owner only - contact owner for help`]));
