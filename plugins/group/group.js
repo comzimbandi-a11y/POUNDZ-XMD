@@ -5,8 +5,8 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const { cmd } = require('../../lib/registry');
 const settings = require('../../lib/settings');
 const { num, LINK_RE } = require('../../lib/utils');
-const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
-const box = (t, lines) => `╭━━━〔 ${t} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
+const FOOT = `\n\n| 🦋 POUNDZ-MD TECH SUPPORT 🦋\n| 📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t`;
+const box = (t, lines) => `┌───〔 ${t} 〕───...◦\n${lines.map(l => `| ✦ ${String(l).replace(/^([|┃›✦•\-]\s*)/,'').trim()}`).join('\n')}\n└───...◦${FOOT}`;
 const WARNS_FILE = path.join(__dirname, '..', '..', 'data', 'warns.json');
 const gkey = (from, k) => `${k}_${from}`;
 const gget = (from, k) => settings.get(gkey(from, k));
@@ -15,7 +15,6 @@ const getBotNum = (conn) => num(conn?.user?.id || '');
 const hasLink = (s) => { try { return new RegExp(LINK_RE.source, LINK_RE.flags.replace('g','')).test(s || ''); } catch { return /(https?:\/\/|chat\.whatsapp\.com|wa\.me\/|t\.me\/)/i.test(s || ''); } };
 const normMode = (m) => { if (m === true || m === 'on' || m === 'true' || m === 1) return 'delete'; if (!m || m === 'off' || m === false || m === 'false') return null; return String(m).toLowerCase(); };
 const GROUP_REACTS = { tagall: '📢', hidetag: '👻', tagadmins: '🛡', kick: '🚫', remove: '🚫', kickall: '💥', promote: '⬆️', demote: '⬇️', add: '➕', glink: '🔗', revoke: '🔗', mute: '🔇', unmute: '🔊', open: '🔊', close: '🔇', setname: '✏️', setdesc: '✏️', setgpp: '🖼️', ginvite: '📩', groupinfo: 'ℹ️', welcome: '👋', goodbye: '👋', warn: '⚠️', unwarn: '✅', poll: '📊', delete: '🗑️', botnumber: '📱', checkadmin: '🛡', setwelcome: '👋', setgoodbye: '👋', approve: '✅', reject: '❌', requests: '📩', getwarns: '⚠️', resetwarns: '🧹', userinfo: '👤', admins: '🛡', members: '👥', rules: '📜', setrules: '📜', invite: '🔗', kickme: '😂', disappear: '⏳', antilink: '🔗', antitag: '🏷️' };
-// FIXED: owner:false always - Group Admin can use ALL - NO bot-owner needed
 function gcmd(opts, fn) { return cmd({ pattern: opts.pattern, alias: opts.alias || [], desc: opts.desc || '', category: 'group', owner: false, group: opts.group || false, admin: opts.admin || false, botAdmin: opts.botAdmin || false }, async (ctx) => { try { await ctx.conn.sendMessage(ctx.from, { react: { text: GROUP_REACTS[(ctx.pattern || opts.pattern || '').toLowerCase()] || '👥', key: ctx.m.key } }).catch(() => {}); } catch {} try { await fn(ctx); } catch (e) { console.log('[GROUP] failed:', e.message); try { await ctx.reply(box('❌ FAILED', [`❌ ${e.message}`])); } catch {} } }); }
 async function getParticipants(conn, from) { const meta = await conn.groupMetadata(from).catch(() => null); return { meta, list: meta?.participants || [] }; }
 function isBotAdminHere(conn, participants) { const botNum = getBotNum(conn); if (!botNum) return false; return (participants || []).some(p => { if (!p.admin) return false; return [p.id, p.lid, p.phoneNumber].map(x => num(x || '')).includes(botNum); }); }
