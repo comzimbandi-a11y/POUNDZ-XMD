@@ -3,11 +3,11 @@ const axios = require('axios');
 const { cmd } = require('../../lib/registry');
 const settings = require('../../lib/settings');
 const { num } = require('../../lib/utils');
-const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 𝚂𝚄𝙿𝙿𝙾𝚁𝚃 🦋*\n> *📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
+const FOOT = `\n\n| 🦋 POUNDZ-MD TECH SUPPORT 🦋\n| 📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t`;
 const getBotNum = (conn) => num(conn?.user?.id || '');
 const getOwnerName = () => settings.get('ownerName') || 'Dev Poundz';
 const getOwnerNum = (conn) => settings.get('ownerNumber') ? num(settings.get('ownerNumber')) : getBotNum(conn);
-const box = (title, lines) => `╭━━━〔 ${title} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
+const box = (title, lines) => `┌───〔 ${title} 〕───...◦\n${lines.map(l => `| ✦ ${String(l).replace(/^([|┃›✦•\-]\s*)/,'').trim()}`).join('\n')}\n└───...◦${FOOT}`;
 function rcmd(opts, fn) {
   return cmd({ pattern: opts.pattern, alias: opts.alias || [], desc: opts.desc || '', category: opts.category || 'owner', owner: opts.owner || false, group: opts.group || false, admin: opts.admin || false }, async (ctx) => {
     try { await ctx.conn.sendMessage(ctx.from, { react: { text: '✅', key: ctx.m.key } }).catch(() => {}); } catch {}
@@ -40,7 +40,7 @@ rcmd({ pattern: 'getpp', alias: ['pp'], desc: 'Get profile pic', category: 'tool
 });
 rcmd({ pattern: 'isblocked', desc: 'Check blocked list', category: 'tools' }, async (ctx) => {
   const list = await ctx.conn.fetchBlocklist().catch(() => []);
-  ctx.reply(box('🚫 BLOCKED LIST', [`🚫 Total Blocked are: ${list.length} users - POUNDZ-MD counted all blocked contacts on bot number`, `📋 Blocked list is:`, ...(list.length ? list.slice(0, 20).map(n => `› +${num(n)}`) : ['None blocked - POUNDZ-MD has not blocked anyone yet, clean list'])])); 
+  ctx.reply(box('🚫 BLOCKED LIST', [`🚫 Total Blocked are: ${list.length} users - POUNDZ-MD counted all blocked contacts on bot number`, `📋 Blocked list is:`, ...(list.length ? list.slice(0, 20).map(n => `+${num(n)}`) : ['None blocked - POUNDZ-MD has not blocked anyone yet, clean list'])])); 
 });
 rcmd({ pattern: 'mynumber', alias: ['myjid'], desc: 'My number + JID', category: 'general' }, async (ctx) => {
   ctx.reply(box('📱 BOT NUMBER DETAILS', [`📱 Bot number is: +${getBotNum(ctx.conn)} - Save this number and message it directly for commands`, `🆔 JID is: ${ctx.conn.user.id} - This is the technical JID of POUNDZ-MD bot`, `🆔 LID is: ${ctx.conn.user.lid || 'none'} - This is the linked ID of POUNDZ-MD bot`, `👤 Name is: ${ctx.conn.user.name || 'POUNDZ-MD'} - This is the display name of POUNDZ-MD bot`, `📦 Version is: v1.0.1 - POUNDZ-MD is running latest version by Dev Poundz`])); 
