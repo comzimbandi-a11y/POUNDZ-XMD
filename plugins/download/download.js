@@ -8,8 +8,8 @@ const execAsync = util.promisify(exec);
 const { cmd } = require('../../lib/registry');
 const { extractUrl } = require('../../lib/utils');
 
-const FOOT = `\n\n> *🦋 𝙿𝙾𝚄𝙽𝙳𝚉-𝙼𝙳 𝚃𝙴𝙲𝙷 🦋*\n> *📢 https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t*`;
-const box = (t, lines) => `╭━━━〔 ${t} 〕━━━┈⊷\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━━━┈⊷${FOOT}`;
+const FOOT = `\n\n| 🦋 POUNDZ-MD TECH SUPPORT 🦋\n| 📢 Channel: https://whatsapp.com/channel/0029VbEMhNYDOQITJQow2r2t`;
+const box = (t, lines) => `┌───〔 ${t} 〕───...◦\n${lines.map(l => `| ✦ ${String(l).replace(/^([|┃›✦•\-]\s*)/,'').trim()}`).join('\n')}\n└───...◦${FOOT}`;
 const TMP = path.join(__dirname, '../../tmp');
 if (!fs.existsSync(TMP)) fs.mkdirSync(TMP, { recursive: true });
 
@@ -25,9 +25,8 @@ function getUrlFromCtx(ctx) {
   return url;
 }
 const esc = (s) => String(s || '').replace(/"/g, '').replace(/`/g, '').replace(/\$/g, '');
-const YTDLP = 'yt-dlp'; // Katabump: in $HOME/.local/bin - if not found, use full path
+const YTDLP = 'yt-dlp';
 
-// --- CORE: yt-dlp download, returns { file, title, size } or throws ---
 async function ytdlpDl(queryOrUrl, isAudio) {
   const outBase = path.join(TMP, `dl_${Date.now()}`);
   const isUrl = /^https?:\/\//i.test(queryOrUrl);
@@ -54,7 +53,6 @@ async function sendFile(ctx, file, isAudio, title, label) {
   }
 }
 
-// Fallback API - only if yt-dlp fails
 async function apiFallback(q, isAudio) {
   try {
     const { data } = await axios.get(`https://api.siputzx.my.id/api/d/youtube/${isAudio ? 'mp3' : 'mp4'}?query=${encodeURIComponent(q)}`, { timeout: 25000 });
@@ -67,12 +65,10 @@ async function directDl(ctx, label, q, isAudio) {
   if (!q) return ctx.reply(box(label, [`❌ Send a name or link`]));
   await ctx.reply(box(label, [`⏳ Downloading "${String(q).slice(0, 60)}" - Please wait...`]));
   try {
-    // 1. yt-dlp FIRST - works for search + all links
     const { file, title } = await ytdlpDl(q, isAudio);
     await sendFile(ctx, file, isAudio, title, label);
   } catch (e1) {
     console.log(`[${label}] yt-dlp failed:`, e1.message);
-    // 2. API fallback - download to BUFFER and check size (fixes 0MB)
     try {
       const dlUrl = await apiFallback(q, isAudio);
       if (!dlUrl) throw new Error('No results - try another name/link');
@@ -87,7 +83,6 @@ async function directDl(ctx, label, q, isAudio) {
   }
 }
 
-// --- SUNO FIXED: extract real cdn1.suno.ai mp3 ---
 async function sunoDl(ctx, url) {
   await ctx.reply(box('🎵 SUNOAI', [`⏳ Downloading Suno...`]));
   try {
@@ -111,7 +106,6 @@ async function sunoDl(ctx, url) {
   } catch (e) { return ctx.reply(box('❌ SUNOAI FAILED', [`❌ ${e.message}`])); }
 }
 
-// --- COMMANDS - same names as before ---
 cmd({ pattern: 'play', alias: ['song', 'mp3'], desc: 'Download song', category: 'download' }, async (ctx) => { if (!ctx.args.length) return ctx.reply(box('🎵 PLAY', [`❌ .play Faded - Alan Walker`])); await directDl(ctx, '🎵 PLAY', ctx.args.join(' '), true); });
 cmd({ pattern: 'video', alias: ['mp4', 'ytv', 'ytdl', 'ytdownload'], desc: 'Download YT video', category: 'download' }, async (ctx) => { if (!ctx.args.length) return ctx.reply(box('🎬 VIDEO', [`❌ .video Faded`])); await directDl(ctx, '🎬 VIDEO', ctx.args.join(' '), false); });
 cmd({ pattern: 'ytmp3', alias: ['ytmp3dl', 'ytaudio', 'yta'], desc: 'YT to MP3', category: 'download' }, async (ctx) => { if (!ctx.args.length) return ctx.reply(box('🎵 YTMP3', [`❌ .ytmp3 <name/link>`])); await directDl(ctx, '🎵 YTMP3', ctx.args.join(' '), true); });
@@ -147,11 +141,9 @@ cmd({ pattern: 'mediafire', alias: ['mf', 'mfdl'], desc: 'Mediafire', category: 
 cmd({ pattern: 'gdrive', alias: ['drive', 'gd'], desc: 'GDrive', category: 'download' }, async (ctx) => { const url = getUrlFromCtx(ctx); if (!url) return ctx.reply(box('💾 GDRIVE', [`❌ .gdrive <link>`])); const id = url.match(/\/d\/([^\/]+)/)?.[1] || url.match(/id=([^&]+)/)?.[1]; if (!id) return ctx.reply(box('❌ GDRIVE FAILED', [`❌ Invalid Drive link`])); await ctx.conn.sendMessage(ctx.from, { document: { url: `https://drive.google.com/uc?export=download&id=${id}` }, fileName: 'drive-file', caption: box('💾 GDRIVE DONE', [`✅ Downloaded`]) }, { quoted: ctx.m }); });
 cmd({ pattern: 'lyrics', alias: ['lyric'], desc: 'Lyrics', category: 'download' }, async (ctx) => { if (!ctx.args.length) return ctx.reply(box('🎤 LYRICS', [`❌ .lyrics Faded`])); try { const q = ctx.args.join(' '); const { data } = await axios.get(`https://lrclib.net/api/search?track_name=${encodeURIComponent(q)}`, { timeout: 15000 }); const hit = data && data[0]; if (!hit?.plainLyrics) throw new Error('No lyrics'); await ctx.reply(box('🎤 LYRICS', [String(hit.plainLyrics).slice(0, 3000)])); } catch { await ctx.reply(box('🎤 LYRICS', [`🎤 Search: https://genius.com/search?q=${encodeURIComponent(ctx.args.join(' '))}`])); } });
 cmd({ pattern: 'ytsearch', alias: ['yts', 'ytsrch'], desc: 'YT Search', category: 'download' }, async (ctx) => { if (!ctx.args.length) return ctx.reply(box('🔍 YT SEARCH', [`❌ .ytsearch Faded`])); try { const { stdout } = await execAsync(`${YTDLP} "ytsearch5:${esc(ctx.args.join(' '))}" --get-title --get-id --no-warnings --quiet`, { timeout: 30000 }); const lines = stdout.trim().split('\n'); const out = []; for (let i = 0; i < lines.length; i += 2) if (lines[i]) out.push(`${out.length + 1}. ${lines[i]} - https://youtu.be/${lines[i + 1] || ''}`); await ctx.reply(box('🔍 YT SEARCH', out.length ? out : ['No results'])); } catch (e) { await ctx.reply(box('❌ YT SEARCH FAILED', [`❌ ${e.message}`])); } });
-// Music platforms -> search on YouTube via yt-dlp (no dead API)
 for (const [pat, al, lbl] of [['mixcloud', ['mixdl'], '🎧 MIXCLOUD'], ['audiomack', ['amdl'], '🎵 AUDIOMACK'], ['boomplay', ['bpdl'], '🎵 BOOMPLAY'], ['deezer', ['dzdl'], '🎵 DEEZER'], ['applemusic', ['amusic', 'appledl'], '🍎 APPLE MUSIC'], ['jiosaavn', ['saavn'], '🎵 JIOSAAVN'], ['ringtone', ['tone'], '🔔 RINGTONE'], ['memeaudio', ['memesound'], '😂 MEME SOUND']]) {
   cmd({ pattern: pat, alias: al, desc: lbl, category: 'download' }, async (ctx) => { if (!ctx.args.length) return ctx.reply(box(lbl, [`❌ .${pat} <name>`])); await directDl(ctx, lbl, ctx.args.join(' '), true); });
 }
-// Pinterest - yt-dlp handles pinterest links
 cmd({ pattern: 'pinterest', alias: ['pin', 'pindl'], desc: 'Pinterest', category: 'download' }, async (ctx) => { const url = getUrlFromCtx(ctx) || ctx.args.join(' '); if (!url) return ctx.reply(box('📌 PINTEREST', [`❌ .pinterest <link>`])); await directDl(ctx, '📌 PINTEREST', url, false); });
 
 console.log('✅ download.js loaded - FIXED - yt-dlp primary');
